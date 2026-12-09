@@ -4,6 +4,7 @@ import esbuild from "esbuild";
 
 const APP_ID = process.env.WX_GAME_APP_ID ?? "wx93db284072175f5a";
 const REWARDED_AD_UNIT_ID = process.env.AD_UNIT_REWARDED_ID ?? "";
+const MINIFY_BUILD = process.env.WCO_NO_MINIFY !== "1";
 
 function copyImagesTo(targetImagesDir: string): void {
   const srcImagesDir = path.resolve(process.cwd(), "assets/images");
@@ -70,12 +71,17 @@ function writeWeChatMetadata(wxDir: string): void {
   }
 }
 
-function writeWebPreviewHtml(webDir: string): void {
+function writeWebPreviewAssets(webDir: string): void {
   const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#3B281E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="工位清个空" />
+  <link rel="manifest" href="./manifest.json" />
   <title>工位清个空</title>
   <style>
     :root {
@@ -116,7 +122,18 @@ function writeWebPreviewHtml(webDir: string): void {
 </body>
 </html>
 `;
+  const manifest = {
+    name: "工位清个空",
+    short_name: "工位清个空",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#3B281E",
+    theme_color: "#3B281E",
+    start_url: "./index.html",
+  };
   fs.writeFileSync(path.join(webDir, "index.html"), html);
+  fs.writeFileSync(path.join(webDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.writeFileSync(path.join(webDir, ".nojekyll"), "");
 }
 
 async function main(): Promise<void> {
@@ -132,7 +149,8 @@ async function main(): Promise<void> {
     bundle: true,
     format: "iife",
     target: "es2020",
-    minify: false,
+    minify: MINIFY_BUILD,
+    legalComments: "none",
     outfile: path.join(wxDir, "game.js"),
     define: {
       __REWARDED_AD_UNIT_ID__: JSON.stringify(REWARDED_AD_UNIT_ID),
@@ -147,16 +165,18 @@ async function main(): Promise<void> {
     bundle: true,
     format: "iife",
     target: "es2020",
-    minify: false,
+    minify: MINIFY_BUILD,
+    legalComments: "none",
     outfile: path.join(webDir, "app.js"),
   });
 
-  writeWebPreviewHtml(webDir);
+  writeWebPreviewAssets(webDir);
   copyImagesTo(path.join(webDir, "images"));
 
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
+  const webJsKb = (fs.statSync(path.join(webDir, "app.js")).size / 1024).toFixed(1);
   process.stdout.write(
-    `[build:wx] PASS — esbuild compiled build/wechatgame/game.js (${wxJsKb} KB) & build/web/ preview.\n`,
+    `[build:wx] PASS — esbuild compiled game.js (${wxJsKb} KB) & web app.js (${webJsKb} KB).\n`,
   );
 }
 
