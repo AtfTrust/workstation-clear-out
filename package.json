@@ -1,32 +1,36 @@
 {
   "name": "workstation-clear-out",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "《工位清个空》—— 2.5D 方向滑出 × 7 格收纳三消微信 IAA 单机小游戏",
+  "description": "《工位清个空》—— 推一下 · 凑三个 · 下班（手绘动漫风单层桌面收纳微信小游戏）",
   "type": "module",
   "engines": {
-    "node": ">=22.0.0 <23.0.0",
+    "node": ">=22.0.0",
     "pnpm": ">=9.12.0"
   },
   "scripts": {
     "lint": "biome check src scripts tests",
+    "lint:fix": "biome check --write src scripts tests",
     "typecheck": "tsc --noEmit",
     "check:arch": "depcruise src --config .dependency-cruiser.cjs",
     "schema:validate": "tsx scripts/validate-schemas.ts",
+    "copy:lint": "tsx scripts/copy-lint.ts",
     "test:unit": "vitest run --coverage",
     "verify:levels": "tsx scripts/verify-levels.ts",
-    "build:wx": "node scripts/build-wx-standalone.mjs",
+    "build:wx": "tsx scripts/build.ts",
     "check:bundle-budget": "tsx scripts/check-bundle-budget.ts",
     "publish:preview": "bash scripts/publish-ios-trial.sh preview",
     "publish:upload": "bash scripts/publish-ios-trial.sh upload",
-    "acceptance": "pnpm run lint && pnpm run typecheck && pnpm run check:arch && pnpm run schema:validate && pnpm run test:unit && pnpm run verify:levels && pnpm run build:wx && pnpm run check:bundle-budget"
+    "acceptance": "pnpm run lint && pnpm run typecheck && pnpm run check:arch && pnpm run schema:validate && pnpm run copy:lint && pnpm run test:unit && pnpm run verify:levels && pnpm run build:wx && pnpm run check:bundle-budget"
   },
   "dependencies": {},
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@types/node": "22.10.1",
     "@vitest/coverage-v8": "2.1.8",
-    "dependency-cruiser": "16.8.0",
+    "dependency-cruiser": "^16.10.4",
+    "esbuild": "0.25.0",
+    "sharp": "0.33.5",
     "tsx": "4.19.2",
     "typescript": "5.6.3",
     "vitest": "2.1.8",

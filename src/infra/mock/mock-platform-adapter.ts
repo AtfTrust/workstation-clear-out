@@ -1,23 +1,28 @@
-import type { AudioCueConfig, PlayerSaveData } from "../../configs/types";
+import type { AudioCueId, SaveV2 } from "../../configs/types";
 import {
-  CURRENT_SAVE_SCHEMA_VERSION,
-  type IPlatformAdapter,
-  type LogLevel,
-  type RewardedAdResult,
-  type WindowMetrics,
-  createDefaultSaveData
+  LEGACY_V1_SAVE_KEY,
+  SAVE_SLOT_A_KEY,
+  SAVE_SLOT_B_KEY,
+  resolveDualSlotLoad,
+  wrapSaveEnvelope,
+} from "../../core/save";
+import type {
+  IPlatformAdapter,
+  LogLevel,
+  RewardedAdResult,
+  WindowMetrics,
 } from "../interfaces/platform-adapter";
 
 export interface MockAdapterOptions {
   readonly simulateAdMode?: "COMPLETE" | "NO_FILL" | "EARLY_CLOSE";
   readonly isDesktopWide?: boolean;
-  readonly rawCorruptedStorage?: string;
+  readonly initialStorage?: Readonly<Record<string, string>>;
 }
 
 const VIBRATE_COOLDOWN_MS = 80;
 
 export class MockPlatformAdapter implements IPlatformAdapter {
-  private rawStorage = "";
+  private readonly storage = new Map<string, string>();
   private adMode: "COMPLETE" | "NO_FILL" | "EARLY_CLOSE";
   private readonly isDesktopWide: boolean;
   private lastVibrateMs = -1000;
@@ -25,13 +30,17 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   private activeAdListenerCount = 0;
   private adCreateCallCount = 0;
   private adSingletonCreated = false;
-  private readonly playedCues: string[] = [];
+  private currentSeq = 0;
+  private readonly playedCues: AudioCueId[] = [];
+  private readonly reportedEvents: string[] = [];
 
   public constructor(options?: Readonly<MockAdapterOptions>) {
     this.adMode = options?.simulateAdMode ?? "COMPLETE";
     this.isDesktopWide = options?.isDesktopWide ?? false;
-    if (options?.rawCorruptedStorage !== undefined) {
-      this.rawStorage = options.rawCorruptedStorage;
+    if (options?.initialStorage) {
+      for (const [k, v] of Object.entries(options.initialStorage)) {
+        this.storage.set(k, v);
+      }
     }
   }
 
@@ -39,8 +48,12 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     this.adMode = mode;
   }
 
-  public injectRawStorage(raw: string): void {
-    this.rawStorage = raw;
+  public injectRawKey(key: string, value: string): void {
+    this.storage.set(key, value);
+  }
+
+  public readRawKey(key: string): string {
+    return this.storage.get(key) ?? "";
   }
 
   public getVibrateTriggeredCount(): number {
@@ -55,28 +68,24 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     return this.adCreateCallCount;
   }
 
-  public loadPlayerSave(): PlayerSaveData {
-    const fallback = createDefaultSaveData();
-    if (!this.rawStorage) {
-      return fallback;
-    }
-    try {
-      const parsed = JSON.parse(this.rawStorage) as Partial<PlayerSaveData>;
-      const rescuedLevel =
-        typeof parsed.highestUnlockedLevel === "number" && parsed.highestUnlockedLevel >= 1
-          ? Math.trunc(parsed.highestUnlockedLevel)
-          : 1;
-      if (parsed.schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION || !parsed.clearedTripletsByItem) {
-        return { ...fallback, highestUnlockedLevel: rescuedLevel };
-      }
-      return { ...fallback, ...parsed, highestUnlockedLevel: rescuedLevel };
-    } catch {
-      return fallback;
-    }
+  public getPlayedCues(): readonly AudioCueId[] {
+    return [...this.playedCues];
   }
 
-  public savePlayerSave(data: Readonly<PlayerSaveData>): boolean {
-    this.rawStorage = JSON.stringify(data);
+  public loadSave(): SaveV2 {
+    const resolved = resolveDualSlotLoad(
+      this.readRawKey(SAVE_SLOT_A_KEY),
+      this.readRawKey(SAVE_SLOT_B_KEY),
+      this.readRawKey(LEGACY_V1_SAVE_KEY),
+    );
+    this.currentSeq = resolved.seq;
+    return resolved.save;
+  }
+
+  public writeSave(save: Readonly<SaveV2>): boolean {
+    this.currentSeq += 1;
+    const key = this.currentSeq % 2 === 1 ? SAVE_SLOT_A_KEY : SAVE_SLOT_B_KEY;
+    this.storage.set(key, wrapSaveEnvelope(save, this.currentSeq));
     return true;
   }
 
@@ -85,31 +94,38 @@ export class MockPlatformAdapter implements IPlatformAdapter {
       return {
         windowWidth: 1280,
         windowHeight: 800,
+        pixelRatio: 2,
         safeArea: { left: 0, top: 0, width: 1280, height: 800, right: 1280, bottom: 800 },
         capsuleRect: { left: 1180, top: 12, width: 87, height: 32, right: 1267, bottom: 44 },
-        isDesktopWide: true
+        isDesktopWide: true,
       };
     }
     return {
       windowWidth: 390,
       windowHeight: 844,
+      pixelRatio: 2,
       safeArea: { left: 0, top: 47, width: 390, height: 763, right: 390, bottom: 810 },
       capsuleRect: { left: 293, top: 51, width: 87, height: 32, right: 380, bottom: 83 },
-      isDesktopWide: false
+      isDesktopWide: false,
     };
   }
 
-  public vibrateTap(nowMs: number): boolean {
-    if (nowMs - this.lastVibrateMs < VIBRATE_COOLDOWN_MS) {
-      return false;
-    }
+  public prefersReducedMotion(): boolean {
+    return this.loadSave().reducedMotion;
+  }
+
+  public vibrateLight(nowMs: number): boolean {
+    if (nowMs - this.lastVibrateMs < VIBRATE_COOLDOWN_MS) return false;
+    if (!this.loadSave().vibrationEnabled) return false;
     this.lastVibrateMs = nowMs;
     this.vibrateTriggeredCount += 1;
     return true;
   }
 
-  public playAudioCue(cueId: AudioCueConfig["cueId"], _pitchScale = 1): void {
-    this.playedCues.push(cueId);
+  public playCue(cueId: AudioCueId, _comboStep = 0): void {
+    if (this.loadSave().soundEnabled) {
+      this.playedCues.push(cueId);
+    }
   }
 
   public async requestRewardedAd(todayIsoDate: string): Promise<RewardedAdResult> {
@@ -125,15 +141,15 @@ export class MockPlatformAdapter implements IPlatformAdapter {
       if (this.adMode === "EARLY_CLOSE") {
         return { granted: false, reason: "USER_CLOSED_EARLY" };
       }
-      const save = this.loadPlayerSave();
+      const save = this.loadSave();
       const used = save.lastFreeFallbackDate === todayIsoDate ? save.freeFallbackUsedCount : 0;
       if (used >= 1) {
         return { granted: false, reason: "QUOTA_EXHAUSTED" };
       }
-      this.savePlayerSave({
+      this.writeSave({
         ...save,
         lastFreeFallbackDate: todayIsoDate,
-        freeFallbackUsedCount: used + 1
+        freeFallbackUsedCount: used + 1,
       });
       return { granted: true, source: "NO_FILL_FREE_FALLBACK" };
     } finally {
@@ -141,15 +157,20 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public async preloadAssetBundle(
-    _bundleName: "main-boot" | "theme-act2" | "audio-dialect"
-  ): Promise<boolean> {
-    return true;
+  public shareProgress(_title: string): void {}
+
+  public reportEvent(
+    eventName: string,
+    _payload?: Readonly<Record<string, number | string | boolean | null>>,
+  ): void {
+    this.reportedEvents.push(eventName);
   }
 
   public log(
     _level: LogLevel,
-    _event: string,
-    _payload?: Readonly<Record<string, number | string | boolean | null>>
-  ): void {}
+    event: string,
+    _payload?: Readonly<Record<string, number | string | boolean | null>>,
+  ): void {
+    this.reportedEvents.push(event);
+  }
 }

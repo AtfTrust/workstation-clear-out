@@ -30,10 +30,10 @@ push_git_remote() {
     echo "  ./scripts/push-to-remote.sh git git@github.com:yourname/workstation-clear-out.git"
     exit 1
   fi
-  node scripts/build-wx-standalone.mjs
+  pnpm run build:wx
   git add -A
   if ! git diff --cached --quiet; then
-    git commit -m "feat: add dismissible illustrated onboarding how-to-play board & 3D vinyl art"
+    git commit -m "feat: workstation-clear-out v2.0"
   fi
   git branch -M main
   git push -u origin main

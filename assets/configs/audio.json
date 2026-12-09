@@ -1,51 +1,16 @@
 [
-  {
-    "cueId": "tap_preview",
-    "bundleName": "main-boot",
-    "baseFreqHz": 520,
-    "durationMs": 45,
-    "maxBytesBudget": 8192
-  },
-  {
-    "cueId": "slide_whoosh",
-    "bundleName": "main-boot",
-    "baseFreqHz": 680,
-    "durationMs": 120,
-    "maxBytesBudget": 16384
-  },
-  {
-    "cueId": "blocked_thud",
-    "bundleName": "main-boot",
-    "baseFreqHz": 135,
-    "durationMs": 140,
-    "maxBytesBudget": 16384
-  },
-  {
-    "cueId": "tray_land",
-    "bundleName": "main-boot",
-    "baseFreqHz": 440,
-    "durationMs": 70,
-    "maxBytesBudget": 12288
-  },
-  {
-    "cueId": "match_clear",
-    "bundleName": "main-boot",
-    "baseFreqHz": 880,
-    "durationMs": 220,
-    "maxBytesBudget": 24576
-  },
-  {
-    "cueId": "crisis_warn",
-    "bundleName": "main-boot",
-    "baseFreqHz": 310,
-    "durationMs": 260,
-    "maxBytesBudget": 24576
-  },
-  {
-    "cueId": "level_win",
-    "bundleName": "audio-dialect",
-    "baseFreqHz": 1046,
-    "durationMs": 480,
-    "maxBytesBudget": 32768
-  }
+  { "cueId": "tap_float", "baseFreqHz": 540, "durationMs": 45, "timbre": "wood" },
+  { "cueId": "blocked_wood", "baseFreqHz": 140, "durationMs": 110, "timbre": "wood" },
+  { "cueId": "slide_cloth", "baseFreqHz": 1200, "durationMs": 95, "timbre": "soft" },
+  { "cueId": "land_ceramic", "baseFreqHz": 960, "durationMs": 80, "timbre": "ceramic" },
+  { "cueId": "land_soft", "baseFreqHz": 580, "durationMs": 60, "timbre": "soft" },
+  { "cueId": "land_click", "baseFreqHz": 720, "durationMs": 48, "timbre": "click" },
+  { "cueId": "land_tin", "baseFreqHz": 910, "durationMs": 65, "timbre": "tin" },
+  { "cueId": "match_drawer", "baseFreqHz": 523, "durationMs": 220, "timbre": "wood" },
+  { "cueId": "sticky_peel", "baseFreqHz": 2600, "durationMs": 85, "timbre": "soft" },
+  { "cueId": "cat_pat", "baseFreqHz": 720, "durationMs": 90, "timbre": "soft" },
+  { "cueId": "cat_purr", "baseFreqHz": 480, "durationMs": 240, "timbre": "chime" },
+  { "cueId": "box_warn", "baseFreqHz": 155, "durationMs": 210, "timbre": "wood" },
+  { "cueId": "clock_tick", "baseFreqHz": 620, "durationMs": 140, "timbre": "click" },
+  { "cueId": "clock_out", "baseFreqHz": 784, "durationMs": 520, "timbre": "chime" }
 ]

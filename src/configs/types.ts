@@ -1,92 +1,189 @@
 export type SlideDirection = "UP" | "DOWN" | "LEFT" | "RIGHT";
 
-export type ItemCategoryId =
+export type ItemId =
   | "coffee_cup"
-  | "sticky_note"
+  | "rubber_duck"
   | "keycap"
-  | "paperclip"
+  | "desk_cactus"
+  | "earbuds"
+  | "sticky_note"
   | "wireless_mouse"
   | "stapler"
-  | "usb_drive"
-  | "earbuds"
-  | "energy_drink"
-  | "binder_clip"
-  | "desk_cactus"
-  | "rubber_duck";
+  | "tape_roll"
+  | "soda_can"
+  | "clip_tin"
+  | "lucky_cat";
 
-export type ActThemeId = "act1_morning" | "act2_overtime" | "act3_friday";
+export const ALL_ITEM_IDS: readonly ItemId[] = [
+  "coffee_cup",
+  "rubber_duck",
+  "keycap",
+  "desk_cactus",
+  "earbuds",
+  "sticky_note",
+  "wireless_mouse",
+  "stapler",
+  "tape_roll",
+  "soda_can",
+  "clip_tin",
+  "lucky_cat",
+];
 
-export interface WaveScheduleSpec {
-  readonly startRatio: number;
-  readonly endRatio: number;
-  readonly windowTriplets: number;
-  readonly interleaveDepth: number;
+export type CatPoseId = "paw" | "sleeping" | "curious" | "happy";
+
+export type ObstacleKind = "monitor" | "coaster" | "sleeping_cat";
+
+export type DayId = "mon" | "tue" | "daily";
+
+export type TutorialMode = "first_match" | "blocker_lesson" | "tray_pressure" | "undo_intro";
+
+export interface DifficultyBand {
+  readonly minBotWinRate: number;
+  readonly maxBotWinRate: number;
 }
 
-export interface LevelSlotBlueprint {
-  readonly slotId: string;
-  readonly layer: number;
+export interface AsciiLevelConfig {
+  readonly id: string;
+  readonly index: number;
+  readonly day: DayId;
+  readonly clock: string;
+  readonly title: string;
+  readonly adProtected: boolean;
+  readonly tutorialMode?: TutorialMode;
+  readonly cols: number;
+  readonly rows: number;
+  readonly layout: readonly string[];
+  readonly legend: Readonly<Record<string, ItemId>>;
+  readonly difficultyBand: DifficultyBand;
+}
+
+export interface DeskItem {
+  readonly id: string;
+  readonly itemType: ItemId;
   readonly col: number;
   readonly row: number;
-  readonly widthUnits: number;
-  readonly heightUnits: number;
-  readonly preferredDirection: SlideDirection;
+  readonly direction: SlideDirection;
+  readonly stickyCovered: boolean;
+  readonly jitterAngleDeg: number;
+  readonly jitterX: number;
+  readonly jitterY: number;
 }
 
-export interface LevelConfig {
-  readonly levelId: number;
-  readonly title: string;
-  readonly themeId: ActThemeId;
-  readonly bundleName: "main-boot" | "theme-act2" | "audio-dialect";
-  readonly baseSeed: number;
-  readonly targetDurationSec: number;
-  readonly adProtected: boolean;
-  readonly zeroTextFingerGuideTaps: number;
-  readonly itemPool: readonly ItemCategoryId[];
-  readonly waves: readonly WaveScheduleSpec[];
-  readonly slots: readonly LevelSlotBlueprint[];
+export interface DeskObstacle {
+  readonly id: string;
+  readonly kind: ObstacleKind;
+  readonly col: number;
+  readonly row: number;
+  readonly remainingZzz: number;
 }
 
-export interface CompendiumEntryConfig {
-  readonly itemId: ItemCategoryId;
-  readonly name: string;
-  readonly subtitle: string;
-  readonly iconGlyph: string;
-  readonly accentHex: string;
-  readonly themeId: ActThemeId;
-  readonly unlockTripletsRequired: number;
-  readonly flavorQuote: string;
+export interface DeskState {
+  readonly cols: number;
+  readonly rows: number;
+  readonly items: readonly DeskItem[];
+  readonly obstacles: readonly DeskObstacle[];
 }
+
+export type AudioCueId =
+  | "tap_float"
+  | "blocked_wood"
+  | "slide_cloth"
+  | "land_ceramic"
+  | "land_soft"
+  | "land_click"
+  | "land_tin"
+  | "match_drawer"
+  | "sticky_peel"
+  | "cat_pat"
+  | "cat_purr"
+  | "box_warn"
+  | "clock_tick"
+  | "clock_out";
 
 export interface AudioCueConfig {
-  readonly cueId:
-    | "tap_preview"
-    | "slide_whoosh"
-    | "blocked_thud"
-    | "tray_land"
-    | "match_clear"
-    | "crisis_warn"
-    | "level_win";
-  readonly bundleName: "main-boot" | "audio-dialect";
+  readonly cueId: AudioCueId;
   readonly baseFreqHz: number;
   readonly durationMs: number;
-  readonly maxBytesBudget: number;
+  readonly timbre: "ceramic" | "soft" | "click" | "tin" | "wood" | "chime";
 }
 
-export interface PlayerSaveData {
-  readonly schemaVersion: number;
-  readonly highestUnlockedLevel: number;
-  readonly clearedTripletsByItem: Readonly<Record<ItemCategoryId, number>>;
+export interface TrinketConfig {
+  readonly id: ItemId;
+  readonly name: string;
+  readonly note: string;
+  readonly atlasIndex: number;
+  readonly accentHex: string;
+  readonly foleyCue: "land_ceramic" | "land_soft" | "land_click" | "land_tin";
+  readonly defaultPos: {
+    readonly xRatio: number;
+    readonly yRatio: number;
+  };
+}
+
+export interface CopyCatalog {
+  readonly gameTitle: string;
+  readonly startWork: string;
+  readonly dailyDesk: string;
+  readonly clockOutTitle: string;
+  readonly pickTrinketPrompt: string;
+  readonly boxFullTitle: string;
+  readonly rewindThree: string;
+  readonly restartNow: string;
+  readonly undoLabel: string;
+  readonly trayFullLessonHint: string;
+  readonly pauseTitle: string;
+  readonly resumeWork: string;
+  readonly howToPlay: string;
+  readonly backToDesk: string;
+  readonly soundToggle: string;
+  readonly vibrationToggle: string;
+  readonly reducedMotionToggle: string;
+  readonly stateOn: string;
+  readonly stateOff: string;
+  readonly cheatCard1: string;
+  readonly cheatCard2: string;
+  readonly cheatCard3: string;
+  readonly cheatDone: string;
+  readonly dailyStepsLabel: string;
+  readonly dailyOptimalLabel: string;
+  readonly allDoneBanner: string;
+  readonly shareTemplate: string;
+  readonly adFallbackExhausted: string;
+}
+
+export interface PlacedTrinket {
+  readonly id: ItemId;
+  readonly xRatio: number;
+  readonly yRatio: number;
+}
+
+export interface ActiveSessionRecord {
+  readonly levelId: string;
+  readonly dailyDate: string | null;
+  readonly actionLog: readonly string[];
+}
+
+export interface SaveV2 {
+  readonly schemaVersion: 2;
+  readonly unlockedLevelIndex: number;
+  readonly completedLevelIds: readonly string[];
+  readonly tutorialCompleted: boolean;
+  readonly placedTrinkets: readonly PlacedTrinket[];
+  readonly pendingTrinketChoices: readonly ItemId[];
+  readonly dailyBestStepsByDate: Readonly<Record<string, number>>;
   readonly lastFreeFallbackDate: string;
   readonly freeFallbackUsedCount: number;
   readonly cumulativeActiveMs: number;
   readonly soundEnabled: boolean;
   readonly vibrationEnabled: boolean;
+  readonly reducedMotion: boolean;
+  readonly activeSession: ActiveSessionRecord | null;
 }
 
 export interface SessionTelemetrySnapshot {
-  readonly levelId: number;
+  readonly levelId: string;
   readonly elapsedMs: number;
+  readonly stepCount: number;
   readonly threeMinActiveReached: boolean;
   readonly firstCrisisProgressRatio: number | null;
   readonly rewardedAdStatus: "NONE" | "COMPLETED" | "NO_FILL_FREE_FALLBACK" | "CANCELLED";

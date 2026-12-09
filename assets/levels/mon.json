@@ -1,0 +1,255 @@
+[
+  {
+    "id": "mon-0900",
+    "index": 0,
+    "day": "mon",
+    "clock": "09:00",
+    "title": "打卡",
+    "adProtected": true,
+    "tutorialMode": "first_match",
+    "cols": 3,
+    "rows": 3,
+    "layout": [
+      ". . .",
+      "Av Av Av",
+      ". . ."
+    ],
+    "legend": {
+      "A": "coffee_cup"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.99,
+      "maxBotWinRate": 1
+    }
+  },
+  {
+    "id": "mon-1000",
+    "index": 1,
+    "day": "mon",
+    "clock": "10:00",
+    "title": "挡路",
+    "adProtected": true,
+    "tutorialMode": "blocker_lesson",
+    "cols": 4,
+    "rows": 3,
+    "layout": [
+      "Av . . Bv",
+      ". A> Bv .",
+      ". Bv A< ."
+    ],
+    "legend": {
+      "A": "coffee_cup",
+      "B": "wireless_mouse"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.98,
+      "maxBotWinRate": 1
+    }
+  },
+  {
+    "id": "mon-1100",
+    "index": 2,
+    "day": "mon",
+    "clock": "11:00",
+    "title": "别塞满",
+    "adProtected": true,
+    "cols": 4,
+    "rows": 4,
+    "layout": [
+      "A< C< . D<",
+      "D> B> Cv Av",
+      ". Bv C> A>",
+      "D< Bv . ."
+    ],
+    "legend": {
+      "A": "earbuds",
+      "B": "sticky_note",
+      "C": "lucky_cat",
+      "D": "stapler"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.913,
+      "maxBotWinRate": 1
+    },
+    "tutorialMode": "tray_pressure"
+  },
+  {
+    "id": "mon-1200",
+    "index": 3,
+    "day": "mon",
+    "clock": "12:00",
+    "title": "午饭",
+    "adProtected": true,
+    "cols": 4,
+    "rows": 4,
+    "layout": [
+      "C^ D^ C< D<",
+      "Ev E^ Bv A^",
+      "Cv . E< B^",
+      "D< A< A< B^"
+    ],
+    "legend": {
+      "A": "soda_can",
+      "B": "tape_roll",
+      "C": "clip_tin",
+      "D": "sticky_note",
+      "E": "desk_cactus"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.825,
+      "maxBotWinRate": 0.925
+    },
+    "tutorialMode": "undo_intro"
+  },
+  {
+    "id": "mon-1300",
+    "index": 4,
+    "day": "mon",
+    "clock": "13:00",
+    "title": "困意",
+    "adProtected": false,
+    "cols": 4,
+    "rows": 5,
+    "layout": [
+      "E^ D> F> C^",
+      "D> B> F^ C^",
+      "A> B^ A^ .",
+      "A> . Bv Cv",
+      "E> E^ D> Fv"
+    ],
+    "legend": {
+      "A": "earbuds",
+      "B": "wireless_mouse",
+      "C": "rubber_duck",
+      "D": "desk_cactus",
+      "E": "lucky_cat",
+      "F": "sticky_note"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.745,
+      "maxBotWinRate": 0.845
+    }
+  },
+  {
+    "id": "mon-1400",
+    "index": 5,
+    "day": "mon",
+    "clock": "14:00",
+    "title": "周会",
+    "adProtected": false,
+    "cols": 5,
+    "rows": 5,
+    "layout": [
+      "F< . F^ # Fv",
+      "F^ D< B^ Fv F<",
+      "D^ A< B^ C< C<",
+      "A^ D> B^ . .",
+      "E^ E^ A^ C< E>"
+    ],
+    "legend": {
+      "A": "wireless_mouse",
+      "B": "stapler",
+      "C": "tape_roll",
+      "D": "coffee_cup",
+      "E": "clip_tin",
+      "F": "soda_can"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.69,
+      "maxBotWinRate": 0.79
+    }
+  },
+  {
+    "id": "mon-1500",
+    "index": 6,
+    "day": "mon",
+    "clock": "15:00",
+    "title": "改稿",
+    "adProtected": false,
+    "cols": 5,
+    "rows": 5,
+    "layout": [
+      "F< B< . G< Dv",
+      "G^ Ev B> B> Av",
+      "C< F< F< E> Dv",
+      "G^ Av E> A> Dv",
+      ". . # C> Cv"
+    ],
+    "legend": {
+      "A": "wireless_mouse",
+      "B": "keycap",
+      "C": "clip_tin",
+      "D": "coffee_cup",
+      "E": "sticky_note",
+      "F": "soda_can",
+      "G": "earbuds"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.625,
+      "maxBotWinRate": 0.725
+    }
+  },
+  {
+    "id": "mon-1600",
+    "index": 7,
+    "day": "mon",
+    "clock": "16:00",
+    "title": "催单",
+    "adProtected": false,
+    "cols": 5,
+    "rows": 6,
+    "layout": [
+      "B^ A< A< G^ E>",
+      "# G^ F> G^ E^",
+      "Fv E< F< A^ F>",
+      ". D< Fv C< .",
+      "Bv . . B< @",
+      "Dv D< Fv Cv C<"
+    ],
+    "legend": {
+      "A": "clip_tin",
+      "B": "wireless_mouse",
+      "C": "keycap",
+      "D": "rubber_duck",
+      "E": "stapler",
+      "F": "desk_cactus",
+      "G": "tape_roll"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.518,
+      "maxBotWinRate": 0.618
+    }
+  },
+  {
+    "id": "mon-1700",
+    "index": 8,
+    "day": "mon",
+    "clock": "17:00",
+    "title": "收尾",
+    "adProtected": false,
+    "cols": 5,
+    "rows": 6,
+    "layout": [
+      "Ev @ Fv E> Gv",
+      "B< . . A< Bv",
+      "F> E> Gv B> Dv",
+      "D< C< Av G> Dv",
+      ". . Cv A< Hv",
+      "F< # H> C> H>"
+    ],
+    "legend": {
+      "A": "clip_tin",
+      "B": "keycap",
+      "C": "coffee_cup",
+      "D": "earbuds",
+      "E": "wireless_mouse",
+      "F": "desk_cactus",
+      "G": "tape_roll",
+      "H": "stapler"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.46,
+      "maxBotWinRate": 0.56
+    }
+  }
+]

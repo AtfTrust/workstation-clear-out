@@ -1,0 +1,102 @@
+import trinketsJson from "../../assets/configs/trinkets.json";
+import copyJson from "../../assets/copy/zh-CN.json";
+import monLevelsJson from "../../assets/levels/mon.json";
+import tueLevelsJson from "../../assets/levels/tue.json";
+import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
+import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
+import { type ImageLike, loadArtRegistry } from "../render/assets";
+import { GameApp } from "./game-app";
+
+interface DomGlobalLike {
+  readonly document?: {
+    getElementById(id: string): HTMLElement | null;
+    readonly hidden?: boolean;
+    addEventListener(type: string, cb: (ev: unknown) => void, opts?: unknown): void;
+  };
+  readonly Image?: new () => ImageLike;
+  addEventListener?(type: string, cb: () => void): void;
+  requestAnimationFrame?(cb: () => void): number;
+  __WCO_APP__?: GameApp;
+}
+
+function bootWebPreview(): void {
+  const g = globalThis as unknown as DomGlobalLike;
+  if (!g.document || !g.Image) return;
+
+  const canvas = g.document.getElementById("game-canvas") as HTMLCanvasElement | null;
+  const stageShell = g.document.getElementById("stage-shell");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const platform = new WebPlatformAdapter();
+  const ImageCtor = g.Image;
+  const art = loadArtRegistry(() => new ImageCtor(), "./images");
+  const levels = [
+    ...(monLevelsJson as unknown as AsciiLevelConfig[]),
+    ...(tueLevelsJson as unknown as AsciiLevelConfig[]),
+  ];
+  const trinkets = trinketsJson as unknown as TrinketConfig[];
+  const copy = copyJson as unknown as CopyCatalog;
+
+  const app = new GameApp({ platform, art, levels, trinkets, copy });
+  g.__WCO_APP__ = app;
+
+  const syncViewport = (): void => {
+    app.refreshLayout();
+    const l = app.getLayout();
+    canvas.width = Math.floor(l.winW * l.dpr);
+    canvas.height = Math.floor(l.winH * l.dpr);
+    canvas.style.width = `${l.winW}px`;
+    canvas.style.height = `${l.winH}px`;
+  };
+  syncViewport();
+  g.addEventListener?.("resize", syncViewport);
+
+  canvas.addEventListener("pointerdown", (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerDown(e.clientX - rect.left, e.clientY - rect.top, Date.now());
+  });
+  canvas.addEventListener("pointermove", (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
+  });
+  canvas.addEventListener("pointerup", (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerUp(e.clientX - rect.left, e.clientY - rect.top, Date.now());
+  });
+  canvas.addEventListener("pointercancel", () => {
+    app.handlePointerCancel();
+  });
+
+  let backgroundPaused = false;
+  g.document.addEventListener("visibilitychange", () => {
+    backgroundPaused = g.document?.hidden === true;
+  });
+
+  stageShell?.addEventListener("contentvisibilityautostatechange", (ev: Event) => {
+    const skipped = (ev as unknown as { readonly skipped?: boolean }).skipped;
+    backgroundPaused = skipped === true;
+  });
+
+  const raf =
+    g.requestAnimationFrame?.bind(g) ??
+    ((cb: () => void) => setTimeout(cb, 16) as unknown as number);
+
+  const frame = (): void => {
+    if (!backgroundPaused) {
+      const now = Date.now();
+      app.tick(now);
+      const l = app.getLayout();
+      ctx.save();
+      ctx.setTransform(l.dpr, 0, 0, l.dpr, 0, 0);
+      app.render(ctx, now);
+      ctx.restore();
+    }
+    raf(frame);
+  };
+  raf(frame);
+}
+
+bootWebPreview();

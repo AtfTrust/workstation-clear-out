@@ -1,7 +1,12 @@
-# workstation-clear-out（《工位清个空》）AI 开发与验收环境规范
+# workstation-clear-out（《工位清个空》v2.0）工程与验收规范
 
-## 1. 核心架构与免编辑器直编支持
-- 四层解耦架构：`src/core/`（纯领域逻辑核） -> `src/infra/`（`wx.*` 平台防腐层） -> `src/ui/`（2.5D 视图与 `NodePool`） -> `src/configs/` & `assets/`。
-- **双轨构建支持**：
-  1. 本机无需安装 Cocos Creator 3.8.4 GUI 即可直接运行 `node scripts/build-wx-standalone.mjs`（或 `pnpm run build:wx`），在 `0.2 秒` 内编译产出完整的微信小游戏原生可运行目录 `build/wechatgame/`（已绑定 `AppID: wx93db284072175f5a`，主包 `< 0.15 MB <= 3.6 MB`）。
-  2. 同时保留完整的 `assets/scenes/MainGame.scene` 与 `assets/scripts/CocosGameRoot.ts`，支持后续在 Cocos Creator 3.8.4 编辑器内打开二次扩展。
+## 1. 架构分层
+- `src/configs/`：领域与存档类型定义（`types.ts`）。
+- `src/core/`：零外部依赖的纯函数核心（`level-parser.ts`、`rules.ts`、`tray/tray-machine.ts`、`session-reducer.ts`、`solver.ts`、`constructive-builder.ts`、`daily.ts`、`meta.ts`、`save.ts`）。
+- `src/infra/`：微信小游戏、Web 预览与单测 Mock 平台适配器，以及多材质拟音合成器（`audio/foley-synth.ts`）。
+- `src/render/`：手绘动漫风 Canvas 2D 渲染器、柔和圆体排版（`typography.ts`）与缓动动画。
+- `src/app/`：场景状态机（`game-app.ts`）、零文字橘猫引导导演（`tutorial-director.ts`）、3 卡可交互玩法小抄（`cheatsheet-controller.ts`）及微信 / Web 启动入口。
+
+## 2. 构建与全量门禁
+- 使用 `esbuild`（`scripts/build.ts`）同时编译产出微信小游戏目录 `build/wechatgame/` 与浏览器可玩预览 `build/web/`。
+- 全量验收命令：`pnpm run acceptance`（依次执行 Biome 代码规范与认知复杂度检查、TypeScript 严格类型检查、`dependency-cruiser` 架构边界检查、Zod 配置校验、反 AI 禁用词与字数检查、Vitest 单测、18 关有解性与难度单调递进校验、esbuild 打包及主包体积预算检查）。

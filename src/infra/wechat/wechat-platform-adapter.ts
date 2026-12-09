@@ -1,11 +1,17 @@
-import type { AudioCueConfig, PlayerSaveData } from "../../configs/types";
+import type { AudioCueId, SaveV2 } from "../../configs/types";
 import {
-  CURRENT_SAVE_SCHEMA_VERSION,
-  type IPlatformAdapter,
-  type LogLevel,
-  type RewardedAdResult,
-  type WindowMetrics,
-  createDefaultSaveData
+  LEGACY_V1_SAVE_KEY,
+  SAVE_SLOT_A_KEY,
+  SAVE_SLOT_B_KEY,
+  resolveDualSlotLoad,
+  wrapSaveEnvelope,
+} from "../../core/save";
+import { type MinimalAudioContext, synthesizeFoleyCue } from "../audio/foley-synth";
+import type {
+  IPlatformAdapter,
+  LogLevel,
+  RewardedAdResult,
+  WindowMetrics,
 } from "../interfaces/platform-adapter";
 
 interface WxRewardedVideoAd {
@@ -21,7 +27,7 @@ interface WxMiniGameGlobal {
   getStorageSync(key: string): string;
   setStorageSync(key: string, value: string): void;
   vibrateShort(opts: { readonly type: "light" | "medium" }): void;
-  getMenuButtonBoundingClientRect(): {
+  getMenuButtonBoundingClientRect?(): {
     readonly left: number;
     readonly top: number;
     readonly width: number;
@@ -29,10 +35,11 @@ interface WxMiniGameGlobal {
     readonly right: number;
     readonly bottom: number;
   };
-  getWindowInfo(): {
+  getWindowInfo?(): {
     readonly windowWidth: number;
     readonly windowHeight: number;
-    readonly safeArea: {
+    readonly pixelRatio?: number;
+    readonly safeArea?: {
       readonly left: number;
       readonly top: number;
       readonly width: number;
@@ -41,7 +48,23 @@ interface WxMiniGameGlobal {
       readonly bottom: number;
     };
   };
-  createRewardedVideoAd(opts: { readonly adUnitId: string }): WxRewardedVideoAd;
+  getSystemInfoSync?(): {
+    readonly windowWidth: number;
+    readonly windowHeight: number;
+    readonly pixelRatio?: number;
+    readonly safeArea?: {
+      readonly left: number;
+      readonly top: number;
+      readonly width: number;
+      readonly height: number;
+      readonly right: number;
+      readonly bottom: number;
+    };
+  };
+  createRewardedVideoAd?(opts: { readonly adUnitId: string }): WxRewardedVideoAd;
+  createWebAudioContext?(): MinimalAudioContext;
+  shareAppMessage?(opts: { readonly title: string }): void;
+  reportEvent?(eventId: string, data?: Record<string, unknown>): void;
 }
 
 declare const wx: WxMiniGameGlobal | undefined;
@@ -51,68 +74,52 @@ export interface WeChatAdapterConfig {
   readonly isProductionBuild: boolean;
 }
 
-const STORAGE_KEY = "wco_save_v1";
 const VIBRATE_COOLDOWN_MS = 80;
-
-function sanitizeSavePayload(raw: string): PlayerSaveData {
-  const fallback = createDefaultSaveData();
-  if (!raw) {
-    return fallback;
-  }
-  try {
-    const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
-    const rescuedLevel =
-      typeof parsed.highestUnlockedLevel === "number" && parsed.highestUnlockedLevel >= 1
-        ? Math.trunc(parsed.highestUnlockedLevel)
-        : 1;
-    if (parsed.schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION || !parsed.clearedTripletsByItem) {
-      return { ...fallback, highestUnlockedLevel: rescuedLevel };
-    }
-    return {
-      schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-      highestUnlockedLevel: rescuedLevel,
-      clearedTripletsByItem: { ...fallback.clearedTripletsByItem, ...parsed.clearedTripletsByItem },
-      lastFreeFallbackDate:
-        typeof parsed.lastFreeFallbackDate === "string" ? parsed.lastFreeFallbackDate : "",
-      freeFallbackUsedCount:
-        typeof parsed.freeFallbackUsedCount === "number" ? parsed.freeFallbackUsedCount : 0,
-      cumulativeActiveMs:
-        typeof parsed.cumulativeActiveMs === "number" ? parsed.cumulativeActiveMs : 0,
-      soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : true,
-      vibrationEnabled: typeof parsed.vibrationEnabled === "boolean" ? parsed.vibrationEnabled : true
-    };
-  } catch {
-    return fallback;
-  }
-}
+const AD_TIMEOUT_MS = 8000;
 
 export class WeChatPlatformAdapter implements IPlatformAdapter {
   private readonly config: WeChatAdapterConfig;
   private rewardedAdSingleton: WxRewardedVideoAd | null = null;
+  private audioCtx: MinimalAudioContext | null = null;
+  private cachedSave: SaveV2 | null = null;
   private lastVibrateMs = -1000;
-  private readonly loadedBundles = new Set<string>(["main-boot"]);
+  private currentSeq = 0;
 
   public constructor(config: Readonly<WeChatAdapterConfig>) {
     this.config = config;
   }
 
-  public loadPlayerSave(): PlayerSaveData {
-    if (typeof wx === "undefined") {
-      return createDefaultSaveData();
-    }
+  private readRawKey(key: string): string {
+    if (typeof wx === "undefined") return "";
     try {
-      return sanitizeSavePayload(wx.getStorageSync(STORAGE_KEY));
+      const val = wx.getStorageSync(key);
+      return typeof val === "string" ? val : "";
     } catch {
-      return createDefaultSaveData();
+      return "";
     }
   }
 
-  public savePlayerSave(data: Readonly<PlayerSaveData>): boolean {
-    if (typeof wx === "undefined") {
-      return false;
+  public loadSave(): SaveV2 {
+    if (this.cachedSave) {
+      return this.cachedSave;
     }
+    const resolved = resolveDualSlotLoad(
+      this.readRawKey(SAVE_SLOT_A_KEY),
+      this.readRawKey(SAVE_SLOT_B_KEY),
+      this.readRawKey(LEGACY_V1_SAVE_KEY),
+    );
+    this.currentSeq = resolved.seq;
+    this.cachedSave = resolved.save;
+    return resolved.save;
+  }
+
+  public writeSave(save: Readonly<SaveV2>): boolean {
+    this.cachedSave = save;
+    if (typeof wx === "undefined") return false;
+    this.currentSeq += 1;
+    const targetKey = this.currentSeq % 2 === 1 ? SAVE_SLOT_A_KEY : SAVE_SLOT_B_KEY;
     try {
-      wx.setStorageSync(STORAGE_KEY, JSON.stringify(data));
+      wx.setStorageSync(targetKey, wrapSaveEnvelope(save, this.currentSeq));
       return true;
     } catch {
       return false;
@@ -121,64 +128,113 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
 
   public getWindowMetrics(): WindowMetrics {
     if (typeof wx === "undefined") {
-      return {
-        windowWidth: 375,
-        windowHeight: 812,
-        safeArea: { left: 0, top: 44, width: 375, height: 734, right: 375, bottom: 778 },
-        capsuleRect: { left: 278, top: 48, width: 87, height: 32, right: 365, bottom: 80 },
-        isDesktopWide: false
-      };
+      return createFallbackMetrics();
     }
-    const win = wx.getWindowInfo();
-    const capsule = wx.getMenuButtonBoundingClientRect();
-    const aspect = win.windowWidth / Math.max(1, win.windowHeight);
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync?.();
+    const winW = Math.max(320, info?.windowWidth ?? 390);
+    const winH = Math.max(568, info?.windowHeight ?? 844);
+    const dpr = Math.min(3, Math.max(1, info?.pixelRatio ?? 2));
+    const safeArea = info?.safeArea ?? {
+      left: 0,
+      top: 44,
+      width: winW,
+      height: winH - 68,
+      right: winW,
+      bottom: winH - 24,
+    };
+    const capsule = wx.getMenuButtonBoundingClientRect
+      ? wx.getMenuButtonBoundingClientRect()
+      : {
+          left: winW - 97,
+          top: 48,
+          width: 87,
+          height: 32,
+          right: winW - 10,
+          bottom: 80,
+        };
     return {
-      windowWidth: win.windowWidth,
-      windowHeight: win.windowHeight,
-      safeArea: win.safeArea,
+      windowWidth: winW,
+      windowHeight: winH,
+      pixelRatio: dpr,
+      safeArea,
       capsuleRect: capsule,
-      isDesktopWide: aspect > 9 / 16 + 0.04
+      isDesktopWide: winW / winH > 9 / 16 + 0.06,
     };
   }
 
-  public vibrateTap(nowMs: number): boolean {
+  public prefersReducedMotion(): boolean {
+    return this.loadSave().reducedMotion;
+  }
+
+  public vibrateLight(nowMs: number): boolean {
     if (typeof wx === "undefined" || nowMs - this.lastVibrateMs < VIBRATE_COOLDOWN_MS) {
       return false;
     }
+    if (!this.loadSave().vibrationEnabled) return false;
     this.lastVibrateMs = nowMs;
-    wx.vibrateShort({ type: "light" });
-    return true;
+    try {
+      wx.vibrateShort({ type: "light" });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  public playAudioCue(_cueId: AudioCueConfig["cueId"], _pitchScale = 1): void {}
+  public playCue(cueId: AudioCueId, comboStep = 0): void {
+    if (typeof wx === "undefined" || !this.loadSave().soundEnabled) return;
+    try {
+      if (!this.audioCtx && wx.createWebAudioContext) {
+        this.audioCtx = wx.createWebAudioContext();
+      }
+      if (this.audioCtx) {
+        synthesizeFoleyCue(this.audioCtx, cueId, comboStep);
+      }
+    } catch {
+      // Ignore audio errors on muted/restricted devices
+    }
+  }
 
   public async requestRewardedAd(todayIsoDate: string): Promise<RewardedAdResult> {
-    if (typeof wx === "undefined" || !this.config.rewardedAdUnitId) {
+    if (typeof wx === "undefined" || !this.config.rewardedAdUnitId || !wx.createRewardedVideoAd) {
       return this.consumeDailyFreeFallback(todayIsoDate);
     }
     if (!this.rewardedAdSingleton) {
       this.rewardedAdSingleton = wx.createRewardedVideoAd({
-        adUnitId: this.config.rewardedAdUnitId
+        adUnitId: this.config.rewardedAdUnitId,
       });
     }
-    const ad = this.rewardedAdSingleton;
+    return this.presentAdWithTimeout(this.rewardedAdSingleton, todayIsoDate);
+  }
+
+  private presentAdWithTimeout(
+    ad: WxRewardedVideoAd,
+    todayIsoDate: string,
+  ): Promise<RewardedAdResult> {
     return new Promise<RewardedAdResult>((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        finish(this.consumeDailyFreeFallback(todayIsoDate));
+      }, AD_TIMEOUT_MS);
+
+      const finish = (res: RewardedAdResult): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        ad.offClose(handleClose);
+        ad.offError(handleError);
+        resolve(res);
+      };
       const handleClose = (res: { readonly isEnded: boolean }): void => {
-        cleanup();
-        resolve(
-          res.isEnded
+        finish(
+          res?.isEnded
             ? { granted: true, source: "COMPLETED" }
-            : { granted: false, reason: "USER_CLOSED_EARLY" }
+            : { granted: false, reason: "USER_CLOSED_EARLY" },
         );
       };
       const handleError = (): void => {
-        cleanup();
-        resolve(this.consumeDailyFreeFallback(todayIsoDate));
+        finish(this.consumeDailyFreeFallback(todayIsoDate));
       };
-      const cleanup = (): void => {
-        ad.offClose(handleClose);
-        ad.offError(handleError);
-      };
+
       ad.onClose(handleClose);
       ad.onError(handleError);
       ad.show().catch(() => {
@@ -189,37 +245,56 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     });
   }
 
-  public async preloadAssetBundle(
-    bundleName: "main-boot" | "theme-act2" | "audio-dialect"
-  ): Promise<boolean> {
-    this.loadedBundles.add(bundleName);
-    return true;
+  private consumeDailyFreeFallback(todayIsoDate: string): RewardedAdResult {
+    const save = this.loadSave();
+    const usedToday = save.lastFreeFallbackDate === todayIsoDate ? save.freeFallbackUsedCount : 0;
+    if (usedToday >= 1) {
+      return { granted: false, reason: "QUOTA_EXHAUSTED" };
+    }
+    this.writeSave({
+      ...save,
+      lastFreeFallbackDate: todayIsoDate,
+      freeFallbackUsedCount: usedToday + 1,
+    });
+    return { granted: true, source: "NO_FILL_FREE_FALLBACK" };
+  }
+
+  public shareProgress(title: string): void {
+    if (typeof wx !== "undefined" && wx.shareAppMessage) {
+      wx.shareAppMessage({ title });
+    }
+  }
+
+  public reportEvent(
+    eventName: string,
+    payload?: Readonly<Record<string, number | string | boolean | null>>,
+  ): void {
+    if (typeof wx !== "undefined" && wx.reportEvent) {
+      try {
+        wx.reportEvent(eventName, payload ? { ...payload } : {});
+      } catch {
+        // Ignore telemetry errors
+      }
+    }
   }
 
   public log(
     level: LogLevel,
     event: string,
-    payload?: Readonly<Record<string, number | string | boolean | null>>
+    payload?: Readonly<Record<string, number | string | boolean | null>>,
   ): void {
-    if (this.config.isProductionBuild && level === "debug") {
-      return;
-    }
-    if (level === "error" || level === "warn") {
-      console.warn(`[WCO:${level}] ${event}`, payload ?? {});
-    }
+    if (this.config.isProductionBuild && level === "debug") return;
+    this.reportEvent(`log_${level}_${event}`, payload);
   }
+}
 
-  private consumeDailyFreeFallback(todayIsoDate: string): RewardedAdResult {
-    const save = this.loadPlayerSave();
-    const usedToday = save.lastFreeFallbackDate === todayIsoDate ? save.freeFallbackUsedCount : 0;
-    if (usedToday >= 1) {
-      return { granted: false, reason: "QUOTA_EXHAUSTED" };
-    }
-    this.savePlayerSave({
-      ...save,
-      lastFreeFallbackDate: todayIsoDate,
-      freeFallbackUsedCount: usedToday + 1
-    });
-    return { granted: true, source: "NO_FILL_FREE_FALLBACK" };
-  }
+function createFallbackMetrics(): WindowMetrics {
+  return {
+    windowWidth: 390,
+    windowHeight: 844,
+    pixelRatio: 2,
+    safeArea: { left: 0, top: 47, width: 390, height: 763, right: 390, bottom: 810 },
+    capsuleRect: { left: 293, top: 51, width: 87, height: 32, right: 380, bottom: 83 },
+    isDesktopWide: false,
+  };
 }

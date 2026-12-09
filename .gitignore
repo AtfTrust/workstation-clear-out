@@ -4,6 +4,7 @@ library/
 local/
 profiles/
 coverage/
+build/web/
 .env
 .env.local
 private.*.key
