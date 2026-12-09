@@ -11,9 +11,7 @@ import {
 } from "../render/desk-painter";
 import { type HitRegion, type StageLayout, getHalfGridCenter } from "../render/layout";
 import {
-  type CatPawActorState,
   drawCardboardOrganizerBox,
-  drawCatPawOverlay,
   drawFlyingItemsLayer,
   drawMatchActionToolbar,
   drawMatchBurstsLayer,
@@ -44,7 +42,6 @@ export interface PlaySceneRenderParams {
   readonly bursts: readonly MatchBurstTween[];
   readonly boxJumpOffset: number;
   readonly undoFlutterOffset: number;
-  readonly pawState: CatPawActorState;
   readonly nowMs: number;
   readonly reducedMotion: boolean;
   readonly hitRegions: HitRegion[];
@@ -167,5 +164,4 @@ export function renderPlayDeskScene(p: PlaySceneRenderParams): void {
   drawPeelingStickiesLayer(p.ctx, p.peels, p.nowMs, p.reducedMotion);
   drawFlyingItemsLayer(p.ctx, p.art, p.layout, p.flights, p.nowMs, p.reducedMotion);
   drawMatchBurstsLayer(p.ctx, p.bursts, p.nowMs, p.reducedMotion);
-  drawCatPawOverlay(p.ctx, p.art, p.pawState);
 }

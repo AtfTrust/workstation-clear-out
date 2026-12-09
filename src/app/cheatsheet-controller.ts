@@ -6,7 +6,6 @@ import { drawDeskItemTile, drawItemSpriteFromAtlas } from "../render/desk-painte
 import { drawCloseCrossIcon } from "../render/icons";
 import { type HitRegion, type StageLayout, getHalfGridCenter } from "../render/layout";
 import { drawWarmPaperBackdrop } from "../render/overlay-painter";
-import { drawCatPawOverlay } from "../render/tray-and-cat-painter";
 import type { BlockedBumpTween } from "../render/tween";
 import {
   ANIME_PALETTE,
@@ -126,7 +125,7 @@ export class CheatsheetController {
     this.active = false;
   }
 
-  public tick(nowMs: number, platform: IPlatformAdapter): void {
+  public tick(nowMs: number, _platform: IPlatformAdapter): void {
     if (!this.active) return;
 
     if (this.cardAdvanceAtMs > 0 && nowMs >= this.cardAdvanceAtMs) {
@@ -139,16 +138,6 @@ export class CheatsheetController {
       } else {
         this.finishedAll = true;
       }
-      return;
-    }
-
-    if (!this.finishedAll && this.cardAdvanceAtMs === 0 && nowMs - this.lastInteractMs > 6500) {
-      const floating = this.miniSession.desk.items.find((item) =>
-        this.miniSession.floatingIds.has(item.id),
-      );
-      if (floating) {
-        this.handleItemTap(floating.id, nowMs, platform, true);
-      }
     }
   }
 
@@ -160,7 +149,7 @@ export class CheatsheetController {
     }
     if (actionId.startsWith("CHEAT_ITEM_")) {
       const itemId = actionId.replace("CHEAT_ITEM_", "");
-      this.handleItemTap(itemId, nowMs, platform, false);
+      this.handleItemTap(itemId, nowMs, platform);
       return true;
     }
     return false;
@@ -170,7 +159,6 @@ export class CheatsheetController {
     events: ReturnType<typeof reduceSession>["events"],
     nowMs: number,
     platform: IPlatformAdapter,
-    byCatDemo: boolean,
   ): void {
     for (const ev of events) {
       if (ev.type === "ITEM_BLOCKED") {
@@ -183,33 +171,23 @@ export class CheatsheetController {
           durationMs: 420,
         };
       } else if (ev.type === "ITEM_SLID") {
-        platform.playCue(byCatDemo ? "cat_pat" : "land_ceramic");
+        platform.playCue("land_ceramic");
       } else if (ev.type === "TRIPLET_CLEARED") {
         platform.playCue("match_drawer", 1);
       }
     }
   }
 
-  private handleItemTap(
-    itemId: string,
-    nowMs: number,
-    platform: IPlatformAdapter,
-    byCatDemo: boolean,
-  ): void {
+  private handleItemTap(itemId: string, nowMs: number, platform: IPlatformAdapter): void {
     if (this.cardAdvanceAtMs > 0 || this.finishedAll) return;
     this.lastInteractMs = nowMs;
 
     const outcome = reduceSession(this.miniSession, { type: "TAP_ITEM", itemId });
     this.miniSession = outcome.state;
-    this.handleCheatEvents(outcome.events, nowMs, platform, byCatDemo);
+    this.handleCheatEvents(outcome.events, nowMs, platform);
 
     if (this.miniSession.desk.items.length === 0) {
-      if (byCatDemo) {
-        this.miniSession = buildMiniSession(this.cardIndex);
-        this.lastInteractMs = nowMs;
-      } else {
-        this.cardAdvanceAtMs = nowMs + 460;
-      }
+      this.cardAdvanceAtMs = nowMs + 420;
     }
   }
 
@@ -238,6 +216,7 @@ export class CheatsheetController {
 
     const bumpActive = this.bump !== null && nowMs - this.bump.startMs < this.bump.durationMs;
     const blockerSet = new Set(bumpActive && this.bump ? this.bump.blockerItemIds : []);
+    const showIdleGlow = !this.finishedAll && nowMs - this.lastInteractMs > 1800;
 
     for (const item of sortMiniItemsForPaint(this.miniSession.desk.items)) {
       const isFloating = this.miniSession.floatingIds.has(item.id);
@@ -245,7 +224,7 @@ export class CheatsheetController {
         isFloating,
         isPressed: false,
         isHighlightedBlocker: blockerSet.has(item.id),
-        isHinted: false,
+        isHinted: showIdleGlow && isFloating,
         bump: bumpActive ? this.bump : null,
         shuffleProgress: 0,
         nowMs,
@@ -262,48 +241,6 @@ export class CheatsheetController {
         h: hitS,
       });
     }
-  }
-
-  private renderFooterOrPawHint(
-    ctx: CanvasRenderingContext2D,
-    art: ArtRegistry,
-    miniLayout: StageLayout,
-    cardX: number,
-    cardY: number,
-    cardW: number,
-    copy: CopyCatalog,
-    nowMs: number,
-    reducedMotion: boolean,
-    hitRegions: HitRegion[],
-  ): void {
-    if (this.finishedAll) {
-      const btnW = cardW - 64;
-      const btnX = cardX + 32;
-      drawPaperButton(
-        ctx,
-        btnX,
-        cardY + 354,
-        btnW,
-        50,
-        copy.cheatDone,
-        "green",
-        false,
-        FONT_SIZES.cta,
-      );
-      hitRegions.push({ id: "CHEAT_CLOSE", x: btnX, y: cardY + 354, w: btnW, h: 54 });
-      return;
-    }
-    if (nowMs - this.lastInteractMs <= 3800) return;
-
-    const target = this.miniSession.desk.items.find((i) => this.miniSession.floatingIds.has(i.id));
-    if (!target) return;
-    const pt = getHalfGridCenter(miniLayout, target.hx, target.hy, target.layer);
-    drawCatPawOverlay(ctx, art, {
-      visible: true,
-      targetX: pt.x + 6,
-      targetY: pt.y - 2,
-      pressProgress: reducedMotion ? 0 : (Math.sin(nowMs * 0.008) + 1) * 0.35,
-    });
   }
 
   public render(
@@ -342,18 +279,23 @@ export class CheatsheetController {
 
     this.renderMiniBoardItems(ctx, art, miniLayout, nowMs, reducedMotion, hitRegions);
     drawMiniThreeSlotTray(ctx, art, cardX, cardY + 314, cardW, this.miniSession);
-    this.renderFooterOrPawHint(
-      ctx,
-      art,
-      miniLayout,
-      cardX,
-      cardY,
-      cardW,
-      copy,
-      nowMs,
-      reducedMotion,
-      hitRegions,
-    );
+
+    if (this.finishedAll) {
+      const btnW = cardW - 64;
+      const btnX = cardX + 32;
+      drawPaperButton(
+        ctx,
+        btnX,
+        cardY + 354,
+        btnW,
+        50,
+        copy.cheatDone,
+        "green",
+        false,
+        FONT_SIZES.cta,
+      );
+      hitRegions.push({ id: "CHEAT_CLOSE", x: btnX, y: cardY + 354, w: btnW, h: 54 });
+    }
   }
 }
 

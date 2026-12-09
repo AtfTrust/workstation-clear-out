@@ -9,7 +9,6 @@ export interface FlyingItemTween {
   readonly toY: number;
   readonly startMs: number;
   readonly durationMs: number;
-  readonly swipedByCat: boolean;
 }
 
 export interface BlockedBumpTween {

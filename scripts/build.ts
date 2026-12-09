@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import esbuild from "esbuild";
@@ -71,7 +72,7 @@ function writeWeChatMetadata(wxDir: string): void {
   }
 }
 
-function writeWebPreviewAssets(webDir: string): void {
+function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -81,7 +82,7 @@ function writeWebPreviewAssets(webDir: string): void {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="工位清个空" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=${bundleHash}" />
   <title>工位清个空 · 桌面三消</title>
   <style>
     :root {
@@ -118,7 +119,7 @@ function writeWebPreviewAssets(webDir: string): void {
   <main id="stage-shell" aria-label="工位清个空游戏画布">
     <canvas id="game-canvas" role="application" aria-label="工位清个空：点击亮起的小物凑齐三个同款消除"></canvas>
   </main>
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=${bundleHash}" defer></script>
 </body>
 </html>
 `;
@@ -160,6 +161,7 @@ async function main(): Promise<void> {
   writeWeChatMetadata(wxDir);
   copyImagesTo(path.join(wxDir, "images"));
 
+  const webAppOut = path.join(webDir, "app.js");
   await esbuild.build({
     entryPoints: [path.join(root, "src/app/boot-web.ts")],
     bundle: true,
@@ -167,16 +169,21 @@ async function main(): Promise<void> {
     target: "es2020",
     minify: MINIFY_BUILD,
     legalComments: "none",
-    outfile: path.join(webDir, "app.js"),
+    outfile: webAppOut,
   });
 
-  writeWebPreviewAssets(webDir);
+  const bundleHash = crypto
+    .createHash("sha256")
+    .update(fs.readFileSync(webAppOut))
+    .digest("hex")
+    .slice(0, 10);
+  writeWebPreviewAssets(webDir, bundleHash);
   copyImagesTo(path.join(webDir, "images"));
 
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
-  const webJsKb = (fs.statSync(path.join(webDir, "app.js")).size / 1024).toFixed(1);
+  const webJsKb = (fs.statSync(webAppOut).size / 1024).toFixed(1);
   process.stdout.write(
-    `[build:wx] PASS — esbuild compiled game.js (${wxJsKb} KB) & web app.js (${webJsKb} KB).\n`,
+    `[build:wx] PASS — esbuild compiled game.js (${wxJsKb} KB) & web app.js (${webJsKb} KB, v=${bundleHash}).\n`,
   );
 }
 

@@ -22,7 +22,6 @@ import { createDefaultSaveV2, resolveDualSlotLoad, wrapSaveEnvelope } from "../s
 import {
   createInitialSession,
   exportSessionTelemetry,
-  findAutoCatSwipeCandidate,
   reduceSession,
   replayActionLog,
 } from "../src/core/session-reducer";
@@ -93,13 +92,7 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
 
     state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_0_4" }).state;
     state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_4_4" }).state;
-    expect(findAutoCatSwipeCandidate(state)?.id).toBe("item_0_2_2");
-
-    state = reduceSession(state, {
-      type: "TAP_ITEM",
-      itemId: "item_0_2_2",
-      swipedByCat: true,
-    }).state;
+    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_2_2" }).state;
     expect(state.phase).toBe("CLEARED");
   });
 
@@ -231,7 +224,6 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
       }
     }
 
-    // Hint fallback when only 1 uncovered item matches 1 in tray vs 0 matching in tray
     const tinyDesk = parseAsciiLevel({
       id: "tiny",
       index: 0,

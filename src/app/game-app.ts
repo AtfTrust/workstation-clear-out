@@ -18,7 +18,6 @@ import {
   type SessionEvent,
   type SessionState,
   createInitialSession,
-  findAutoCatSwipeCandidate,
   reduceSession,
   replayActionLog,
 } from "../core/session-reducer";
@@ -38,7 +37,6 @@ import {
   drawPauseOverlay,
   drawStageClearOverlay,
 } from "../render/overlay-painter";
-import type { CatPawActorState } from "../render/tray-and-cat-painter";
 import type {
   BlockedBumpTween,
   FlyingItemTween,
@@ -98,8 +96,6 @@ export class GameApp {
   private selectedTrinketId: ItemId | null = null;
   private catPettedUntilMs = 0;
 
-  private autoCatSwipeItemId: string | null = null;
-  private autoCatSwipeAtMs = 0;
   private toastText = "";
   private toastUntilMs = 0;
   private saveFlushDueMs = 0;
@@ -236,8 +232,6 @@ export class GameApp {
     this.hintedIds = new Set();
     this.hintUntilMs = 0;
     this.shuffleAnimStartMs = 0;
-    this.autoCatSwipeItemId = null;
-    this.autoCatSwipeAtMs = 0;
   }
 
   public tick(nowMs: number): void {
@@ -261,8 +255,8 @@ export class GameApp {
       this.hintUntilMs = 0;
     }
 
-    if (this.scene === "PLAY") {
-      this.tickPlayScene(dt, nowMs);
+    if (this.scene === "PLAY" && this.overlay === "NONE") {
+      this.session = reduceSession(this.session, { type: "TICK_ELAPSED", deltaMs: dt }).state;
     }
   }
 
@@ -270,24 +264,6 @@ export class GameApp {
     if (this.saveFlushDueMs > 0 && nowMs >= this.saveFlushDueMs) {
       this.saveFlushDueMs = 0;
       this.platform.writeSave(this.save);
-    }
-  }
-
-  private tickPlayScene(dt: number, nowMs: number): void {
-    if (this.overlay !== "NONE") return;
-
-    this.session = reduceSession(this.session, { type: "TICK_ELAPSED", deltaMs: dt }).state;
-
-    const tutorialSwatId = this.tutorial.checkAutoFirstMatchSwat(this.session, nowMs);
-    if (tutorialSwatId) {
-      this.executeDeskTap(tutorialSwatId, nowMs, true);
-      return;
-    }
-    if (this.autoCatSwipeItemId && this.autoCatSwipeAtMs > 0 && nowMs >= this.autoCatSwipeAtMs) {
-      const targetId = this.autoCatSwipeItemId;
-      this.autoCatSwipeItemId = null;
-      this.autoCatSwipeAtMs = 0;
-      this.executeDeskTap(targetId, nowMs, true);
     }
   }
 
@@ -354,7 +330,7 @@ export class GameApp {
       const targetId = this.pressedItemId;
       this.pressedItemId = null;
       this.tutorial.notifyPlayerTap(nowMs);
-      this.executeDeskTap(targetId, nowMs, this.autoCatSwipeItemId === targetId);
+      this.executeDeskTap(targetId, nowMs);
       return;
     }
 
@@ -384,27 +360,14 @@ export class GameApp {
     return fallbackTile;
   }
 
-  private executeDeskTap(itemId: string, nowMs: number, swipedByCat: boolean): void {
+  private executeDeskTap(itemId: string, nowMs: number): void {
     const beforeDesk = this.session.desk;
-    const outcome = reduceSession(this.session, {
-      type: "TAP_ITEM",
-      itemId,
-      swipedByCat,
-    });
+    const outcome = reduceSession(this.session, { type: "TAP_ITEM", itemId });
     this.session = outcome.state;
     this.hintedIds = new Set();
 
     for (const ev of outcome.events) {
       this.processSessionEvent(ev, beforeDesk.items, nowMs);
-    }
-
-    const autoLast = findAutoCatSwipeCandidate(this.session);
-    if (autoLast) {
-      this.autoCatSwipeItemId = autoLast.id;
-      this.autoCatSwipeAtMs = nowMs + 300;
-    } else {
-      this.autoCatSwipeItemId = null;
-      this.autoCatSwipeAtMs = 0;
     }
 
     this.scheduleActiveSessionSave(nowMs);
@@ -472,10 +435,9 @@ export class GameApp {
           startMs: nowMs,
           durationMs: 440,
         };
-        this.tutorial.notifyBlockedTap(this.session, ev.evaluation.blockerItemIds, nowMs);
         return;
       case "ITEM_SLID":
-        this.enqueueFlight(ev.item, ev.targetSlotIndex, ev.swipedByCat, nowMs);
+        this.enqueueFlight(ev.item, ev.targetSlotIndex, nowMs);
         this.tutorial.notifyUnmatchedTrayLand(this.session, nowMs);
         if (this.session.tray.length === 6) this.platform.playCue("box_warn");
         return;
@@ -499,18 +461,13 @@ export class GameApp {
     }
   }
 
-  private enqueueFlight(
-    item: DeskItem,
-    slotIndex: number,
-    swipedByCat: boolean,
-    nowMs: number,
-  ): void {
+  private enqueueFlight(item: DeskItem, slotIndex: number, nowMs: number): void {
     const start = getHalfGridCenter(this.layout, item.hx, item.hy, item.layer);
     const dest = getTraySlotCenter(this.layout, Math.max(0, Math.min(6, slotIndex)));
     const meta = this.trinkets.find((t) => t.id === item.itemType);
 
     this.platform.playCue("tap_float");
-    this.platform.playCue(swipedByCat ? "cat_pat" : (meta?.foleyCue ?? "land_soft"));
+    this.platform.playCue(meta?.foleyCue ?? "land_soft");
 
     this.flights.push({
       itemId: item.id,
@@ -521,7 +478,6 @@ export class GameApp {
       toY: dest.y,
       startMs: nowMs,
       durationMs: 280,
-      swipedByCat,
     });
   }
 
@@ -870,6 +826,10 @@ export class GameApp {
     const shuffleProgress =
       this.shuffleAnimStartMs > 0 ? Math.min(1, (nowMs - this.shuffleAnimStartMs) / 340) : 0;
 
+    const guidedIds = this.tutorial.resolveGuidedTileIds(this.session, nowMs);
+    const mergedHints =
+      guidedIds.length > 0 ? new Set([...this.hintedIds, ...guidedIds]) : this.hintedIds;
+
     renderPlayDeskScene({
       ctx,
       art: this.art,
@@ -880,7 +840,7 @@ export class GameApp {
       audioActive: this.save.bgmEnabled || this.save.soundEnabled,
       copy: this.copy,
       pressedItemId: this.pressedItemId,
-      hintedIds: this.hintedIds,
+      hintedIds: mergedHints,
       bump: this.bump,
       shuffleProgress,
       flights: this.flights,
@@ -888,24 +848,10 @@ export class GameApp {
       bursts: this.bursts,
       boxJumpOffset: boxJump,
       undoFlutterOffset: this.tutorial.getUndoFlutterOffset(nowMs, reducedMotion),
-      pawState: this.resolvePlayCatPaw(nowMs, reducedMotion),
       nowMs,
       reducedMotion,
       hitRegions: this.hitRegions,
     });
-  }
-
-  private resolvePlayCatPaw(nowMs: number, reducedMotion: boolean): CatPawActorState {
-    if (this.autoCatSwipeItemId && this.autoCatSwipeAtMs > 0) {
-      const target = this.session.desk.items.find((i) => i.id === this.autoCatSwipeItemId);
-      if (target) {
-        const pt = getHalfGridCenter(this.layout, target.hx, target.hy, target.layer);
-        const rem = Math.max(0, this.autoCatSwipeAtMs - nowMs);
-        const press = Math.max(0, Math.min(1, 1 - rem / 300));
-        return { visible: true, targetX: pt.x, targetY: pt.y, pressProgress: press };
-      }
-    }
-    return this.tutorial.computeCatPawState(this.session, this.layout, nowMs, reducedMotion);
   }
 
   private renderActiveOverlay(

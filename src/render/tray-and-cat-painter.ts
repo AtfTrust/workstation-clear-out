@@ -18,13 +18,6 @@ import {
   drawSoftText,
 } from "./typography";
 
-export interface CatPawActorState {
-  readonly visible: boolean;
-  readonly targetX: number;
-  readonly targetY: number;
-  readonly pressProgress: number;
-}
-
 export interface ToolbarRenderState {
   readonly copy: CopyCatalog;
   readonly freeUndos: number;
@@ -361,38 +354,4 @@ export function drawPeelingStickiesLayer(
     ctx.stroke();
     ctx.restore();
   }
-}
-
-export function drawCatPawOverlay(
-  ctx: CanvasRenderingContext2D,
-  art: ArtRegistry,
-  paw: CatPawActorState,
-): void {
-  if (!paw.visible) return;
-  const pawSize = 132;
-  const pressShift = Math.sin(paw.pressProgress * Math.PI) * 14;
-  const drawX = paw.targetX - pawSize * 0.22 - pressShift * 0.4;
-  const drawY = paw.targetY - pawSize * 0.78 + pressShift;
-
-  ctx.save();
-  if (art.isCatReady() && art.catAtlas) {
-    const rect = getCatSpriteRect("paw", art.catAtlas.width, art.catAtlas.height);
-    ctx.drawImage(
-      art.catAtlas as unknown as CanvasImageSource,
-      rect.sx,
-      rect.sy,
-      rect.sw,
-      rect.sh,
-      drawX,
-      drawY,
-      pawSize,
-      pawSize,
-    );
-  } else {
-    ctx.beginPath();
-    ctx.arc(paw.targetX, paw.targetY, 18, 0, Math.PI * 2);
-    ctx.fillStyle = "#F5B971";
-    ctx.fill();
-  }
-  ctx.restore();
 }

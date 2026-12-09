@@ -36,7 +36,6 @@ export type SessionEvent =
       readonly type: "ITEM_SLID";
       readonly item: DeskItem;
       readonly targetSlotIndex: number;
-      readonly swipedByCat: boolean;
     }
   | {
       readonly type: "TRIPLET_CLEARED";
@@ -54,7 +53,7 @@ export type SessionEvent =
   | { readonly type: "DESK_CLEARED" };
 
 export type SessionAction =
-  | { readonly type: "TAP_ITEM"; readonly itemId: string; readonly swipedByCat?: boolean }
+  | { readonly type: "TAP_ITEM"; readonly itemId: string }
   | { readonly type: "UNDO"; readonly useFreeQuota: boolean }
   | { readonly type: "SHUFFLE"; readonly useFreeQuota: boolean }
   | { readonly type: "GRANT_AD_UNDOS"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
@@ -130,7 +129,7 @@ function findNewlyRestoredItems(beforeDesk: DeskState, afterDesk: DeskState): De
   return afterDesk.items.filter((item) => !beforeIds.has(item.id));
 }
 
-function handleTapItem(state: SessionState, itemId: string, swipedByCat: boolean): ReduceOutcome {
+function handleTapItem(state: SessionState, itemId: string): ReduceOutcome {
   if (state.phase !== "PLAYING") {
     return { state, events: [] };
   }
@@ -147,7 +146,7 @@ function handleTapItem(state: SessionState, itemId: string, swipedByCat: boolean
     };
   }
 
-  return commitValidPick(state, item, swipedByCat);
+  return commitValidPick(state, item);
 }
 
 function resolveNextPhase(
@@ -187,7 +186,7 @@ function applyPostPickBoardUpdates(
   return stickyUpdate.desk;
 }
 
-function commitValidPick(state: SessionState, item: DeskItem, swipedByCat: boolean): ReduceOutcome {
+function commitValidPick(state: SessionState, item: DeskItem): ReduceOutcome {
   const snapshot: CoreHistoryEntry = {
     desk: state.desk,
     tray: state.tray,
@@ -210,7 +209,6 @@ function commitValidPick(state: SessionState, item: DeskItem, swipedByCat: boole
     type: "ITEM_SLID",
     item,
     targetSlotIndex: trayRes.insertedAtIndex,
-    swipedByCat,
   });
 
   const hadMatch = trayRes.clearedItemType !== null;
@@ -372,7 +370,7 @@ function handleRewindThree(
 export function reduceSession(state: SessionState, action: SessionAction): ReduceOutcome {
   switch (action.type) {
     case "TAP_ITEM":
-      return handleTapItem(state, action.itemId, action.swipedByCat === true);
+      return handleTapItem(state, action.itemId);
     case "UNDO":
       return handleUndo(state, action.useFreeQuota);
     case "SHUFFLE":
@@ -413,18 +411,6 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
         events: [],
       };
   }
-}
-
-export function findAutoCatSwipeCandidate(state: SessionState): DeskItem | null {
-  if (state.phase !== "PLAYING" || state.desk.items.length !== 1) {
-    return null;
-  }
-  const lastItem = state.desk.items[0];
-  if (!lastItem || !state.floatingIds.has(lastItem.id)) {
-    return null;
-  }
-  const matchingInTray = state.tray.filter((slot) => slot.itemType === lastItem.itemType).length;
-  return matchingInTray === 2 ? lastItem : null;
 }
 
 function applyReplayEntry(state: SessionState, entry: string): SessionState {
