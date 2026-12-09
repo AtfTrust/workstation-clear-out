@@ -2,6 +2,7 @@ import {
   type MinimalAudioContext,
   type MinimalAudioNode,
   type MinimalGainNode,
+  getMasterOutputNode,
   playFilteredNoise,
   playToneGlide,
 } from "./foley-synth";
@@ -13,63 +14,63 @@ interface BarHarmony {
   readonly melody: readonly (number | null)[];
 }
 
-// 8-bar cozy afternoon cafe progression in F Major (84 BPM, 8 eighth-notes per bar = 64 steps)
-// Fmaj7 -> Em7 -> Dm9 -> Cmaj7 -> Bbmaj7 -> Am7 -> Gm7 -> C9sus4
+// 8-bar cozy sunny cafe progression in F Major (88 BPM, 8 eighth-notes per bar = 64 steps)
+// Voiced in C4-F5 register so small phone speakers reproduce chords & melody loud and clear!
 const COZY_PROGRESSION: readonly BarHarmony[] = [
   {
-    bassHz: 87.31,
-    fifthHz: 130.81,
-    chordHz: [174.61, 220.0, 261.63],
-    melody: [523.25, null, 659.25, 587.33, 523.25, null, 440.0, null],
+    bassHz: 174.61,
+    fifthHz: 261.63,
+    chordHz: [261.63, 349.23, 440.0],
+    melody: [523.25, null, 659.25, 587.33, 523.25, null, 440.0, 523.25],
   },
   {
-    bassHz: 82.41,
-    fifthHz: 123.47,
-    chordHz: [164.81, 196.0, 246.94],
-    melody: [493.88, null, 587.33, null, 523.25, 493.88, 392.0, null],
+    bassHz: 164.81,
+    fifthHz: 246.94,
+    chordHz: [246.94, 329.63, 392.0],
+    melody: [587.33, null, 659.25, null, 523.25, 493.88, 392.0, null],
   },
   {
-    bassHz: 73.42,
-    fifthHz: 110.0,
-    chordHz: [146.83, 174.61, 220.0],
-    melody: [440.0, null, 523.25, 587.33, 659.25, null, 523.25, null],
-  },
-  {
-    bassHz: 65.41,
-    fifthHz: 98.0,
-    chordHz: [130.81, 164.81, 196.0],
-    melody: [392.0, 440.0, 523.25, null, null, 440.0, 392.0, null],
-  },
-  {
-    bassHz: 116.54,
-    fifthHz: 87.31,
-    chordHz: [174.61, 233.08, 293.66],
-    melody: [587.33, null, 698.46, 659.25, 587.33, null, 523.25, null],
-  },
-  {
-    bassHz: 110.0,
-    fifthHz: 82.41,
-    chordHz: [164.81, 220.0, 261.63],
-    melody: [523.25, null, 440.0, 523.25, null, 392.0, 440.0, null],
-  },
-  {
-    bassHz: 98.0,
-    fifthHz: 146.83,
-    chordHz: [174.61, 233.08, 293.66],
-    melody: [392.0, 440.0, 523.25, 587.33, null, 523.25, 440.0, null],
+    bassHz: 146.83,
+    fifthHz: 220.0,
+    chordHz: [261.63, 293.66, 440.0],
+    melody: [440.0, 523.25, 587.33, null, 659.25, 587.33, 523.25, null],
   },
   {
     bassHz: 130.81,
-    fifthHz: 98.0,
-    chordHz: [174.61, 196.0, 293.66],
-    melody: [587.33, null, 523.25, null, 440.0, 392.0, 349.23, null],
+    fifthHz: 196.0,
+    chordHz: [261.63, 329.63, 392.0],
+    melody: [392.0, 440.0, 523.25, null, 587.33, 523.25, 440.0, null],
+  },
+  {
+    bassHz: 233.08,
+    fifthHz: 174.61,
+    chordHz: [293.66, 349.23, 466.16],
+    melody: [587.33, null, 698.46, 659.25, 587.33, null, 523.25, 440.0],
+  },
+  {
+    bassHz: 220.0,
+    fifthHz: 164.81,
+    chordHz: [261.63, 329.63, 440.0],
+    melody: [523.25, null, 440.0, 523.25, 659.25, null, 523.25, null],
+  },
+  {
+    bassHz: 196.0,
+    fifthHz: 293.66,
+    chordHz: [293.66, 349.23, 466.16],
+    melody: [440.0, 523.25, 587.33, 659.25, null, 587.33, 523.25, null],
+  },
+  {
+    bassHz: 196.0,
+    fifthHz: 261.63,
+    chordHz: [261.63, 349.23, 392.0],
+    melody: [587.33, null, 523.25, 440.0, 523.25, null, 392.0, null],
   },
 ];
 
-const EIGHTH_SEC = 60 / 84 / 2;
-const SCHEDULE_AHEAD_SEC = 0.42;
-const NORMAL_MASTER_GAIN = 0.085;
-const DUCKED_MASTER_GAIN = 0.032;
+const EIGHTH_SEC = 60 / 88 / 2;
+const SCHEDULE_AHEAD_SEC = 0.45;
+const NORMAL_MASTER_GAIN = 0.46;
+const DUCKED_MASTER_GAIN = 0.18;
 
 function scheduleRhodesChord(
   ctx: MinimalAudioContext,
@@ -77,14 +78,14 @@ function scheduleRhodesChord(
   chordHz: readonly [number, number, number],
   when: number,
 ): void {
-  const dur = EIGHTH_SEC * 7.4;
+  const dur = EIGHTH_SEC * 7.2;
   for (const hz of chordHz) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
+    osc.type = "triangle";
     osc.frequency.setValueAtTime(hz, when);
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(0.11, when + 0.045);
+    gain.gain.exponentialRampToValueAtTime(0.15, when + 0.035);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(gain);
     gain.connect(bus);
@@ -99,8 +100,8 @@ function scheduleKalimbaNote(
   hz: number,
   when: number,
 ): void {
-  playToneGlide(ctx, hz, hz * 0.998, when, 0.34, 0.16, "sine", bus);
-  playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.065, 0.045, "triangle", bus);
+  playToneGlide(ctx, hz, hz * 0.998, when, 0.36, 0.36, "sine", bus);
+  playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.09, 0.13, "triangle", bus);
 }
 
 function scheduleStepVoices(
@@ -120,26 +121,26 @@ function scheduleStepVoices(
       bar.bassHz,
       bar.bassHz * 0.99,
       when,
-      EIGHTH_SEC * 3.6,
-      0.19,
+      EIGHTH_SEC * 3.5,
+      0.26,
       "triangle",
       bus,
     );
-  } else if (sub === 5) {
+  } else if (sub === 4) {
     playToneGlide(
       ctx,
       bar.fifthHz,
       bar.fifthHz * 0.99,
       when,
-      EIGHTH_SEC * 2.4,
-      0.14,
+      EIGHTH_SEC * 2.6,
+      0.2,
       "triangle",
       bus,
     );
   }
 
   if (sub % 2 === 1) {
-    playFilteredNoise(ctx, when, 0.032, 3400, 0.024, bus);
+    playFilteredNoise(ctx, when, 0.035, 3200, 0.06, bus);
   }
 
   const melodyHz = bar.melody[sub];
@@ -160,8 +161,8 @@ export class CozyBgmSequencer {
       this.boundCtx = ctx;
       this.masterGain = ctx.createGain();
       this.masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      this.masterGain.connect(ctx.destination);
-      this.nextNoteTime = ctx.currentTime + 0.05;
+      this.masterGain.connect(getMasterOutputNode(ctx));
+      this.nextNoteTime = ctx.currentTime + 0.03;
     }
     return this.masterGain;
   }
@@ -173,23 +174,15 @@ export class CozyBgmSequencer {
     }
   }
 
-  public pump(ctx: MinimalAudioContext | null, enabled: boolean, ducked: boolean): void {
-    if (!ctx) return;
-    if (!enabled) {
-      if (this.wasEnabled) this.silence(ctx);
-      return;
-    }
-    if (ctx.state === "suspended") return;
-
-    const bus = this.ensureMasterBus(ctx);
-    const now = ctx.currentTime;
-    const targetGain = ducked ? DUCKED_MASTER_GAIN : NORMAL_MASTER_GAIN;
-
-    if (!this.wasEnabled || this.nextNoteTime < now - 0.5 || this.nextNoteTime > now + 2.5) {
-      this.nextNoteTime = now + 0.04;
+  private scheduleLookaheadWindow(
+    ctx: MinimalAudioContext,
+    bus: MinimalAudioNode,
+    now: number,
+  ): void {
+    if (!this.wasEnabled || this.nextNoteTime < now - 0.35 || this.nextNoteTime > now + 2.5) {
+      this.nextNoteTime = now + 0.025;
     }
     this.wasEnabled = true;
-    bus.gain.setValueAtTime(targetGain, now);
 
     let guard = 0;
     while (this.nextNoteTime < now + SCHEDULE_AHEAD_SEC && guard < 8) {
@@ -198,5 +191,21 @@ export class CozyBgmSequencer {
       this.stepCursor = (this.stepCursor + 1) % (COZY_PROGRESSION.length * 8);
       guard += 1;
     }
+  }
+
+  public pump(ctx: MinimalAudioContext | null, enabled: boolean, ducked: boolean): void {
+    if (!ctx || ctx.state === "closed") return;
+    if (!enabled) {
+      if (this.wasEnabled) this.silence(ctx);
+      return;
+    }
+    if ((ctx.state === "suspended" || ctx.state === "interrupted") && ctx.resume) {
+      void ctx.resume();
+    }
+
+    const bus = this.ensureMasterBus(ctx);
+    const now = ctx.currentTime;
+    bus.gain.setValueAtTime(ducked ? DUCKED_MASTER_GAIN : NORMAL_MASTER_GAIN, now);
+    this.scheduleLookaheadWindow(ctx, bus, now);
   }
 }

@@ -33,7 +33,7 @@ export interface PlaySceneRenderParams {
   readonly session: SessionState;
   readonly stageInfo: StageProgressInfo;
   readonly isDaily: boolean;
-  readonly bgmEnabled: boolean;
+  readonly audioActive: boolean;
   readonly copy: CopyCatalog;
   readonly pressedItemId: string | null;
   readonly hintedIds: ReadonlySet<string>;
@@ -131,7 +131,7 @@ export function renderPlayDeskScene(p: PlaySceneRenderParams): void {
     p.isDaily,
     p.session.clearedTriplets * 3,
     p.session.totalItems,
-    p.bgmEnabled,
+    p.audioActive,
     p.hitRegions,
   );
 

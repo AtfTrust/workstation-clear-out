@@ -14,9 +14,18 @@ interface DomGlobalLike {
     addEventListener(type: string, cb: (ev: unknown) => void, opts?: unknown): void;
   };
   readonly Image?: new () => ImageLike;
-  addEventListener?(type: string, cb: () => void): void;
+  addEventListener?(type: string, cb: () => void, opts?: unknown): void;
   requestAnimationFrame?(cb: () => void): number;
   __WCO_APP__?: GameApp;
+}
+
+function attachGlobalAudioUnlock(g: DomGlobalLike, platform: WebPlatformAdapter): void {
+  const unlock = (): void => {
+    platform.unlockAudio();
+  };
+  for (const evt of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) {
+    g.document?.addEventListener(evt, unlock, { capture: true, passive: true });
+  }
 }
 
 function bootWebPreview(): void {
@@ -31,6 +40,8 @@ function bootWebPreview(): void {
   if (!ctx) return;
 
   const platform = new WebPlatformAdapter();
+  attachGlobalAudioUnlock(g, platform);
+
   const ImageCtor = g.Image;
   const art = loadArtRegistry(() => new ImageCtor(), "./images");
   const levels = [
@@ -55,6 +66,7 @@ function bootWebPreview(): void {
   g.addEventListener?.("resize", syncViewport);
 
   canvas.addEventListener("pointerdown", (e: PointerEvent) => {
+    platform.unlockAudio();
     const rect = canvas.getBoundingClientRect();
     app.handlePointerDown(e.clientX - rect.left, e.clientY - rect.top, Date.now());
   });
@@ -63,6 +75,7 @@ function bootWebPreview(): void {
     app.handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
   });
   canvas.addEventListener("pointerup", (e: PointerEvent) => {
+    platform.unlockAudio();
     const rect = canvas.getBoundingClientRect();
     app.handlePointerUp(e.clientX - rect.left, e.clientY - rect.top, Date.now());
   });
@@ -73,6 +86,9 @@ function bootWebPreview(): void {
   let backgroundPaused = false;
   g.document.addEventListener("visibilitychange", () => {
     backgroundPaused = g.document?.hidden === true;
+    if (!backgroundPaused) {
+      platform.unlockAudio();
+    }
   });
 
   stageShell?.addEventListener("contentvisibilityautostatechange", (ev: Event) => {

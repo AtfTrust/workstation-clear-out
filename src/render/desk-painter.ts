@@ -1,6 +1,7 @@
 import type { DeskItem, DeskObstacle, ItemId } from "../configs/types";
 import type { StageProgressInfo } from "../core/meta";
 import { type ArtRegistry, getCatSpriteRect, getItemSpriteRect } from "./assets";
+import { drawPauseBarsIcon, drawSpeakerIcon } from "./icons";
 import { type HitRegion, type StageLayout, getHalfGridCenter } from "./layout";
 import { type BlockedBumpTween, sampleCoveredWiggle } from "./tween";
 import { ANIME_PALETTE, FONT_SIZES, drawRoundedRect, drawSoftText } from "./typography";
@@ -59,7 +60,7 @@ export function drawDeskStageBackground(
   }
 }
 
-function drawTopIconChip(
+export function drawTopIconChip(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -78,12 +79,12 @@ function drawTopIconChip(
   ctx.stroke();
 }
 
-function drawBgmQuickButton(
+function drawSpeakerQuickButton(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
-  bgmEnabled: boolean,
+  audioActive: boolean,
   hitRegions: HitRegion[],
 ): void {
   ctx.save();
@@ -92,25 +93,17 @@ function drawBgmQuickButton(
     x,
     y,
     size,
-    bgmEnabled ? ANIME_PALETTE.stickyYellow : ANIME_PALETTE.creamLight,
+    audioActive ? ANIME_PALETTE.stickyYellow : ANIME_PALETTE.creamLight,
   );
-  drawSoftText(ctx, "♪", x + size / 2, y + size / 2 + 1, {
-    size: FONT_SIZES.clock,
-    weight: "700",
-    color: bgmEnabled ? ANIME_PALETTE.inkDark : ANIME_PALETTE.inkMuted,
-    haloWidth: 0,
-  });
-  if (!bgmEnabled) {
-    ctx.beginPath();
-    ctx.moveTo(x + 11, y + size - 11);
-    ctx.lineTo(x + size - 11, y + 11);
-    ctx.strokeStyle = ANIME_PALETTE.ctaCoralDark;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }
+  drawSpeakerIcon(ctx, x + size / 2, y + size / 2, size * 0.62, !audioActive);
   ctx.restore();
-  hitRegions.push({ id: "QUICK_TOGGLE_BGM", x: x - 3, y: y - 3, w: size + 6, h: size + 6 });
+  hitRegions.push({
+    id: "QUICK_TOGGLE_MASTER_AUDIO",
+    x: x - 3,
+    y: y - 3,
+    w: size + 6,
+    h: size + 6,
+  });
 }
 
 function drawStageProgressBar(
@@ -141,7 +134,7 @@ export function drawTopStageHud(
   isDaily: boolean,
   clearedItems: number,
   totalItems: number,
-  bgmEnabled: boolean,
+  audioActive: boolean,
   hitRegions: HitRegion[],
 ): void {
   const btnSize = 42;
@@ -150,18 +143,14 @@ export function drawTopStageHud(
 
   ctx.save();
   drawTopIconChip(ctx, pauseX, btnY, btnSize, ANIME_PALETTE.creamLight);
-  ctx.fillStyle = ANIME_PALETTE.inkDark;
-  drawRoundedRect(ctx, pauseX + 14, btnY + 13, 4.5, 16, 2);
-  ctx.fill();
-  drawRoundedRect(ctx, pauseX + 23.5, btnY + 13, 4.5, 16, 2);
-  ctx.fill();
+  drawPauseBarsIcon(ctx, pauseX + btnSize / 2, btnY + btnSize / 2, btnSize * 0.58);
   ctx.restore();
   hitRegions.push({ id: "OPEN_PAUSE", x: pauseX - 3, y: btnY - 3, w: btnSize + 6, h: btnSize + 6 });
 
-  const bgmX = pauseX + btnSize + 8;
-  drawBgmQuickButton(ctx, bgmX, btnY, btnSize, bgmEnabled, hitRegions);
+  const speakerX = pauseX + btnSize + 8;
+  drawSpeakerQuickButton(ctx, speakerX, btnY, btnSize, audioActive, hitRegions);
 
-  const pillX = bgmX + btnSize + 8;
+  const pillX = speakerX + btnSize + 8;
   const pillW = Math.min(212, Math.max(128, layout.topMaxRightX - pillX));
 
   ctx.save();

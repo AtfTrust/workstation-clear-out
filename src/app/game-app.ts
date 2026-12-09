@@ -341,6 +341,7 @@ export class GameApp {
   }
 
   public handlePointerUp(x: number, y: number, nowMs: number): void {
+    this.platform.unlockAudio();
     if (this.cheatsheet.isOpen()) return;
 
     if (this.draggingTrinketId) {
@@ -371,7 +372,6 @@ export class GameApp {
   }
 
   private findHitRegion(x: number, y: number): HitRegion | null {
-    // Prioritize uncovered top tiles when tile hitboxes overlap at corners
     let fallbackTile: HitRegion | null = null;
     for (let i = this.hitRegions.length - 1; i >= 0; i -= 1) {
       const r = this.hitRegions[i];
@@ -658,12 +658,25 @@ export class GameApp {
     this.handleSettingToggle(actionId);
   }
 
+  private toggleMasterAudio(): void {
+    const currentlyActive = this.save.bgmEnabled || this.save.soundEnabled;
+    const nextState = !currentlyActive;
+    this.save = { ...this.save, bgmEnabled: nextState, soundEnabled: nextState };
+    this.platform.writeSave(this.save);
+    this.platform.pumpBgm(this.overlay !== "NONE");
+    if (nextState) {
+      this.platform.playCue("tap_float");
+    }
+  }
+
   private handleSettingToggle(actionId: string): void {
-    if (actionId === "TOGGLE_BGM" || actionId === "QUICK_TOGGLE_BGM") {
+    if (actionId === "QUICK_TOGGLE_MASTER_AUDIO") {
+      this.toggleMasterAudio();
+    } else if (actionId === "TOGGLE_BGM") {
       this.save = { ...this.save, bgmEnabled: !this.save.bgmEnabled };
       this.platform.writeSave(this.save);
       this.platform.pumpBgm(this.overlay !== "NONE");
-    } else if (actionId === "TOGGLE_SOUND" || actionId === "QUICK_TOGGLE_SFX") {
+    } else if (actionId === "TOGGLE_SOUND") {
       this.save = { ...this.save, soundEnabled: !this.save.soundEnabled };
       this.platform.writeSave(this.save);
       if (this.save.soundEnabled) this.platform.playCue("tap_float");
@@ -864,7 +877,7 @@ export class GameApp {
       session: this.session,
       stageInfo,
       isDaily: this.activeDailyDate !== null,
-      bgmEnabled: this.save.bgmEnabled,
+      audioActive: this.save.bgmEnabled || this.save.soundEnabled,
       copy: this.copy,
       pressedItemId: this.pressedItemId,
       hintedIds: this.hintedIds,

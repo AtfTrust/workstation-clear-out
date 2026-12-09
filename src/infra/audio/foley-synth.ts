@@ -1,6 +1,7 @@
 import type { AudioCueId } from "../../configs/types";
 
 export interface MinimalAudioParam {
+  value?: number;
   setValueAtTime(value: number, startTime: number): void;
   exponentialRampToValueAtTime(value: number, endTime: number): void;
   linearRampToValueAtTime?(value: number, endTime: number): void;
@@ -36,6 +37,14 @@ export interface MinimalBufferSource extends MinimalAudioNode {
   stop(when?: number): void;
 }
 
+export interface MinimalCompressorNode extends MinimalAudioNode {
+  readonly threshold: MinimalAudioParam;
+  readonly knee: MinimalAudioParam;
+  readonly ratio: MinimalAudioParam;
+  readonly attack: MinimalAudioParam;
+  readonly release: MinimalAudioParam;
+}
+
 export interface MinimalAudioContext {
   readonly currentTime: number;
   readonly sampleRate: number;
@@ -45,6 +54,7 @@ export interface MinimalAudioContext {
   createOscillator(): MinimalOscillator;
   createGain(): MinimalGainNode;
   createBiquadFilter?(): MinimalBiquadFilter;
+  createDynamicsCompressor?(): MinimalCompressorNode;
   createBuffer?(channels: number, length: number, sampleRate: number): MinimalAudioBuffer;
   createBufferSource?(): MinimalBufferSource;
 }
@@ -52,6 +62,32 @@ export interface MinimalAudioContext {
 const COMBO_SCALE_RATIOS: readonly number[] = [
   1.0, 1.12246, 1.25992, 1.33484, 1.49831, 1.68179, 1.88775, 2.0,
 ];
+
+const MASTER_OUT_CACHE = new WeakMap<MinimalAudioContext, MinimalAudioNode>();
+
+export function getMasterOutputNode(ctx: MinimalAudioContext): MinimalAudioNode {
+  const cached = MASTER_OUT_CACHE.get(ctx);
+  if (cached) return cached;
+
+  if (ctx.createDynamicsCompressor) {
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      const t = ctx.currentTime;
+      comp.threshold.setValueAtTime(-14, t);
+      comp.knee.setValueAtTime(18, t);
+      comp.ratio.setValueAtTime(4, t);
+      comp.attack.setValueAtTime(0.003, t);
+      comp.release.setValueAtTime(0.18, t);
+      comp.connect(ctx.destination);
+      MASTER_OUT_CACHE.set(ctx, comp);
+      return comp;
+    } catch {
+      // Fallback to raw destination
+    }
+  }
+  MASTER_OUT_CACHE.set(ctx, ctx.destination);
+  return ctx.destination;
+}
 
 export function playToneGlide(
   ctx: MinimalAudioContext,
@@ -61,15 +97,18 @@ export function playToneGlide(
   durSec: number,
   peakGain: number,
   wave: "sine" | "triangle",
-  dest: MinimalAudioNode = ctx.destination,
+  dest: MinimalAudioNode = getMasterOutputNode(ctx),
 ): void {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = wave;
   osc.frequency.setValueAtTime(startHz, startAt);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(30, endHz), startAt + durSec);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(35, endHz), startAt + durSec);
   gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(peakGain, startAt + Math.min(0.014, durSec * 0.25));
+  gain.gain.exponentialRampToValueAtTime(
+    Math.max(0.001, peakGain),
+    startAt + Math.min(0.012, durSec * 0.22),
+  );
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durSec);
   osc.connect(gain);
   gain.connect(dest);
@@ -83,10 +122,10 @@ export function playFilteredNoise(
   durSec: number,
   centerHz: number,
   peakGain: number,
-  dest: MinimalAudioNode = ctx.destination,
+  dest: MinimalAudioNode = getMasterOutputNode(ctx),
 ): void {
   if (!ctx.createBuffer || !ctx.createBufferSource) {
-    playToneGlide(ctx, centerHz, centerHz * 0.7, startAt, durSec, peakGain * 0.5, "triangle", dest);
+    playToneGlide(ctx, centerHz, centerHz * 0.7, startAt, durSec, peakGain * 0.6, "triangle", dest);
     return;
   }
   const sr = ctx.sampleRate || 44100;
@@ -101,7 +140,7 @@ export function playFilteredNoise(
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(Math.max(0.0002, peakGain), startAt);
+  gain.gain.setValueAtTime(Math.max(0.001, peakGain), startAt);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durSec);
 
   if (ctx.createBiquadFilter) {
@@ -125,32 +164,32 @@ function playLandingFoley(
 ): void {
   switch (cueId) {
     case "land_ceramic":
-      playFilteredNoise(ctx, now, 0.018, 2200, 0.06);
-      playToneGlide(ctx, 1120, 820, now, 0.075, 0.12, "sine");
-      playToneGlide(ctx, 320, 195, now, 0.055, 0.07, "triangle");
+      playFilteredNoise(ctx, now, 0.022, 2200, 0.16);
+      playToneGlide(ctx, 1180, 840, now, 0.09, 0.34, "sine");
+      playToneGlide(ctx, 420, 260, now, 0.07, 0.22, "triangle");
       return;
     case "land_soft":
-      playToneGlide(ctx, 510, 700, now, 0.06, 0.09, "sine");
-      playFilteredNoise(ctx, now, 0.048, 960, 0.055);
+      playToneGlide(ctx, 540, 760, now, 0.075, 0.3, "sine");
+      playFilteredNoise(ctx, now, 0.055, 1050, 0.16);
       return;
     case "land_click":
-      playFilteredNoise(ctx, now, 0.022, 2500, 0.11);
-      playToneGlide(ctx, 820, 440, now + 0.005, 0.045, 0.1, "triangle");
+      playFilteredNoise(ctx, now, 0.025, 2500, 0.28);
+      playToneGlide(ctx, 880, 480, now + 0.005, 0.06, 0.32, "triangle");
       return;
     case "land_tin":
-      playToneGlide(ctx, 940, 650, now, 0.062, 0.095, "triangle");
-      playToneGlide(ctx, 1480, 1220, now + 0.008, 0.048, 0.055, "sine");
+      playToneGlide(ctx, 980, 680, now, 0.075, 0.3, "triangle");
+      playToneGlide(ctx, 1540, 1260, now + 0.008, 0.06, 0.2, "sine");
       return;
   }
 }
 
 function playMatchComboChord(ctx: MinimalAudioContext, now: number, pitch: number): void {
-  playFilteredNoise(ctx, now, 0.04, 1400, 0.075);
+  playFilteredNoise(ctx, now, 0.045, 1600, 0.2);
   const chord = [523.25, 659.25, 783.99, 1046.5];
   chord.forEach((hz, idx) => {
-    const start = now + idx * 0.036;
-    playToneGlide(ctx, hz * pitch, hz * pitch * 1.008, start, 0.19, 0.115, "sine");
-    playToneGlide(ctx, hz * pitch * 2, hz * pitch * 1.98, start, 0.075, 0.035, "triangle");
+    const start = now + idx * 0.042;
+    playToneGlide(ctx, hz * pitch, hz * pitch * 1.01, start, 0.26, 0.36, "sine");
+    playToneGlide(ctx, hz * pitch * 2, hz * pitch * 1.98, start, 0.11, 0.14, "triangle");
   });
 }
 
@@ -161,30 +200,31 @@ function playToolFoley(
 ): void {
   if (cueId === "shuffle_cards") {
     for (let i = 0; i < 5; i += 1) {
-      const t = now + i * 0.034;
-      playFilteredNoise(ctx, t, 0.045, 950 + i * 260, 0.075);
-      playToneGlide(ctx, 420 + i * 75, 520 + i * 85, t, 0.05, 0.055, "triangle");
+      const t = now + i * 0.036;
+      playFilteredNoise(ctx, t, 0.05, 950 + i * 280, 0.22);
+      playToneGlide(ctx, 440 + i * 85, 560 + i * 95, t, 0.065, 0.22, "triangle");
     }
-    playToneGlide(ctx, 783.99, 1046.5, now + 0.17, 0.16, 0.09, "sine");
+    playToneGlide(ctx, 783.99, 1046.5, now + 0.18, 0.22, 0.3, "sine");
     return;
   }
   if (cueId === "hint_sparkle") {
-    playToneGlide(ctx, 1318.5, 1326, now, 0.14, 0.095, "sine");
-    playToneGlide(ctx, 1975.5, 1988, now + 0.065, 0.2, 0.105, "sine");
+    playToneGlide(ctx, 1046.5, 1054, now, 0.16, 0.3, "sine");
+    playToneGlide(ctx, 1318.5, 1326, now + 0.055, 0.18, 0.32, "sine");
+    playToneGlide(ctx, 1567.98, 1580, now + 0.11, 0.24, 0.34, "sine");
     return;
   }
-  playToneGlide(ctx, 720, 440, now, 0.095, 0.1, "sine");
-  playFilteredNoise(ctx, now, 0.045, 1200, 0.045);
+  playToneGlide(ctx, 760, 440, now, 0.12, 0.32, "sine");
+  playFilteredNoise(ctx, now, 0.05, 1300, 0.14);
 }
 
 function playVictoryChime(ctx: MinimalAudioContext, fullFanfare: boolean, now: number): void {
   const notes = fullFanfare
     ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98]
-    : [523.25, 659.25, 783.99, 1174.66];
-  const step = fullFanfare ? 0.075 : 0.068;
+    : [523.25, 659.25, 783.99, 1046.5];
+  const step = fullFanfare ? 0.08 : 0.072;
   notes.forEach((hz, idx) => {
-    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.32, 0.11, "sine");
-    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.26, 0.04, "triangle");
+    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.38, 0.36, "sine");
+    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.32, 0.16, "triangle");
   });
 }
 
@@ -193,10 +233,10 @@ export function synthesizeFoleyCue(
   cueId: AudioCueId,
   comboStep = 0,
 ): void {
-  if (ctx.state === "suspended" && ctx.resume) {
+  if ((ctx.state === "suspended" || ctx.state === "interrupted") && ctx.resume) {
     void ctx.resume();
   }
-  const now = ctx.currentTime;
+  const now = ctx.currentTime + 0.004;
   const scaleIdx = Math.min(COMBO_SCALE_RATIOS.length - 1, Math.max(0, comboStep - 1));
   const pitch = COMBO_SCALE_RATIOS[scaleIdx] ?? 1.0;
 
@@ -233,34 +273,34 @@ function playEventFoley(
 ): void {
   switch (cueId) {
     case "tap_float":
-      playFilteredNoise(ctx, now, 0.016, 2100, 0.05);
-      playToneGlide(ctx, 490, 690, now, 0.05, 0.085, "sine");
+      playFilteredNoise(ctx, now, 0.02, 2200, 0.16);
+      playToneGlide(ctx, 560, 840, now, 0.07, 0.32, "sine");
       return;
     case "blocked_wood":
-      playToneGlide(ctx, 160, 92, now, 0.085, 0.14, "triangle");
-      playToneGlide(ctx, 114, 72, now + 0.036, 0.08, 0.1, "sine");
+      playToneGlide(ctx, 260, 150, now, 0.095, 0.34, "triangle");
+      playToneGlide(ctx, 210, 125, now + 0.048, 0.095, 0.28, "triangle");
       return;
     case "slide_cloth":
-      playFilteredNoise(ctx, now, 0.085, 1400, 0.055);
+      playFilteredNoise(ctx, now, 0.09, 1500, 0.18);
       return;
     case "match_drawer":
       playMatchComboChord(ctx, now, pitch);
       return;
     case "sticky_peel":
-      playFilteredNoise(ctx, now, 0.08, 2850, 0.085);
-      playToneGlide(ctx, 880, 1140, now + 0.02, 0.07, 0.055, "sine");
+      playFilteredNoise(ctx, now, 0.085, 2800, 0.24);
+      playToneGlide(ctx, 880, 1240, now + 0.018, 0.09, 0.24, "sine");
       return;
     case "cat_pat":
-      playToneGlide(ctx, 620, 860, now, 0.075, 0.085, "sine");
-      playFilteredNoise(ctx, now + 0.018, 0.04, 1250, 0.05);
+      playToneGlide(ctx, 640, 920, now, 0.09, 0.3, "sine");
+      playFilteredNoise(ctx, now + 0.018, 0.045, 1350, 0.16);
       return;
     case "cat_purr":
-      playToneGlide(ctx, 392, 587.33, now, 0.15, 0.09, "sine");
-      playToneGlide(ctx, 587.33, 783.99, now + 0.1, 0.17, 0.085, "sine");
+      playToneGlide(ctx, 440, 659.25, now, 0.16, 0.3, "sine");
+      playToneGlide(ctx, 659.25, 880, now + 0.1, 0.2, 0.28, "sine");
       return;
     case "box_warn":
-      playToneGlide(ctx, 168, 122, now, 0.085, 0.11, "sine");
-      playToneGlide(ctx, 156, 112, now + 0.13, 0.095, 0.095, "sine");
+      playToneGlide(ctx, 280, 190, now, 0.1, 0.32, "triangle");
+      playToneGlide(ctx, 250, 170, now + 0.13, 0.11, 0.28, "triangle");
       return;
     case "clock_tick":
       playVictoryChime(ctx, false, now);

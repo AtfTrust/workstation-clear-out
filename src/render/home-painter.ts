@@ -1,7 +1,8 @@
 import type { CopyCatalog, ItemId, SaveV2, TrinketConfig } from "../configs/types";
 import type { StageProgressInfo } from "../core/meta";
 import { type ArtRegistry, getCatSpriteRect } from "./assets";
-import { drawCoverImage, drawItemSpriteFromAtlas } from "./desk-painter";
+import { drawCoverImage, drawItemSpriteFromAtlas, drawTopIconChip } from "./desk-painter";
+import { drawChevronIcon, drawGearIcon, drawSpeakerIcon } from "./icons";
 import type { HitRegion, StageLayout } from "./layout";
 import {
   ANIME_PALETTE,
@@ -58,45 +59,6 @@ export function drawWorkstationHomeScene(
   drawHomeStartButton(ctx, layout, view, hitRegions);
 }
 
-function drawSmallSquareChip(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  label: string,
-  active: boolean,
-  struck: boolean,
-): void {
-  ctx.save();
-  drawRoundedRect(ctx, x, y + 3, size, size, 14);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
-  ctx.fill();
-  drawRoundedRect(ctx, x, y, size, size, 14);
-  ctx.fillStyle = active ? ANIME_PALETTE.stickyYellow : ANIME_PALETTE.creamLight;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-  ctx.stroke();
-
-  drawSoftText(ctx, label, x + size / 2, y + size / 2 + 1, {
-    size: FONT_SIZES.clock,
-    weight: "700",
-    color: active ? ANIME_PALETTE.inkDark : ANIME_PALETTE.inkMuted,
-    haloWidth: 0,
-  });
-
-  if (struck) {
-    ctx.beginPath();
-    ctx.moveTo(x + 11, y + size - 11);
-    ctx.lineTo(x + size - 11, y + 11);
-    ctx.strokeStyle = ANIME_PALETTE.ctaCoralDark;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function drawHomeTopControls(
   ctx: CanvasRenderingContext2D,
   layout: StageLayout,
@@ -107,16 +69,31 @@ function drawHomeTopControls(
   const x0 = layout.stageLeft + 16;
   const y = layout.topY;
 
-  drawSmallSquareChip(ctx, x0, y, s, "≡", false, false);
+  ctx.save();
+  drawTopIconChip(ctx, x0, y, s, ANIME_PALETTE.creamLight);
+  drawGearIcon(ctx, x0 + s / 2, y + s / 2, s * 0.6);
+  ctx.restore();
   hitRegions.push({ id: "HOME_OPEN_SETTINGS", x: x0 - 3, y: y - 3, w: s + 6, h: s + 6 });
 
-  const x1 = x0 + s + 8;
-  drawSmallSquareChip(ctx, x1, y, s, "♪", view.save.bgmEnabled, !view.save.bgmEnabled);
-  hitRegions.push({ id: "QUICK_TOGGLE_BGM", x: x1 - 3, y: y - 3, w: s + 6, h: s + 6 });
-
-  const x2 = x1 + s + 8;
-  drawSmallSquareChip(ctx, x2, y, s, "声", view.save.soundEnabled, !view.save.soundEnabled);
-  hitRegions.push({ id: "QUICK_TOGGLE_SFX", x: x2 - 3, y: y - 3, w: s + 6, h: s + 6 });
+  const x1 = x0 + s + 10;
+  const audioActive = view.save.bgmEnabled || view.save.soundEnabled;
+  ctx.save();
+  drawTopIconChip(
+    ctx,
+    x1,
+    y,
+    s,
+    audioActive ? ANIME_PALETTE.stickyYellow : ANIME_PALETTE.creamLight,
+  );
+  drawSpeakerIcon(ctx, x1 + s / 2, y + s / 2, s * 0.62, !audioActive);
+  ctx.restore();
+  hitRegions.push({
+    id: "QUICK_TOGGLE_MASTER_AUDIO",
+    x: x1 - 3,
+    y: y - 3,
+    w: s + 6,
+    h: s + 6,
+  });
 }
 
 function drawHomeStageBannerCard(
@@ -175,14 +152,22 @@ function drawStageArrowButtons(
   view: HomeSceneViewState,
   hitRegions: HitRegion[],
 ): void {
+  const s = 34;
   if (view.canSelectPrevStage) {
-    drawPaperButton(ctx, cardX + 12, rowY, 34, 34, "‹", "cream", false, FONT_SIZES.title);
-    hitRegions.push({ id: "HOME_PREV_STAGE", x: cardX + 8, y: rowY - 4, w: 42, h: 42 });
+    const lx = cardX + 12;
+    ctx.save();
+    drawTopIconChip(ctx, lx, rowY, s, ANIME_PALETTE.creamLight);
+    drawChevronIcon(ctx, lx + s / 2, rowY + s / 2, s, "left");
+    ctx.restore();
+    hitRegions.push({ id: "HOME_PREV_STAGE", x: lx - 4, y: rowY - 4, w: s + 8, h: s + 8 });
   }
   if (view.canSelectNextStage) {
-    const rx = cardX + cardW - 46;
-    drawPaperButton(ctx, rx, rowY, 34, 34, "›", "cream", false, FONT_SIZES.title);
-    hitRegions.push({ id: "HOME_NEXT_STAGE", x: rx - 4, y: rowY - 4, w: 42, h: 42 });
+    const rx = cardX + cardW - 12 - s;
+    ctx.save();
+    drawTopIconChip(ctx, rx, rowY, s, ANIME_PALETTE.creamLight);
+    drawChevronIcon(ctx, rx + s / 2, rowY + s / 2, s, "right");
+    ctx.restore();
+    hitRegions.push({ id: "HOME_NEXT_STAGE", x: rx - 4, y: rowY - 4, w: s + 8, h: s + 8 });
   }
 }
 
@@ -223,7 +208,7 @@ function drawMonitorDailySticky(
   });
 
   if (bestSteps !== undefined) {
-    drawSoftText(ctx, `✓ ${bestSteps}步`, 0, 18, {
+    drawSoftText(ctx, `${bestSteps}步已通`, 0, 18, {
       size: FONT_SIZES.caption,
       weight: "600",
       color: ANIME_PALETTE.ctaGreenDark,

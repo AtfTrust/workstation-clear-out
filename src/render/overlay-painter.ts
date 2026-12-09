@@ -1,6 +1,7 @@
 import type { CopyCatalog, ItemId, SaveV2, TrinketConfig } from "../configs/types";
 import { type ArtRegistry, getCatSpriteRect } from "./assets";
 import { drawItemSpriteFromAtlas } from "./desk-painter";
+import { drawBellIcon, drawMusicBeamIcon, drawPlumpStarIcon } from "./icons";
 import type { HitRegion, StageLayout } from "./layout";
 import {
   ANIME_PALETTE,
@@ -106,6 +107,49 @@ export function drawBoxFullOverlay(
   hitRegions.push({ id: "MODAL_RESTART", x: btnX, y: sY, w: btnW, h: 54 });
 }
 
+interface SettingToggleSpec {
+  readonly id: string;
+  readonly label: string;
+  readonly on: boolean;
+  readonly iconKind: "music" | "bell" | "none";
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+}
+
+function drawSettingSwitchTile(
+  ctx: CanvasRenderingContext2D,
+  spec: SettingToggleSpec,
+  stateText: string,
+): void {
+  const h = 46;
+  drawPaperButton(ctx, spec.x, spec.y, spec.w, h, "", spec.on ? "sticky" : "cream");
+
+  const iconColor = spec.on ? ANIME_PALETTE.inkDark : ANIME_PALETTE.inkMuted;
+  let textLeft = spec.x + 14;
+  if (spec.iconKind === "music") {
+    drawMusicBeamIcon(ctx, spec.x + 20, spec.y + h / 2, 18, iconColor);
+    textLeft = spec.x + 34;
+  } else if (spec.iconKind === "bell") {
+    drawBellIcon(ctx, spec.x + 20, spec.y + h / 2, 18, iconColor);
+    textLeft = spec.x + 34;
+  }
+
+  drawSoftText(ctx, spec.label, textLeft, spec.y + h / 2 + 0.5, {
+    size: FONT_SIZES.caption + 1,
+    weight: "700",
+    color: iconColor,
+    align: "left",
+  });
+
+  drawSoftText(ctx, stateText, spec.x + spec.w - 14, spec.y + h / 2 + 0.5, {
+    size: FONT_SIZES.caption,
+    weight: "700",
+    color: spec.on ? ANIME_PALETTE.ctaGreenDark : ANIME_PALETTE.inkMuted,
+    align: "right",
+  });
+}
+
 export function drawPauseOverlay(
   ctx: CanvasRenderingContext2D,
   layout: StageLayout,
@@ -114,7 +158,7 @@ export function drawPauseOverlay(
   inPlayScene: boolean,
   hitRegions: HitRegion[],
 ): void {
-  const cardH = inPlayScene ? 426 : 320;
+  const cardH = inPlayScene ? 430 : 324;
   const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
 
   drawSoftText(ctx, copy.pauseTitle, cardX + cardW / 2, cardY + 38, {
@@ -122,59 +166,57 @@ export function drawPauseOverlay(
     weight: "700",
   });
 
-  const padX = cardX + 22;
-  const innerW = cardW - 44;
-  const halfW = Math.floor((innerW - 12) / 2);
+  const padX = cardX + 20;
+  const innerW = cardW - 40;
+  const halfW = Math.floor((innerW - 10) / 2);
   const row1Y = cardY + 70;
-  const row2Y = row1Y + 54;
+  const row2Y = row1Y + 56;
 
-  const toggles: ReadonlyArray<{
-    readonly id: string;
-    readonly label: string;
-    readonly on: boolean;
-    readonly x: number;
-    readonly y: number;
-  }> = [
-    { id: "TOGGLE_BGM", label: copy.bgmToggle, on: save.bgmEnabled, x: padX, y: row1Y },
+  const toggles: readonly SettingToggleSpec[] = [
+    {
+      id: "TOGGLE_BGM",
+      label: copy.bgmToggle,
+      on: save.bgmEnabled,
+      iconKind: "music",
+      x: padX,
+      y: row1Y,
+      w: halfW,
+    },
     {
       id: "TOGGLE_SOUND",
       label: copy.soundToggle,
       on: save.soundEnabled,
-      x: padX + halfW + 12,
+      iconKind: "bell",
+      x: padX + halfW + 10,
       y: row1Y,
+      w: halfW,
     },
     {
       id: "TOGGLE_VIBRATE",
       label: copy.vibrationToggle,
       on: save.vibrationEnabled,
+      iconKind: "none",
       x: padX,
       y: row2Y,
+      w: halfW,
     },
     {
       id: "TOGGLE_MOTION",
       label: copy.reducedMotionToggle,
       on: save.reducedMotion,
-      x: padX + halfW + 12,
+      iconKind: "none",
+      x: padX + halfW + 10,
       y: row2Y,
+      w: halfW,
     },
   ];
 
   for (const t of toggles) {
-    drawPaperButton(
-      ctx,
-      t.x,
-      t.y,
-      halfW,
-      44,
-      `${t.label} ${t.on ? copy.stateOn : copy.stateOff}`,
-      t.on ? "sticky" : "cream",
-      false,
-      FONT_SIZES.body,
-    );
-    hitRegions.push({ id: t.id, x: t.x, y: t.y, w: halfW, h: 48 });
+    drawSettingSwitchTile(ctx, t, t.on ? copy.stateOn : copy.stateOff);
+    hitRegions.push({ id: t.id, x: t.x, y: t.y, w: t.w, h: 50 });
   }
 
-  let curY = row2Y + 62;
+  let curY = row2Y + 64;
   drawPaperButton(ctx, padX, curY, innerW, 50, copy.resumeWork, "green", false, FONT_SIZES.cta - 2);
   hitRegions.push({ id: "PAUSE_RESUME", x: padX, y: curY, w: innerW, h: 54 });
   curY += 60;
@@ -189,7 +231,7 @@ export function drawPauseOverlay(
 
     drawPaperButton(
       ctx,
-      padX + halfW + 12,
+      padX + halfW + 10,
       curY,
       halfW,
       48,
@@ -198,7 +240,7 @@ export function drawPauseOverlay(
       false,
       FONT_SIZES.button,
     );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: padX + halfW + 12, y: curY, w: halfW, h: 52 });
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: padX + halfW + 10, y: curY, w: halfW, h: 52 });
   }
 }
 
@@ -211,7 +253,7 @@ export function drawStageClearOverlay(
   hitRegions: HitRegion[],
 ): void {
   const showTwoButtons = !summary.isDaily && summary.hasNextStage;
-  const cardH = showTwoButtons ? 292 : 238;
+  const cardH = showTwoButtons ? 294 : 240;
   const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
 
   if (art.isCatReady() && art.catAtlas) {
@@ -232,23 +274,20 @@ export function drawStageClearOverlay(
   const title = summary.isDaily
     ? `${copy.dailyDesk} · ${copy.stageClearTitle}`
     : `第 ${summary.stageNumber} 关 · ${copy.stageClearTitle}`;
-  drawSoftText(ctx, title, cardX + cardW / 2, cardY + 48, {
+  drawSoftText(ctx, title, cardX + cardW / 2, cardY + 46, {
     size: FONT_SIZES.title + 1,
     weight: "700",
   });
 
-  drawSoftText(ctx, "★  ★  ★", cardX + cardW / 2, cardY + 86, {
-    size: FONT_SIZES.title,
-    weight: "700",
-    color: ANIME_PALETTE.hintGold,
-    haloColor: ANIME_PALETTE.lineBrown,
-    haloWidth: 3,
-  });
+  const cx = cardX + cardW / 2;
+  drawPlumpStarIcon(ctx, cx - 38, cardY + 86, 13);
+  drawPlumpStarIcon(ctx, cx, cardY + 82, 16);
+  drawPlumpStarIcon(ctx, cx + 38, cardY + 86, 13);
 
   const stats = summary.isDaily
     ? `${copy.dailyStepsLabel} ${summary.stepsUsed}  ·  ${copy.dailyOptimalLabel} ${summary.optimalSteps}`
     : `步数 ${summary.stepsUsed}  ·  最高连击 ×${Math.max(1, summary.maxCombo)}`;
-  drawSoftText(ctx, stats, cardX + cardW / 2, cardY + 122, {
+  drawSoftText(ctx, stats, cx, cardY + 124, {
     size: FONT_SIZES.body,
     weight: "600",
     color: ANIME_PALETTE.inkSoft,
@@ -257,13 +296,13 @@ export function drawStageClearOverlay(
   const bx = cardX + 26;
   const bw = cardW - 52;
   if (showTwoButtons) {
-    drawPaperButton(ctx, bx, cardY + 156, bw, 54, copy.nextStage, "green", false, FONT_SIZES.cta);
-    hitRegions.push({ id: "NEXT_STAGE_NOW", x: bx, y: cardY + 156, w: bw, h: 58 });
+    drawPaperButton(ctx, bx, cardY + 158, bw, 54, copy.nextStage, "green", false, FONT_SIZES.cta);
+    hitRegions.push({ id: "NEXT_STAGE_NOW", x: bx, y: cardY + 158, w: bw, h: 58 });
 
     drawPaperButton(
       ctx,
       bx,
-      cardY + 222,
+      cardY + 224,
       bw,
       46,
       copy.backToDesk,
@@ -271,12 +310,12 @@ export function drawStageClearOverlay(
       false,
       FONT_SIZES.button,
     );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 222, w: bw, h: 50 });
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 224, w: bw, h: 50 });
   } else {
     drawPaperButton(
       ctx,
       bx,
-      cardY + 158,
+      cardY + 160,
       bw,
       54,
       copy.backToDesk,
@@ -284,7 +323,7 @@ export function drawStageClearOverlay(
       false,
       FONT_SIZES.cta - 1,
     );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 158, w: bw, h: 58 });
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 160, w: bw, h: 58 });
   }
 }
 

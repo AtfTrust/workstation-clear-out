@@ -15,6 +15,15 @@ import type {
   WindowMetrics,
 } from "../interfaces/platform-adapter";
 
+interface AudioSessionLike {
+  type: string;
+}
+
+interface HtmlAudioElementLike {
+  volume: number;
+  play(): Promise<void> | void;
+}
+
 interface BrowserGlobalLike {
   readonly innerWidth?: number;
   readonly innerHeight?: number;
@@ -26,19 +35,40 @@ interface BrowserGlobalLike {
   readonly navigator?: {
     vibrate?(ms: number): boolean;
     clipboard?: { writeText(text: string): Promise<void> };
+    readonly audioSession?: AudioSessionLike;
   };
   readonly AudioContext?: new () => MinimalAudioContext;
   readonly webkitAudioContext?: new () => MinimalAudioContext;
+  readonly Audio?: new (src?: string) => HtmlAudioElementLike;
   matchMedia?(query: string): { readonly matches: boolean };
 }
+
+// 1-sample silent PCM WAV to unlock iOS Safari hardware silent-switch WebAudio channel
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
 function getBrowserGlobal(): BrowserGlobalLike {
   return globalThis as unknown as BrowserGlobalLike;
 }
 
+function primeSilentWebKitBuffer(ctx: MinimalAudioContext): void {
+  try {
+    if (!ctx.createBuffer || !ctx.createBufferSource) return;
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // Ignore buffer prime failure
+  }
+}
+
 export class WebPlatformAdapter implements IPlatformAdapter {
   private audioCtx: MinimalAudioContext | null = null;
   private audioUnlocked = false;
+  private htmlAudioPrimed = false;
+  private lastDucked = false;
   private readonly bgm = new CozyBgmSequencer();
   private cachedSave: SaveV2 | null = null;
   private lastVibrateMs = -1000;
@@ -134,6 +164,9 @@ export class WebPlatformAdapter implements IPlatformAdapter {
   private ensureAudioContext(): MinimalAudioContext | null {
     try {
       const g = getBrowserGlobal();
+      if (g.navigator?.audioSession) {
+        g.navigator.audioSession.type = "playback";
+      }
       const Ctor = g.AudioContext ?? g.webkitAudioContext;
       if (!this.audioCtx && Ctor) {
         this.audioCtx = new Ctor();
@@ -144,19 +177,51 @@ export class WebPlatformAdapter implements IPlatformAdapter {
     }
   }
 
+  private primeHtmlAudioChannel(): void {
+    if (this.htmlAudioPrimed) return;
+    this.htmlAudioPrimed = true;
+    try {
+      const AudioCtor = getBrowserGlobal().Audio;
+      if (!AudioCtor) return;
+      const clip = new AudioCtor(SILENT_WAV_DATA_URI);
+      clip.volume = 0.01;
+      const p = clip.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          this.htmlAudioPrimed = false;
+        });
+      }
+    } catch {
+      this.htmlAudioPrimed = false;
+    }
+  }
+
   public unlockAudio(): void {
     this.audioUnlocked = true;
+    this.primeHtmlAudioChannel();
     const ctx = this.ensureAudioContext();
-    if (ctx?.state === "suspended" && ctx.resume) {
+    if (!ctx) return;
+
+    primeSilentWebKitBuffer(ctx);
+    if (ctx.state !== "running" && ctx.resume) {
       try {
-        void ctx.resume();
+        const res = ctx.resume();
+        if (res && typeof res.then === "function") {
+          res
+            .then(() => {
+              this.pumpBgm(this.lastDucked);
+            })
+            .catch(() => {});
+        }
       } catch {
         // Ignore gesture unlock error
       }
     }
+    this.pumpBgm(this.lastDucked);
   }
 
   public pumpBgm(ducked: boolean): void {
+    this.lastDucked = ducked;
     if (!this.audioUnlocked) return;
     const save = this.loadSave();
     const ctx = save.bgmEnabled ? this.ensureAudioContext() : this.audioCtx;

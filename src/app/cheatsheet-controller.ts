@@ -3,6 +3,7 @@ import { type SessionState, createInitialSession, reduceSession } from "../core/
 import type { IPlatformAdapter } from "../infra/interfaces/platform-adapter";
 import type { ArtRegistry } from "../render/assets";
 import { drawDeskItemTile, drawItemSpriteFromAtlas } from "../render/desk-painter";
+import { drawCloseCrossIcon } from "../render/icons";
 import { type HitRegion, type StageLayout, getHalfGridCenter } from "../render/layout";
 import { drawWarmPaperBackdrop } from "../render/overlay-painter";
 import { drawCatPawOverlay } from "../render/tray-and-cat-painter";
@@ -319,7 +320,8 @@ export class CheatsheetController {
     const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, stageLayout, 420);
     const closeX = cardX + cardW - 48;
     const closeY = cardY + 12;
-    drawPaperButton(ctx, closeX, closeY, 36, 36, "✕", "cream", false, FONT_SIZES.body);
+    drawPaperButton(ctx, closeX, closeY, 36, 36, "", "cream");
+    drawCloseCrossIcon(ctx, closeX + 18, closeY + 18, 28);
     hitRegions.push({ id: "CHEAT_CLOSE", x: closeX - 4, y: closeY - 4, w: 44, h: 44 });
 
     drawStepDots(ctx, cardX + 28, cardY + 30, this.cardIndex, this.finishedAll);

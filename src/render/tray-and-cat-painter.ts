@@ -2,6 +2,7 @@ import type { CopyCatalog, ItemId } from "../configs/types";
 import { DANGER_SLOT_THRESHOLD, TRAY_CAPACITY, type TraySlot } from "../core/tray/tray-machine";
 import { type ArtRegistry, getCatSpriteRect } from "./assets";
 import { drawItemSpriteFromAtlas } from "./desk-painter";
+import { drawShuffleArrowsIcon, drawSparkleHintIcon, drawUndoArrowIcon } from "./icons";
 import { type HitRegion, type StageLayout, getTraySlotCenter } from "./layout";
 import {
   type FlyingItemTween,
@@ -188,7 +189,7 @@ function drawTrayCompartments(
 
 function formatQuotaLabel(base: string, freeCount: number, adProtected: boolean): string {
   if (adProtected) return base;
-  return freeCount > 0 ? `${base} ×${freeCount}` : `${base} +`;
+  return freeCount > 0 ? `${base}×${freeCount}` : `${base}+`;
 }
 
 export function drawMatchActionToolbar(
@@ -212,39 +213,38 @@ export function drawMatchActionToolbar(
 
   ctx.save();
   ctx.globalAlpha = toolbar.canUndo ? 1 : 0.62;
-  drawPaperButton(
-    ctx,
-    startX,
-    y - toolbar.undoFlutterOffset,
-    w,
-    h,
-    undoText,
-    "sticky",
-    false,
-    FONT_SIZES.caption + 2,
-  );
+  const uy = y - toolbar.undoFlutterOffset;
+  drawPaperButton(ctx, startX, uy, w, h, "", "sticky");
+  drawUndoArrowIcon(ctx, startX + 20, uy + h / 2, 18);
+  drawSoftText(ctx, undoText, startX + w / 2 + 10, uy + h / 2 + 0.5, {
+    size: FONT_SIZES.caption + 1,
+    weight: "700",
+  });
   ctx.restore();
   hitRegions.push({ id: "ACTION_UNDO", x: startX - 3, y: y - 3, w: w + 6, h: h + 8 });
 
   const shuffleX = startX + w + layout.toolGap;
   ctx.save();
   ctx.globalAlpha = toolbar.canShuffle ? 1 : 0.62;
-  drawPaperButton(ctx, shuffleX, y, w, h, shuffleText, "cream", false, FONT_SIZES.caption + 2);
+  drawPaperButton(ctx, shuffleX, y, w, h, "", "cream");
+  drawShuffleArrowsIcon(ctx, shuffleX + 20, y + h / 2, 18);
+  drawSoftText(ctx, shuffleText, shuffleX + w / 2 + 10, y + h / 2 + 0.5, {
+    size: FONT_SIZES.caption + 1,
+    weight: "700",
+  });
   ctx.restore();
   hitRegions.push({ id: "ACTION_SHUFFLE", x: shuffleX - 3, y: y - 3, w: w + 6, h: h + 8 });
 
   const hintX = shuffleX + w + layout.toolGap;
-  drawPaperButton(
-    ctx,
-    hintX,
-    y,
-    w,
-    h,
-    toolbar.copy.hintLabel,
-    "green",
-    false,
-    FONT_SIZES.caption + 2,
-  );
+  drawPaperButton(ctx, hintX, y, w, h, "", "green");
+  drawSparkleHintIcon(ctx, hintX + 22, y + h / 2, 17);
+  drawSoftText(ctx, toolbar.copy.hintLabel, hintX + w / 2 + 9, y + h / 2 + 0.5, {
+    size: FONT_SIZES.caption + 2,
+    weight: "700",
+    color: ANIME_PALETTE.creamLight,
+    haloColor: "rgba(62, 40, 28, 0.45)",
+    haloWidth: 2.5,
+  });
   hitRegions.push({ id: "ACTION_HINT", x: hintX - 3, y: y - 3, w: w + 6, h: h + 8 });
 }
 
