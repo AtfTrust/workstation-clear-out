@@ -1,0 +1,11 @@
+node_modules/
+temp/
+library/
+local/
+profiles/
+coverage/
+.env
+.env.local
+private.*.key
+*.pem
+.DS_Store

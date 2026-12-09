@@ -1,0 +1,22 @@
+{
+  "description": "《工位清个空》微信小游戏构建产物",
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "uploadWithSourceMap": false,
+    "compileHotReLoad": false
+  },
+  "compileType": "game",
+  "libVersion": "3.5.0",
+  "appid": "wx93db284072175f5a",
+  "projectname": "workstation-clear-out",
+  "condition": {}
+}
