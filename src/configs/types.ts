@@ -31,7 +31,7 @@ export type CatPoseId = "paw" | "sleeping" | "curious" | "happy";
 
 export type ObstacleKind = "monitor" | "coaster" | "sleeping_cat";
 
-export type ChapterId = 0 | 1 | 2;
+export type ChapterId = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type TutorialMode = "first_match" | "blocker_lesson" | "tray_pressure" | "undo_intro";
 
@@ -126,6 +126,7 @@ export interface TrinketConfig {
 export interface CopyCatalog {
   readonly gameTitle: string;
   readonly startWork: string;
+  readonly stageSelect: string;
   readonly dailyDesk: string;
   readonly nextStage: string;
   readonly stageClearTitle: string;

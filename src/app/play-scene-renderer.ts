@@ -13,6 +13,7 @@ import { type HitRegion, type StageLayout, getHalfGridCenter } from "../render/l
 import {
   drawCardboardOrganizerBox,
   drawFlyingItemsLayer,
+  drawLiveComboBanner,
   drawMatchActionToolbar,
   drawMatchBurstsLayer,
   drawPeelingStickiesLayer,
@@ -35,8 +36,11 @@ export interface PlaySceneRenderParams {
   readonly copy: CopyCatalog;
   readonly pressedItemId: string | null;
   readonly hintedIds: ReadonlySet<string>;
+  readonly uncoverStartById: ReadonlyMap<string, number>;
   readonly bump: BlockedBumpTween | null;
   readonly shuffleProgress: number;
+  readonly comboStreak: number;
+  readonly comboRemainRatio: number;
   readonly flights: readonly FlyingItemTween[];
   readonly peels: readonly StickyPeelTween[];
   readonly bursts: readonly MatchBurstTween[];
@@ -47,8 +51,20 @@ export interface PlaySceneRenderParams {
   readonly hitRegions: HitRegion[];
 }
 
+const UNCOVER_POP_DURATION_MS = 240;
+
 function sortItemsBottomToTop(items: readonly DeskItem[]): DeskItem[] {
   return [...items].sort((a, b) => a.layer - b.layer || a.hy - b.hy || a.hx - b.hx);
+}
+
+function resolveUncoverProgress(
+  uncoverStartById: ReadonlyMap<string, number>,
+  itemId: string,
+  nowMs: number,
+): number {
+  const started = uncoverStartById.get(itemId);
+  if (started === undefined) return 1;
+  return Math.max(0, Math.min(1, (nowMs - started) / UNCOVER_POP_DURATION_MS));
 }
 
 function drawItemsAtLayer(
@@ -58,6 +74,7 @@ function drawItemsAtLayer(
   activeBump: BlockedBumpTween | null,
   blockerItemSet: ReadonlySet<string>,
 ): void {
+  const maxLayer = Math.max(0, p.session.desk.maxLayer);
   for (const item of sortedItems) {
     if (item.layer !== layer) continue;
     const isFloating = p.session.floatingIds.has(item.id);
@@ -66,6 +83,10 @@ function drawItemsAtLayer(
       isPressed: p.pressedItemId === item.id,
       isHighlightedBlocker: blockerItemSet.has(item.id),
       isHinted: p.hintedIds.has(item.id),
+      maxLayer,
+      uncoverPopProgress: isFloating
+        ? resolveUncoverProgress(p.uncoverStartById, item.id, p.nowMs)
+        : 1,
       bump: activeBump,
       shuffleProgress: p.shuffleProgress,
       nowMs: p.nowMs,
@@ -134,6 +155,8 @@ export function renderPlayDeskScene(p: PlaySceneRenderParams): void {
 
   drawLayeredBoardEntities(p);
 
+  drawLiveComboBanner(p.ctx, p.layout, p.comboStreak, p.comboRemainRatio);
+
   const inFlightIds = new Set(p.flights.map((f) => f.itemId));
   drawCardboardOrganizerBox(
     p.ctx,
@@ -163,5 +186,5 @@ export function renderPlayDeskScene(p: PlaySceneRenderParams): void {
 
   drawPeelingStickiesLayer(p.ctx, p.peels, p.nowMs, p.reducedMotion);
   drawFlyingItemsLayer(p.ctx, p.art, p.layout, p.flights, p.nowMs, p.reducedMotion);
-  drawMatchBurstsLayer(p.ctx, p.bursts, p.nowMs, p.reducedMotion);
+  drawMatchBurstsLayer(p.ctx, p.art ? p.bursts : p.bursts, p.nowMs, p.reducedMotion);
 }

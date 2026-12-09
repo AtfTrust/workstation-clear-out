@@ -9,6 +9,7 @@ export interface DualSlotEnvelope {
 export const SAVE_SLOT_A_KEY = "wco_save_v2_a";
 export const SAVE_SLOT_B_KEY = "wco_save_v2_b";
 export const LEGACY_V1_SAVE_KEY = "wco_save_v1";
+export const MAX_CAMPAIGN_STAGES = 100;
 
 const VALID_ITEM_SET: ReadonlySet<string> = new Set(ALL_ITEM_IDS);
 
@@ -18,7 +19,7 @@ export function createDefaultSaveV2(): SaveV2 {
     unlockedLevelIndex: 0,
     completedLevelIds: [],
     tutorialCompleted: false,
-    placedTrinkets: [{ id: "coffee_cup", xRatio: 0.24, yRatio: 0.66 }],
+    placedTrinkets: [{ id: "coffee_cup", xRatio: 0.23, yRatio: 0.65 }],
     pendingTrinketChoices: [],
     dailyBestStepsByDate: {},
     lastFreeFallbackDate: "",
@@ -76,7 +77,7 @@ function sanitizePlacedTrinkets(raw: unknown): readonly PlacedTrinket[] {
 
 function parseBoundedIndex(raw: unknown, fallback: number): number {
   if (typeof raw === "number" && Number.isFinite(raw)) {
-    return Math.max(0, Math.min(18, Math.trunc(raw)));
+    return Math.max(0, Math.min(MAX_CAMPAIGN_STAGES, Math.trunc(raw)));
   }
   return fallback;
 }
@@ -159,7 +160,7 @@ export function parseEnvelope(raw: string): {
     ) {
       return null;
     }
-    if (computeChecksum(payloadOrEmpty(env.payloadJson)) !== env.checksum) {
+    if (computeChecksum(env.payloadJson) !== env.checksum) {
       return null;
     }
     const obj = JSON.parse(env.payloadJson) as Record<string, unknown>;
@@ -168,10 +169,6 @@ export function parseEnvelope(raw: string): {
   } catch {
     return null;
   }
-}
-
-function payloadOrEmpty(s: string): string {
-  return s;
 }
 
 export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
@@ -183,7 +180,7 @@ export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
       typeof v1.highestUnlockedLevel === "number"
         ? Math.max(1, Math.trunc(v1.highestUnlockedLevel))
         : 1;
-    const migratedIndex = Math.min(18, Math.max(0, oldHighest - 1));
+    const migratedIndex = Math.min(MAX_CAMPAIGN_STAGES, Math.max(0, oldHighest - 1));
     const sound = typeof v1.soundEnabled === "boolean" ? v1.soundEnabled : true;
     return {
       ...base,

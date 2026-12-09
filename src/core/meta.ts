@@ -1,5 +1,6 @@
 import type {
   AsciiLevelConfig,
+  ChapterId,
   ItemId,
   PlacedTrinket,
   SaveV2,
@@ -7,13 +8,31 @@ import type {
 } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
 
+export const CHAPTER_TITLES: Readonly<Record<ChapterId, string>> = {
+  0: "每日挑战",
+  1: "第一章 · 晨光初理",
+  2: "第二章 · 抽屉寻宝",
+  3: "第三章 · 午后茶歇",
+  4: "第四章 · 杂物叠叠",
+  5: "第五章 · 收纳大师",
+};
+
+const TRINKET_MILESTONE_STAGES: ReadonlySet<number> = new Set([
+  3, 6, 10, 15, 20, 28, 36, 45, 55, 68, 82, 95, 100,
+]);
+
 export interface StageProgressInfo {
   readonly stageNumber: number;
   readonly totalStages: number;
-  readonly chapter: number;
+  readonly chapter: ChapterId;
+  readonly chapterTitle: string;
   readonly stageTitle: string;
   readonly completedCount: number;
   readonly allCampaignFinished: boolean;
+}
+
+export function getChapterTitle(chapter: ChapterId): string {
+  return CHAPTER_TITLES[chapter] ?? CHAPTER_TITLES[1];
 }
 
 export function getStageProgressForIndex(
@@ -24,9 +43,10 @@ export function getStageProgressForIndex(
   if (levels.length === 0) {
     return {
       stageNumber: 1,
-      totalStages: 18,
+      totalStages: 100,
       chapter: 1,
-      stageTitle: "热身",
+      chapterTitle: CHAPTER_TITLES[1],
+      stageTitle: "初见桌面",
       completedCount: 0,
       allCampaignFinished: false,
     };
@@ -34,11 +54,13 @@ export function getStageProgressForIndex(
   const finishedAll = unlockedIndex >= levels.length;
   const clamped = Math.max(0, Math.min(levels.length - 1, targetIndex));
   const current = levels[clamped] ?? levels[0];
+  const chapter = current?.chapter ?? 1;
 
   return {
     stageNumber: current?.stageNumber ?? clamped + 1,
     totalStages: levels.length,
-    chapter: current?.chapter ?? 1,
+    chapter,
+    chapterTitle: getChapterTitle(chapter),
     stageTitle: current?.title ?? "桌面三消",
     completedCount: Math.min(levels.length, Math.max(0, unlockedIndex)),
     allCampaignFinished: finishedAll,
@@ -60,6 +82,11 @@ export function rollTrinketChoices(
     .shuffle(available)
     .slice(0, 3)
     .map((t) => t.id);
+}
+
+function shouldAwardTrinketAtStage(stageNumber: number): boolean {
+  if (stageNumber <= 0) return false;
+  return TRINKET_MILESTONE_STAGES.has(stageNumber) || stageNumber % 10 === 0;
 }
 
 export function applyLevelVictoryToSave(
@@ -99,7 +126,7 @@ export function applyLevelVictoryToSave(
   );
   const tutorialDone = save.tutorialCompleted || clearedLevel.stageNumber >= 4 || nextIndex >= 4;
   const isRewardMilestone =
-    !wasAlreadyCompleted && clearedLevel.stageNumber > 0 && clearedLevel.stageNumber % 3 === 0;
+    !wasAlreadyCompleted && shouldAwardTrinketAtStage(clearedLevel.stageNumber);
 
   const choices = isRewardMilestone
     ? rollTrinketChoices(
@@ -154,7 +181,7 @@ export function movePlacedTrinket(
   yRatio: number,
 ): SaveV2 {
   const clampedX = Math.max(0.12, Math.min(0.88, Math.round(xRatio * 1000) / 1000));
-  const clampedY = Math.max(0.54, Math.min(0.82, Math.round(yRatio * 1000) / 1000));
+  const clampedY = Math.max(0.54, Math.min(0.79, Math.round(yRatio * 1000) / 1000));
 
   return {
     ...save,

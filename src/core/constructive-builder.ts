@@ -18,6 +18,7 @@ export interface ConstructiveSpec {
   readonly obstacles: readonly string[];
   readonly stickyCount: number;
   readonly interleaveWidth: number;
+  readonly mixRatio?: number;
   readonly chainDepthBias: number;
   readonly seed: number;
 }
@@ -79,20 +80,20 @@ function selectPyramidSlots(
   const centerHy = rows - 1;
   const scored = all.map((slot) => {
     const dist = Math.hypot(slot.hx - centerHx, slot.hy - centerHy);
-    const layerCenterBonus = slot.layer * 0.9;
-    const score = prng.nextFloat() * 3.2 - dist * (0.28 + layerCenterBonus * 0.14);
+    const layerPull = slot.layer * 0.85;
+    const score = prng.nextFloat() * 3.0 - dist * (0.26 + layerPull * 0.16);
     return { slot, score };
   });
   scored.sort((a, b) => b.score - a.score);
 
   const chosen = scored.slice(0, itemCount + obstacleTokens.length).map((s) => s.slot);
   const topLayer = Math.max(0, layerCount - 1);
-  const topCandidates = chosen.filter((s) => s.layer === topLayer);
+  const upperPool = chosen.filter((s) => s.layer >= Math.max(1, topLayer - 1));
 
   const obstacleSlots: Array<{ readonly slot: LayerSlot; readonly token: string }> = [];
   const usedSet = new Set<LayerSlot>();
   for (const token of obstacleTokens) {
-    const pick = topCandidates.find((s) => !usedSet.has(s)) ?? chosen.find((s) => !usedSet.has(s));
+    const pick = upperPool.find((s) => !usedSet.has(s)) ?? chosen.find((s) => !usedSet.has(s));
     if (!pick) return null;
     usedSet.add(pick);
     obstacleSlots.push({ slot: pick, token });
@@ -146,6 +147,7 @@ function scheduleSafeTripletKeys(
   triplets: number,
   typeCount: number,
   interleaveWidth: number,
+  mixRatio: number,
   prng: SeededPRNG,
 ): string[] {
   const shuffledTypes = prng.shuffle(
@@ -155,11 +157,15 @@ function scheduleSafeTripletKeys(
     { length: triplets },
     (_, t) => shuffledTypes[t % shuffledTypes.length] ?? "A",
   );
-  const width = Math.max(1, Math.min(5, interleaveWidth));
+  const hiW = Math.max(1, Math.min(5, interleaveWidth));
+  const loW = Math.max(1, hiW - 1);
   const sequence: string[] = [];
 
-  for (let g = 0; g < groupKeys.length; g += width) {
-    sequence.push(...interleaveChunkKeys(groupKeys.slice(g, g + width), prng));
+  let g = 0;
+  while (g < groupKeys.length) {
+    const chunkW = prng.nextFloat() < mixRatio ? hiW : loW;
+    sequence.push(...interleaveChunkKeys(groupKeys.slice(g, g + chunkW), prng));
+    g += chunkW;
   }
   return sequence;
 }
@@ -338,6 +344,7 @@ export function buildConstructiveLevel(spec: ConstructiveSpec): AsciiLevelConfig
     spec.triplets,
     itemPool.length,
     spec.interleaveWidth,
+    spec.mixRatio ?? 1.0,
     prng,
   );
   const clearedTimeline = computeTripletsClearedTimeline(keysSeq, rawLegend);

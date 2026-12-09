@@ -10,9 +10,9 @@ import type { BlockedBumpTween } from "../render/tween";
 import {
   ANIME_PALETTE,
   FONT_SIZES,
+  drawGameTitleText,
   drawPaperButton,
   drawRoundedRect,
-  drawSoftText,
 } from "../render/typography";
 
 const CHEAT_DESKS: readonly AsciiLevelConfig[] = [
@@ -225,6 +225,8 @@ export class CheatsheetController {
         isPressed: false,
         isHighlightedBlocker: blockerSet.has(item.id),
         isHinted: showIdleGlow && isFloating,
+        maxLayer: this.miniSession.desk.maxLayer,
+        uncoverPopProgress: 1,
         bump: bumpActive ? this.bump : null,
         shuffleProgress: 0,
         nowMs,
@@ -254,31 +256,40 @@ export class CheatsheetController {
   ): void {
     if (!this.active) return;
 
-    const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, stageLayout, 420);
+    const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, stageLayout, 424);
     const closeX = cardX + cardW - 48;
     const closeY = cardY + 12;
     drawPaperButton(ctx, closeX, closeY, 36, 36, "", "cream");
-    drawCloseCrossIcon(ctx, closeX + 18, closeY + 18, 28);
+    drawCloseCrossIcon(ctx, closeX + 18, closeY + 18, 26);
     hitRegions.push({ id: "CHEAT_CLOSE", x: closeX - 4, y: closeY - 4, w: 44, h: 44 });
 
     drawStepDots(ctx, cardX + 28, cardY + 30, this.cardIndex, this.finishedAll);
 
     const titles = [copy.cheatCard1, copy.cheatCard2, copy.cheatCard3];
-    drawSoftText(ctx, titles[this.cardIndex] ?? copy.cheatCard1, cardX + cardW / 2, cardY + 68, {
-      size: FONT_SIZES.title,
-      weight: "700",
-    });
+    drawGameTitleText(
+      ctx,
+      titles[this.cardIndex] ?? copy.cheatCard1,
+      cardX + cardW / 2,
+      cardY + 66,
+      {
+        size: FONT_SIZES.title,
+        topColor: "#FFFDF6",
+        bottomColor: "#FFE284",
+        strokeColor: ANIME_PALETTE.woodDark,
+        strokeWidth: 4.5,
+      },
+    );
 
     const miniCell = 62;
     const miniLayout: StageLayout = {
       ...stageLayout,
       deskCellSize: miniCell,
       deskOriginX: Math.round(cardX + (cardW - miniCell * 3) / 2),
-      deskOriginY: cardY + 102,
+      deskOriginY: cardY + 104,
     };
 
     this.renderMiniBoardItems(ctx, art, miniLayout, nowMs, reducedMotion, hitRegions);
-    drawMiniThreeSlotTray(ctx, art, cardX, cardY + 314, cardW, this.miniSession);
+    drawMiniThreeSlotTray(ctx, art, cardX, cardY + 316, cardW, this.miniSession);
 
     if (this.finishedAll) {
       const btnW = cardW - 64;
@@ -286,7 +297,7 @@ export class CheatsheetController {
       drawPaperButton(
         ctx,
         btnX,
-        cardY + 354,
+        cardY + 356,
         btnW,
         50,
         copy.cheatDone,
@@ -294,7 +305,7 @@ export class CheatsheetController {
         false,
         FONT_SIZES.cta,
       );
-      hitRegions.push({ id: "CHEAT_CLOSE", x: btnX, y: cardY + 354, w: btnW, h: 54 });
+      hitRegions.push({ id: "CHEAT_CLOSE", x: btnX, y: cardY + 356, w: btnW, h: 54 });
     }
   }
 }

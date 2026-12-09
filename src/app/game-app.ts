@@ -1,5 +1,6 @@
 import type {
   AsciiLevelConfig,
+  ChapterId,
   CopyCatalog,
   DeskItem,
   ItemId,
@@ -37,6 +38,7 @@ import {
   drawPauseOverlay,
   drawStageClearOverlay,
 } from "../render/overlay-painter";
+import { drawStageMapOverlay } from "../render/stage-map-painter";
 import type {
   BlockedBumpTween,
   FlyingItemTween,
@@ -49,7 +51,13 @@ import { renderPlayDeskScene } from "./play-scene-renderer";
 import { TutorialDirector } from "./tutorial-director";
 
 export type AppScene = "HOME" | "PLAY";
-export type ActiveOverlay = "NONE" | "PAUSE" | "BOX_FULL" | "STAGE_CLEAR" | "CLOCK_OUT";
+export type ActiveOverlay =
+  | "NONE"
+  | "PAUSE"
+  | "BOX_FULL"
+  | "STAGE_CLEAR"
+  | "CLOCK_OUT"
+  | "STAGE_MAP";
 
 export interface GameAppDeps {
   readonly platform: IPlatformAdapter;
@@ -58,6 +66,17 @@ export interface GameAppDeps {
   readonly trinkets: readonly TrinketConfig[];
   readonly copy: CopyCatalog;
   readonly getTodayIsoDate?: () => string;
+}
+
+const COMBO_BANNER_DURATION_MS = 4500;
+
+function isTileToken(tok: string): boolean {
+  return Boolean(tok) && tok !== "." && tok !== "#" && tok !== "@" && !tok.startsWith("Z");
+}
+
+function countConfigTiles(cfg: AsciiLevelConfig): number {
+  const allTokens = cfg.layers.flat().flatMap((line) => line.trim().split(/\s+/));
+  return allTokens.filter(isTileToken).length;
 }
 
 export class GameApp {
@@ -69,25 +88,30 @@ export class GameApp {
   private readonly getTodayIso: () => string;
   private readonly tutorial = new TutorialDirector();
   private readonly cheatsheet = new CheatsheetController();
+  private readonly tileCountByLevelId = new Map<string, number>();
 
   private save: SaveV2;
   private selectedHomeStageIdx: number;
+  private stageMapChapter: ChapterId = 1;
   private scene: AppScene = "HOME";
   private overlay: ActiveOverlay = "NONE";
   private session: SessionState;
   private activeDailyDate: string | null = null;
-  private dailyOptimalSteps = 27;
+  private dailyOptimalSteps = 54;
   private layout: StageLayout;
   private hitRegions: HitRegion[] = [];
 
   private flights: FlyingItemTween[] = [];
   private peels: StickyPeelTween[] = [];
   private bursts: MatchBurstTween[] = [];
+  private uncoverStartById = new Map<string, number>();
   private bump: BlockedBumpTween | null = null;
   private hintedIds: ReadonlySet<string> = new Set();
   private hintUntilMs = 0;
   private shuffleAnimStartMs = 0;
   private boxJumpUntilMs = 0;
+  private comboBannerUntilMs = 0;
+  private comboBannerStreak = 0;
 
   private pressedItemId: string | null = null;
   private pressStartPt: { x: number; y: number } = { x: 0, y: 0 };
@@ -109,8 +133,13 @@ export class GameApp {
     this.copy = deps.copy;
     this.getTodayIso = deps.getTodayIsoDate ?? (() => new Date().toISOString().slice(0, 10));
 
+    for (const lvl of deps.levels) {
+      this.tileCountByLevelId.set(lvl.id, countConfigTiles(lvl));
+    }
+
     this.save = this.platform.loadSave();
     this.selectedHomeStageIdx = Math.min(deps.levels.length - 1, this.save.unlockedLevelIndex);
+    this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
     const firstLevel = this.levels[0];
     if (!firstLevel) {
       throw new Error("GameApp requires at least 1 level");
@@ -152,12 +181,16 @@ export class GameApp {
       this.session = replayActionLog(daily.config, rec.actionLog, this.save.cumulativeActiveMs);
     } else {
       const cfg = this.levels.find((l) => l.id === rec.levelId);
-      if (!cfg) return false;
+      if (!cfg) {
+        this.save = { ...this.save, activeSession: null };
+        this.platform.writeSave(this.save);
+        return false;
+      }
       this.activeDailyDate = null;
       this.session = replayActionLog(cfg, rec.actionLog, this.save.cumulativeActiveMs);
     }
 
-    if (this.session.phase === "CLEARED") {
+    if (this.session.phase === "CLEARED" || this.session.stepCount === 0) {
       return false;
     }
     this.scene = "PLAY";
@@ -194,6 +227,7 @@ export class GameApp {
     const cfg = this.levels[clamped];
     if (!cfg) return;
     this.selectedHomeStageIdx = clamped;
+    this.stageMapChapter = cfg.chapter;
     this.activeDailyDate = null;
     this.session = createInitialSession(cfg, this.save.cumulativeActiveMs);
     this.scene = "PLAY";
@@ -228,10 +262,13 @@ export class GameApp {
     this.flights = [];
     this.peels = [];
     this.bursts = [];
+    this.uncoverStartById.clear();
     this.bump = null;
     this.hintedIds = new Set();
     this.hintUntilMs = 0;
     this.shuffleAnimStartMs = 0;
+    this.comboBannerUntilMs = 0;
+    this.comboBannerStreak = 0;
   }
 
   public tick(nowMs: number): void {
@@ -360,11 +397,21 @@ export class GameApp {
     return fallbackTile;
   }
 
+  private recordNewlyUncovered(prevFloating: ReadonlySet<string>, nowMs: number): void {
+    for (const id of this.session.floatingIds) {
+      if (!prevFloating.has(id)) {
+        this.uncoverStartById.set(id, nowMs);
+      }
+    }
+  }
+
   private executeDeskTap(itemId: string, nowMs: number): void {
     const beforeDesk = this.session.desk;
+    const prevFloating = this.session.floatingIds;
     const outcome = reduceSession(this.session, { type: "TAP_ITEM", itemId });
     this.session = outcome.state;
     this.hintedIds = new Set();
+    this.recordNewlyUncovered(prevFloating, nowMs);
 
     for (const ev of outcome.events) {
       this.processSessionEvent(ev, beforeDesk.items, nowMs);
@@ -407,6 +454,8 @@ export class GameApp {
     nowMs: number,
   ): void {
     this.boxJumpUntilMs = nowMs + 260;
+    this.comboBannerStreak = comboStreak;
+    this.comboBannerUntilMs = nowMs + COMBO_BANNER_DURATION_MS;
     this.platform.playCue("match_drawer", comboStreak);
     const meta = this.trinkets.find((t) => t.id === itemType);
     const pt = getTraySlotCenter(this.layout, Math.max(0, Math.min(6, slotIndex)));
@@ -416,7 +465,7 @@ export class GameApp {
       accentHex: meta?.accentHex ?? "#F29E4C",
       comboStreak,
       startMs: nowMs,
-      durationMs: 620,
+      durationMs: 640,
     });
   }
 
@@ -495,6 +544,7 @@ export class GameApp {
       cumulativeActiveMs: this.save.cumulativeActiveMs + this.session.elapsedMs,
     };
     this.selectedHomeStageIdx = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
+    this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
     this.platform.writeSave(this.save);
 
     if (victory.triggeredClockOut) {
@@ -507,7 +557,40 @@ export class GameApp {
     this.overlay = "STAGE_CLEAR";
   }
 
+  private dispatchStageMapAction(actionId: string, nowMs: number): boolean {
+    if (actionId === "OPEN_STAGE_MAP") {
+      this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
+      this.overlay = "STAGE_MAP";
+      this.platform.playCue("tap_float");
+      return true;
+    }
+    if (actionId === "CLOSE_STAGE_MAP") {
+      this.overlay = "NONE";
+      this.platform.playCue("tap_float");
+      return true;
+    }
+    if (actionId.startsWith("SELECT_MAP_CHAPTER_")) {
+      const ch = Number.parseInt(actionId.replace("SELECT_MAP_CHAPTER_", ""), 10);
+      if (ch >= 1 && ch <= 5) {
+        this.stageMapChapter = ch as ChapterId;
+        this.platform.playCue("tap_float");
+      }
+      return true;
+    }
+    if (actionId.startsWith("PICK_STAGE_")) {
+      const idx = Number.parseInt(actionId.replace("PICK_STAGE_", ""), 10);
+      const maxAllowed = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
+      if (Number.isFinite(idx) && idx >= 0 && idx <= maxAllowed) {
+        this.platform.playCue("tap_float");
+        this.startCampaignLevel(idx, nowMs);
+      }
+      return true;
+    }
+    return false;
+  }
+
   private dispatchNavigationAction(actionId: string, nowMs: number): boolean {
+    if (this.dispatchStageMapAction(actionId, nowMs)) return true;
     if (actionId === "START_CAMPAIGN") {
       this.startCampaignLevel(this.selectedHomeStageIdx, nowMs);
       return true;
@@ -787,6 +870,8 @@ export class GameApp {
 
     if (this.scene === "HOME") {
       const maxAllowed = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
+      const selCfg = this.levels[this.selectedHomeStageIdx];
+      const stageTileCount = selCfg ? (this.tileCountByLevelId.get(selCfg.id) ?? 30) : 30;
       drawWorkstationHomeScene(
         ctx,
         this.art,
@@ -794,6 +879,7 @@ export class GameApp {
         {
           save: this.save,
           stageInfo,
+          stageTileCount,
           canSelectPrevStage: this.selectedHomeStageIdx > 0,
           canSelectNextStage: this.selectedHomeStageIdx < maxAllowed,
           copy: this.copy,
@@ -809,7 +895,7 @@ export class GameApp {
       this.renderActivePlayScene(ctx, stageInfo, nowMs, reducedMotion);
     }
 
-    this.renderActiveOverlay(ctx, nowMs, reducedMotion);
+    this.renderActiveOverlay(ctx, stageInfo.chapterTitle, nowMs, reducedMotion);
     this.renderToastPill(ctx, nowMs);
   }
 
@@ -824,7 +910,11 @@ export class GameApp {
         ? Math.sin(((this.boxJumpUntilMs - nowMs) / 260) * Math.PI) * 5
         : 0;
     const shuffleProgress =
-      this.shuffleAnimStartMs > 0 ? Math.min(1, (nowMs - this.shuffleAnimStartMs) / 340) : 0;
+      this.shuffleAnimStartMs > 0 ? Math.min(1, (nowMs - this.shuffleAnimStartMs) / 420) : 0;
+    const comboRemainRatio =
+      nowMs < this.comboBannerUntilMs
+        ? (this.comboBannerUntilMs - nowMs) / COMBO_BANNER_DURATION_MS
+        : 0;
 
     const guidedIds = this.tutorial.resolveGuidedTileIds(this.session, nowMs);
     const mergedHints =
@@ -841,8 +931,11 @@ export class GameApp {
       copy: this.copy,
       pressedItemId: this.pressedItemId,
       hintedIds: mergedHints,
+      uncoverStartById: this.uncoverStartById,
       bump: this.bump,
       shuffleProgress,
+      comboStreak: comboRemainRatio > 0 ? this.comboBannerStreak : 0,
+      comboRemainRatio,
       flights: this.flights,
       peels: this.peels,
       bursts: this.bursts,
@@ -856,6 +949,7 @@ export class GameApp {
 
   private renderActiveOverlay(
     ctx: CanvasRenderingContext2D,
+    chapterTitle: string,
     nowMs: number,
     reducedMotion: boolean,
   ): void {
@@ -872,51 +966,72 @@ export class GameApp {
       return;
     }
 
-    if (this.overlay === "BOX_FULL") {
-      drawBoxFullOverlay(
-        ctx,
-        this.art,
-        this.layout,
-        this.copy,
-        this.session.config.tutorialMode === "tray_pressure",
-        this.hitRegions,
-      );
-    } else if (this.overlay === "PAUSE") {
-      drawPauseOverlay(
-        ctx,
-        this.layout,
-        this.copy,
-        this.save,
-        this.scene === "PLAY",
-        this.hitRegions,
-      );
-    } else if (this.overlay === "STAGE_CLEAR") {
-      drawStageClearOverlay(
-        ctx,
-        this.art,
-        this.layout,
-        {
-          stageNumber: this.session.config.stageNumber,
-          stageTitle: this.session.config.title,
-          isDaily: this.activeDailyDate !== null,
-          hasNextStage: this.session.config.index + 1 < this.levels.length,
-          stepsUsed: this.session.stepCount,
-          optimalSteps: this.dailyOptimalSteps,
-          maxCombo: this.session.maxComboStreak,
-        },
-        this.copy,
-        this.hitRegions,
-      );
-    } else if (this.overlay === "CLOCK_OUT") {
-      drawClockOutTrinketOverlay(
-        ctx,
-        this.art,
-        this.layout,
-        this.copy,
-        this.save.pendingTrinketChoices,
-        this.trinkets,
-        this.hitRegions,
-      );
+    switch (this.overlay) {
+      case "STAGE_MAP":
+        drawStageMapOverlay(
+          ctx,
+          this.layout,
+          {
+            levels: this.levels,
+            activeChapter: this.stageMapChapter,
+            unlockedLevelIndex: this.save.unlockedLevelIndex,
+            selectedStageIndex: this.selectedHomeStageIdx,
+          },
+          this.hitRegions,
+        );
+        return;
+      case "BOX_FULL":
+        drawBoxFullOverlay(
+          ctx,
+          this.art,
+          this.layout,
+          this.copy,
+          this.session.config.tutorialMode === "tray_pressure",
+          this.hitRegions,
+        );
+        return;
+      case "PAUSE":
+        drawPauseOverlay(
+          ctx,
+          this.layout,
+          this.copy,
+          this.save,
+          this.scene === "PLAY",
+          this.hitRegions,
+        );
+        return;
+      case "STAGE_CLEAR":
+        drawStageClearOverlay(
+          ctx,
+          this.art,
+          this.layout,
+          {
+            stageNumber: this.session.config.stageNumber,
+            stageTitle: this.session.config.title,
+            chapterTitle,
+            isDaily: this.activeDailyDate !== null,
+            hasNextStage: this.session.config.index + 1 < this.levels.length,
+            stepsUsed: this.session.stepCount,
+            optimalSteps: this.dailyOptimalSteps,
+            maxCombo: this.session.maxComboStreak,
+          },
+          this.copy,
+          this.hitRegions,
+        );
+        return;
+      case "CLOCK_OUT":
+        drawClockOutTrinketOverlay(
+          ctx,
+          this.art,
+          this.layout,
+          this.copy,
+          this.save.pendingTrinketChoices,
+          this.trinkets,
+          this.hitRegions,
+        );
+        return;
+      default:
+        return;
     }
   }
 
@@ -936,7 +1051,7 @@ export class GameApp {
     ctx.stroke();
     drawSoftText(ctx, this.toastText, x + w / 2, y + h / 2 + 0.5, {
       size: FONT_SIZES.caption + 1,
-      weight: "700",
+      weight: "800",
     });
     ctx.restore();
   }

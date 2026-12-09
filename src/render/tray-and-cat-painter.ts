@@ -13,6 +13,7 @@ import {
 import {
   ANIME_PALETTE,
   FONT_SIZES,
+  drawGameTitleText,
   drawPaperButton,
   drawRoundedRect,
   drawSoftText,
@@ -26,6 +27,46 @@ export interface ToolbarRenderState {
   readonly canUndo: boolean;
   readonly canShuffle: boolean;
   readonly undoFlutterOffset: number;
+}
+
+export function drawLiveComboBanner(
+  ctx: CanvasRenderingContext2D,
+  layout: StageLayout,
+  comboStreak: number,
+  comboRemainRatio: number,
+): void {
+  if (comboStreak < 1 || comboRemainRatio <= 0) return;
+
+  const pillW = 148;
+  const pillH = 20;
+  const px = layout.trayX + 12;
+  const py = layout.trayY - pillH - 4;
+
+  ctx.save();
+  drawRoundedRect(ctx, px, py, pillW, pillH, 10);
+  ctx.fillStyle = "rgba(62, 38, 24, 0.84)";
+  ctx.fill();
+
+  const barX = px + 66;
+  const barW = pillW - 74;
+  const barH = 8;
+  const barY = py + (pillH - barH) / 2;
+  drawRoundedRect(ctx, barX, barY, barW, barH, 4);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+  ctx.fill();
+
+  const fillW = Math.max(6, barW * Math.min(1, comboRemainRatio));
+  drawRoundedRect(ctx, barX, barY, fillW, barH, 4);
+  ctx.fillStyle = comboStreak >= 3 ? ANIME_PALETTE.ctaCoralTop : ANIME_PALETTE.goldBright;
+  ctx.fill();
+
+  drawSoftText(ctx, `连击 ×${comboStreak}`, px + 34, py + pillH / 2 + 0.5, {
+    size: 12,
+    weight: "900",
+    displayFont: true,
+    color: "#FFE999",
+  });
+  ctx.restore();
 }
 
 export function drawCardboardOrganizerBox(
@@ -48,7 +89,7 @@ export function drawCardboardOrganizerBox(
 
   if (dangerLevel >= 1 && art.isCatReady() && art.catAtlas) {
     const catRect = getCatSpriteRect("curious", art.catAtlas.width, art.catAtlas.height);
-    const catSize = 62;
+    const catSize = 60;
     ctx.drawImage(
       art.catAtlas as unknown as CanvasImageSource,
       catRect.sx,
@@ -63,14 +104,21 @@ export function drawCardboardOrganizerBox(
   }
 
   ctx.save();
-  drawRoundedRect(ctx, bx, by + 5, bw, bh, 18);
+  drawRoundedRect(ctx, bx, by + 5.5, bw, bh, 18);
   ctx.fillStyle = ANIME_PALETTE.shadowWarm;
   ctx.fill();
 
-  drawRoundedRect(ctx, bx, by, bw, bh, 18);
-  ctx.fillStyle = ANIME_PALETTE.kraftOuter;
+  drawRoundedRect(ctx, bx, by + 3, bw, bh, 18);
+  ctx.fillStyle = "#AD8252";
   ctx.fill();
-  ctx.lineWidth = 2.2;
+
+  drawRoundedRect(ctx, bx, by, bw, bh, 18);
+  const outerGrad = ctx.createLinearGradient(0, by, 0, by + bh);
+  outerGrad.addColorStop(0, "#E2BC8E");
+  outerGrad.addColorStop(1, ANIME_PALETTE.kraftOuter);
+  ctx.fillStyle = outerGrad;
+  ctx.fill();
+  ctx.lineWidth = 2.3;
   ctx.strokeStyle = dangerLevel === 2 ? ANIME_PALETTE.tapeDanger : ANIME_PALETTE.lineBrown;
   ctx.stroke();
 
@@ -106,8 +154,8 @@ function drawMaskingTapeCorner(
         ? ANIME_PALETTE.tapeAmber
         : ANIME_PALETTE.tapeCream;
   ctx.fill();
-  ctx.strokeStyle = "rgba(92, 64, 51, 0.4)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(92, 64, 51, 0.45)";
+  ctx.lineWidth = 1.1;
   ctx.stroke();
   ctx.restore();
 }
@@ -133,12 +181,18 @@ function drawFilledSlotTile(
   itemType: ItemId,
   isPairReady: boolean,
 ): void {
-  drawRoundedRect(ctx, cx - size / 2 + 2, cy - size / 2 + 2, size - 4, size - 4, 10);
-  ctx.fillStyle = isPairReady ? "#FFF6D6" : ANIME_PALETTE.creamLight;
+  const boxS = size - 3;
+  drawRoundedRect(ctx, cx - boxS / 2, cy - boxS / 2 + 2.5, boxS, boxS, 10);
+  ctx.fillStyle = isPairReady ? "#E3A734" : ANIME_PALETTE.tileLip;
   ctx.fill();
-  ctx.lineWidth = isPairReady ? 2.1 : 1.6;
-  ctx.strokeStyle = isPairReady ? ANIME_PALETTE.hintGold : ANIME_PALETTE.lineBrown;
+
+  drawRoundedRect(ctx, cx - boxS / 2, cy - boxS / 2, boxS, boxS, 10);
+  ctx.fillStyle = isPairReady ? "#FFF6D1" : ANIME_PALETTE.creamLight;
+  ctx.fill();
+  ctx.lineWidth = isPairReady ? 2.2 : 1.7;
+  ctx.strokeStyle = isPairReady ? ANIME_PALETTE.goldDeep : ANIME_PALETTE.lineBrown;
   ctx.stroke();
+
   drawItemSpriteFromAtlas(ctx, art, itemType, cx, cy, size * 0.8);
 }
 
@@ -159,10 +213,10 @@ function drawTrayCompartments(
 
     drawRoundedRect(ctx, center.x - s / 2, cy - s / 2, s, s, 11);
     ctx.fillStyle =
-      i >= DANGER_SLOT_THRESHOLD ? "rgba(229, 122, 100, 0.12)" : "rgba(184, 142, 96, 0.16)";
+      i >= DANGER_SLOT_THRESHOLD ? "rgba(229, 101, 82, 0.14)" : "rgba(184, 142, 96, 0.18)";
     ctx.fill();
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = "rgba(150, 115, 82, 0.38)";
+    ctx.strokeStyle = "rgba(150, 115, 82, 0.42)";
     ctx.stroke();
 
     const entry = slots[i];
@@ -171,7 +225,7 @@ function drawTrayCompartments(
         ctx,
         art,
         center.x,
-        cy,
+        cy - 1,
         s,
         entry.itemType,
         pairedTypes.has(entry.itemType),
@@ -208,10 +262,11 @@ export function drawMatchActionToolbar(
   ctx.globalAlpha = toolbar.canUndo ? 1 : 0.62;
   const uy = y - toolbar.undoFlutterOffset;
   drawPaperButton(ctx, startX, uy, w, h, "", "sticky");
-  drawUndoArrowIcon(ctx, startX + 20, uy + h / 2, 18);
+  drawUndoArrowIcon(ctx, startX + 21, uy + h / 2, 18);
   drawSoftText(ctx, undoText, startX + w / 2 + 10, uy + h / 2 + 0.5, {
-    size: FONT_SIZES.caption + 1,
-    weight: "700",
+    size: 15.5,
+    weight: "800",
+    color: ANIME_PALETTE.inkDark,
   });
   ctx.restore();
   hitRegions.push({ id: "ACTION_UNDO", x: startX - 3, y: y - 3, w: w + 6, h: h + 8 });
@@ -220,23 +275,26 @@ export function drawMatchActionToolbar(
   ctx.save();
   ctx.globalAlpha = toolbar.canShuffle ? 1 : 0.62;
   drawPaperButton(ctx, shuffleX, y, w, h, "", "cream");
-  drawShuffleArrowsIcon(ctx, shuffleX + 20, y + h / 2, 18);
+  drawShuffleArrowsIcon(ctx, shuffleX + 21, y + h / 2, 18);
   drawSoftText(ctx, shuffleText, shuffleX + w / 2 + 10, y + h / 2 + 0.5, {
-    size: FONT_SIZES.caption + 1,
-    weight: "700",
+    size: 15.5,
+    weight: "800",
+    color: ANIME_PALETTE.inkDark,
   });
   ctx.restore();
   hitRegions.push({ id: "ACTION_SHUFFLE", x: shuffleX - 3, y: y - 3, w: w + 6, h: h + 8 });
 
   const hintX = shuffleX + w + layout.toolGap;
   drawPaperButton(ctx, hintX, y, w, h, "", "green");
-  drawSparkleHintIcon(ctx, hintX + 22, y + h / 2, 17);
-  drawSoftText(ctx, toolbar.copy.hintLabel, hintX + w / 2 + 9, y + h / 2 + 0.5, {
-    size: FONT_SIZES.caption + 2,
-    weight: "700",
-    color: ANIME_PALETTE.creamLight,
-    haloColor: "rgba(62, 40, 28, 0.45)",
-    haloWidth: 2.5,
+  drawSparkleHintIcon(ctx, hintX + 23, y + h / 2, 17);
+  drawGameTitleText(ctx, toolbar.copy.hintLabel, hintX + w / 2 + 10, y + h / 2 + 0.5, {
+    size: 17,
+    topColor: "#FFFFFF",
+    bottomColor: "#FFF6DC",
+    strokeColor: ANIME_PALETTE.ctaGreenStroke,
+    strokeWidth: 3.4,
+    extrudeColor: ANIME_PALETTE.ctaGreenStroke,
+    extrudeY: 1.6,
   });
   hitRegions.push({ id: "ACTION_HINT", x: hintX - 3, y: y - 3, w: w + 6, h: h + 8 });
 }
@@ -252,15 +310,17 @@ function drawSingleMatchBurst(
   }
   const isCombo = burst.comboStreak >= 2;
   const label = isCombo ? `连击 ×${burst.comboStreak}` : "三消!";
-  const floatY = burst.y - 26 - p * 34;
+  const floatY = burst.y - 28 - p * 36;
 
   ctx.save();
-  ctx.globalAlpha = p < 0.75 ? 1 : 1 - (p - 0.75) / 0.25;
-  drawSoftText(ctx, label, burst.x, floatY, {
-    size: isCombo ? FONT_SIZES.cta : FONT_SIZES.button,
-    weight: "700",
-    color: isCombo ? ANIME_PALETTE.ctaCoralDark : ANIME_PALETTE.ctaGreenDark,
-    haloWidth: 4,
+  ctx.globalAlpha = p < 0.76 ? 1 : 1 - (p - 0.76) / 0.24;
+  drawGameTitleText(ctx, label, burst.x, floatY, {
+    size: isCombo ? FONT_SIZES.cta + 2 : FONT_SIZES.button + 1,
+    topColor: "#FFFDF7",
+    bottomColor: isCombo ? "#FFD166" : "#D4FC79",
+    strokeColor: isCombo ? ANIME_PALETTE.ctaCoralStroke : ANIME_PALETTE.ctaGreenStroke,
+    strokeWidth: 4.2,
+    extrudeY: 2,
   });
   ctx.restore();
 }
@@ -288,10 +348,10 @@ function drawBurstParticles(
   ctx.globalAlpha = 1 - p;
   for (let i = 0; i < 12; i += 1) {
     const angle = (i / 12) * Math.PI * 2 + p * 0.8;
-    const radius = 10 + p * 48 * (i % 2 === 0 ? 1 : 0.72);
+    const radius = 10 + p * 52 * (i % 2 === 0 ? 1 : 0.72);
     const px = burst.x + Math.cos(angle) * radius;
     const py = burst.y + Math.sin(angle) * radius - p * 12;
-    const r = (1 - p * 0.6) * (i % 2 === 0 ? 5.2 : 3.6);
+    const r = (1 - p * 0.6) * (i % 2 === 0 ? 5.5 : 3.8);
 
     ctx.beginPath();
     ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -316,14 +376,18 @@ export function drawFlyingItemsLayer(
     ctx.translate(pos.x, pos.y);
     ctx.scale(pos.scaleX, pos.scaleY);
 
-    drawRoundedRect(ctx, -s / 2 + 3, -s / 2 + 6, s, s, 12);
+    drawRoundedRect(ctx, -s / 2 + 2, -s / 2 + 6, s, s, 12);
     ctx.fillStyle = ANIME_PALETTE.shadowWarm;
+    ctx.fill();
+
+    drawRoundedRect(ctx, -s / 2, -s / 2 + 3, s, s, 12);
+    ctx.fillStyle = ANIME_PALETTE.tileLip;
     ctx.fill();
 
     drawRoundedRect(ctx, -s / 2, -s / 2, s, s, 12);
     ctx.fillStyle = ANIME_PALETTE.creamLight;
     ctx.fill();
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = ANIME_PALETTE.lineBrown;
     ctx.stroke();
 

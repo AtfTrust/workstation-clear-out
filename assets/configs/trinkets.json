@@ -1,110 +1,110 @@
 [
   {
     "id": "coffee_cup",
-    "name": "红瓷杯",
-    "note": "杯底有圈咖啡渍，洗不掉了。",
+    "name": "拿铁红杯",
+    "note": "早上喝上第一口热的，人才算醒过来。",
     "atlasIndex": 0,
     "accentHex": "#D9534F",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.24, "yRatio": 0.66 }
+    "defaultPos": { "xRatio": 0.23, "yRatio": 0.65 }
   },
   {
     "id": "rubber_duck",
     "name": "圆框黄鸭",
-    "note": "代码跑不通的时候，盯着它看。",
+    "note": "发呆走神的时候，总忍不住捏它两下。",
     "atlasIndex": 1,
     "accentHex": "#EAB63E",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.41, "yRatio": 0.64 }
+    "defaultPos": { "xRatio": 0.41, "yRatio": 0.63 }
   },
   {
     "id": "keycap",
-    "name": "云朵键帽",
-    "note": "按起来有点吵，隔壁还没投诉。",
+    "name": "云朵按键",
+    "note": "按下去咔哒一声，烦心事都消了一半。",
     "atlasIndex": 2,
     "accentHex": "#5B9BD5",
     "foleyCue": "land_click",
-    "defaultPos": { "xRatio": 0.33, "yRatio": 0.74 }
+    "defaultPos": { "xRatio": 0.32, "yRatio": 0.73 }
   },
   {
     "id": "desk_cactus",
     "name": "小仙人球",
-    "note": "忘浇水两个月，居然开花了。",
+    "note": "忙起来好几周忘浇水，居然还开花了。",
     "atlasIndex": 3,
     "accentHex": "#5BA86B",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.78, "yRatio": 0.62 }
+    "defaultPos": { "xRatio": 0.79, "yRatio": 0.61 }
   },
   {
     "id": "earbuds",
-    "name": "旧耳机",
-    "note": "戴上它，等于挂了免打扰牌。",
+    "name": "头戴耳机",
+    "note": "往耳朵上一戴，周围吵闹都安静了。",
     "atlasIndex": 4,
     "accentHex": "#9673C9",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.18, "yRatio": 0.76 }
+    "defaultPos": { "xRatio": 0.18, "yRatio": 0.74 }
   },
   {
     "id": "sticky_note",
-    "name": "黄便利贴",
-    "note": "写着周五前弄完，没写哪一周。",
+    "name": "备忘便签",
+    "note": "办完一件事撕掉一张，心里格外踏实。",
     "atlasIndex": 5,
     "accentHex": "#EB9C52",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.52, "yRatio": 0.75 }
+    "defaultPos": { "xRatio": 0.52, "yRatio": 0.73 }
   },
   {
     "id": "wireless_mouse",
     "name": "薄荷鼠标",
-    "note": "电池盖松了，垫了一小块纸。",
+    "note": "弧度刚好贴合手心，用顺手了不想换。",
     "atlasIndex": 6,
     "accentHex": "#64B6A4",
     "foleyCue": "land_click",
-    "defaultPos": { "xRatio": 0.66, "yRatio": 0.73 }
+    "defaultPos": { "xRatio": 0.65, "yRatio": 0.72 }
   },
   {
     "id": "stapler",
     "name": "粉订书机",
-    "note": "行政发错的颜色，懒得去换。",
+    "note": "咔嚓一下钉整齐，看着就让人舒坦。",
     "atlasIndex": 7,
     "accentHex": "#E38298",
     "foleyCue": "land_click",
-    "defaultPos": { "xRatio": 0.82, "yRatio": 0.74 }
+    "defaultPos": { "xRatio": 0.82, "yRatio": 0.72 }
   },
   {
     "id": "tape_roll",
-    "name": "纸胶带",
-    "note": "本来买来贴线的，全贴本子了。",
+    "name": "和纸胶带",
+    "note": "花纹太好看，每次只舍得撕一小截。",
     "atlasIndex": 8,
     "accentHex": "#D49653",
     "foleyCue": "land_tin",
-    "defaultPos": { "xRatio": 0.47, "yRatio": 0.68 }
+    "defaultPos": { "xRatio": 0.47, "yRatio": 0.67 }
   },
   {
     "id": "soda_can",
     "name": "青柠汽水",
-    "note": "下午三点半，全靠这一罐续着。",
+    "note": "下午犯困的时候，拉开拉环冒一口气。",
     "atlasIndex": 9,
     "accentHex": "#7BB84C",
     "foleyCue": "land_tin",
-    "defaultPos": { "xRatio": 0.15, "yRatio": 0.63 }
+    "defaultPos": { "xRatio": 0.15, "yRatio": 0.62 }
   },
   {
     "id": "clip_tin",
     "name": "回形针盒",
-    "note": "掰直过两根，用来捅卡针孔。",
+    "note": "摇一摇哗啦响，散乱纸张一夹就齐整。",
     "atlasIndex": 10,
     "accentHex": "#526996",
     "foleyCue": "land_tin",
-    "defaultPos": { "xRatio": 0.61, "yRatio": 0.63 }
+    "defaultPos": { "xRatio": 0.6, "yRatio": 0.62 }
   },
   {
     "id": "lucky_cat",
-    "name": "小招财猫",
-    "note": "入职那天摆上的，爪子还没停。",
+    "name": "招财小猫",
+    "note": "笑眯眯摆在桌角，抬头就讨个好彩头。",
     "atlasIndex": 11,
     "accentHex": "#D65A47",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.72, "yRatio": 0.67 }
+    "defaultPos": { "xRatio": 0.72, "yRatio": 0.66 }
   }
 ]

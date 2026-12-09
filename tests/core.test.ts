@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import trinketsJson from "../assets/configs/trinkets.json";
-import monLevelsJson from "../assets/levels/mon.json";
+import ch1LevelsJson from "../assets/levels/ch1.json";
+import ch5LevelsJson from "../assets/levels/ch5.json";
 import type { AsciiLevelConfig, TrinketConfig } from "../src/configs/types";
 import { buildConstructiveLevel } from "../src/core/constructive-builder";
 import { generateDailyDesk } from "../src/core/daily";
 import { parseAsciiLevel } from "../src/core/level-parser";
 import {
+  CHAPTER_TITLES,
   applyLevelVictoryToSave,
   claimTrinketChoice,
   getStageProgressForIndex,
@@ -45,7 +47,7 @@ const SAMPLE_STACK_LEVEL: AsciiLevelConfig = {
   difficultyBand: { minBotWinRate: 0.1, maxBotWinRate: 1 },
 };
 
-describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
+describe("Core arrow-free multi-layer Match-3 rules & 100-stage progression", () => {
   it("produces deterministic PRNG sequences", () => {
     const a = new SeededPRNG(20261209);
     const b = new SeededPRNG(20261209);
@@ -54,9 +56,11 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
   });
 
   it("evaluates half-grid multi-layer tile stacking without arrows", () => {
-    const stage02 = (monLevelsJson as unknown as AsciiLevelConfig[])[1];
-    if (!stage02) throw new Error("missing stage-02");
+    const stage02 = (ch1LevelsJson as unknown as AsciiLevelConfig[])[1];
+    if (!stage02) throw new Error("missing stage-002");
     const desk = parseAsciiLevel(stage02);
+    expect(desk.items.length).toBe(18);
+
     const blocked = evaluateItemPick(desk, "item_0_0_0");
     expect(blocked.canPick).toBe(false);
     expect(blocked.blockerItemIds).toContain("item_1_1_1");
@@ -214,6 +218,7 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
           obstacles: ["Z2"],
           stickyCount: 3,
           interleaveWidth: width,
+          mixRatio: 0.65,
           chainDepthBias: 0.8,
           seed: 42 + width * 17 + types,
         });
@@ -246,13 +251,13 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     expect(findSmartHintItemIds(tinyDesk, new Set(), [])).toEqual([]);
   });
 
-  it("recovers from corrupted A/B save slots, preserves bgmEnabled, and migrates legacy v1 saves", () => {
-    const goodSave = { ...createDefaultSaveV2(), unlockedLevelIndex: 7, bgmEnabled: false };
+  it("recovers from corrupted A/B save slots, supports unlockedLevelIndex up to 100, and migrates legacy v1 saves", () => {
+    const goodSave = { ...createDefaultSaveV2(), unlockedLevelIndex: 78, bgmEnabled: false };
     const slotA = wrapSaveEnvelope(goodSave, 3);
     const corruptedSlotB = "{corrupted_json!!!";
 
     const recovered = resolveDualSlotLoad(slotA, corruptedSlotB, "");
-    expect(recovered.save.unlockedLevelIndex).toBe(7);
+    expect(recovered.save.unlockedLevelIndex).toBe(78);
     expect(recovered.save.bgmEnabled).toBe(false);
 
     const legacyV1 = JSON.stringify({
@@ -267,19 +272,23 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     expect(migrated.save.bgmEnabled).toBe(false);
   });
 
-  it("generates deterministic solver-verified Daily Challenges and milestone trinket rewards", () => {
+  it("generates 54-tile solver-verified Daily Challenges and 5-chapter milestone trinket rewards", () => {
     const d1 = generateDailyDesk("2026-12-09");
     const d2 = generateDailyDesk("2026-12-09");
     expect(d1.config.layers).toEqual(d2.config.layers);
+    expect(d1.optimalSteps).toBe(54);
     expect(solveLevel(d1.config).solvable).toBe(true);
 
-    const levels = monLevelsJson as unknown as AsciiLevelConfig[];
+    const levels = [
+      ...(ch1LevelsJson as unknown as AsciiLevelConfig[]),
+      ...(ch5LevelsJson as unknown as AsciiLevelConfig[]),
+    ];
     const trinkets = trinketsJson as unknown as TrinketConfig[];
     const stage03 = levels[2];
-    if (!stage03) throw new Error("missing stage-03");
+    if (!stage03) throw new Error("missing stage-003");
     let save = createDefaultSaveV2();
 
-    const vic = applyLevelVictoryToSave(save, stage03, levels, trinkets, null, 12);
+    const vic = applyLevelVictoryToSave(save, stage03, levels, trinkets, null, 24);
     expect(vic.triggeredClockOut).toBe(true);
     expect(vic.nextSave.pendingTrinketChoices.length).toBe(3);
 
@@ -291,37 +300,39 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     const moved = save.placedTrinkets.find((t) => t.id === chosen);
     expect(moved).toEqual({ id: chosen, xRatio: 0.55, yRatio: 0.7 });
     expect(getStageProgressForIndex(levels, 3, 3).stageNumber).toBe(4);
+    expect(getStageProgressForIndex(levels, 3, 3).chapterTitle).toBe(CHAPTER_TITLES[1]);
     expect(getStageProgressForIndex([], 0).stageNumber).toBe(1);
     expect(getStageProgressForIndex(levels, 99, 99).allCampaignFinished).toBe(true);
 
-    const dailyVic1 = applyLevelVictoryToSave(save, d1.config, levels, trinkets, "2026-12-09", 30);
+    const dailyVic1 = applyLevelVictoryToSave(save, d1.config, levels, trinkets, "2026-12-09", 54);
     const dailyVic2 = applyLevelVictoryToSave(
       dailyVic1.nextSave,
       d1.config,
       levels,
       trinkets,
       "2026-12-09",
-      27,
+      51,
     );
-    expect(dailyVic2.nextSave.dailyBestStepsByDate["2026-12-09"]).toBe(27);
+    expect(dailyVic2.nextSave.dailyBestStepsByDate["2026-12-09"]).toBe(51);
   });
 
-  it("audits level difficulty, validates parser invariants, and covers edge branches", () => {
-    const levels = monLevelsJson as unknown as AsciiLevelConfig[];
-    const stage06 = levels[5];
-    if (!stage06) throw new Error("missing stage-06");
+  it("audits 81-tile Ch5 level difficulty, validates parser invariants, and covers edge branches", () => {
+    const ch5 = ch5LevelsJson as unknown as AsciiLevelConfig[];
+    const stage100 = ch5[19];
+    if (!stage100) throw new Error("missing stage-100");
 
-    const audit = auditLevelDifficulty(stage06, 30);
+    const audit = auditLevelDifficulty(stage100, 40);
     expect(audit.solvable).toBe(true);
+    expect(audit.totalItems).toBe(81);
     expect(audit.botWinRate).toBeGreaterThanOrEqual(0);
     expect(audit.botWinRate).toBeLessThanOrEqual(1);
 
-    expect(() => parseAsciiLevel({ ...stage06, layers: [] })).toThrow();
-    expect(() => parseAsciiLevel({ ...stage06, rows: 99 })).toThrow();
-    expect(() => parseAsciiLevel({ ...stage06, cols: 99 })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage100, layers: [] })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage100, rows: 99 })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage100, cols: 99 })).toThrow();
     expect(() =>
       parseAsciiLevel({
-        ...stage06,
+        ...stage100,
         cols: 2,
         rows: 2,
         layers: [["A A", ". ."]],
@@ -329,7 +340,7 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     ).toThrow();
     expect(() =>
       parseAsciiLevel({
-        ...stage06,
+        ...stage100,
         cols: 3,
         rows: 1,
         layers: [["A A X?"]],
@@ -359,6 +370,9 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     expect(shuffleDeskItems({ ...obsDesk, items: obsDesk.items.slice(0, 1) }, 1).items.length).toBe(
       1,
     );
+
+    const unsolvableObsAudit = auditLevelDifficulty(obsCfg, 8);
+    expect(unsolvableObsAudit.solvable).toBe(false);
 
     let s = createInitialSession(obsCfg, 100_000);
     s = reduceSession(s, { type: "TICK_ELAPSED", deltaMs: 90_000 }).state;
@@ -392,21 +406,21 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     const newer = wrapSaveEnvelope(
       {
         ...base,
-        unlockedLevelIndex: 6,
-        dailyBestStepsByDate: { "2026-12-09": 27 },
-        activeSession: { levelId: "stage-06", dailyDate: null, actionLog: ["TAP:item_0_0_0"] },
+        unlockedLevelIndex: 46,
+        dailyBestStepsByDate: { "2026-12-09": 51 },
+        activeSession: { levelId: "stage-047", dailyDate: null, actionLog: ["TAP:item_0_0_0"] },
       },
       5,
     );
-    expect(resolveDualSlotLoad(older, newer, "").save.unlockedLevelIndex).toBe(6);
-    expect(resolveDualSlotLoad(newer, older, "").save.unlockedLevelIndex).toBe(6);
+    expect(resolveDualSlotLoad(older, newer, "").save.unlockedLevelIndex).toBe(46);
+    expect(resolveDualSlotLoad(newer, older, "").save.unlockedLevelIndex).toBe(46);
     expect(resolveDualSlotLoad("", "", "{invalid_v1").save.unlockedLevelIndex).toBe(0);
 
     const prng = new SeededPRNG(0);
     expect(prng.nextInt(5, 5)).toBe(5);
     expect(() => prng.pick([])).toThrow();
 
-    const tampered = newer.replace('\\"unlockedLevelIndex\\":6', '\\"unlockedLevelIndex\\":9');
+    const tampered = newer.replace('\\"unlockedLevelIndex\\":46', '\\"unlockedLevelIndex\\":99');
     expect(resolveDualSlotLoad(tampered, "", "").save.unlockedLevelIndex).toBe(0);
     expect(resolveDualSlotLoad('{"seq":1}', "", "").save.unlockedLevelIndex).toBe(0);
 
@@ -422,11 +436,11 @@ describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
     const fullSave = { ...base, placedTrinkets: allOwned };
     const endMilestone = applyLevelVictoryToSave(
       fullSave,
-      { ...obsCfg, stageNumber: 9 },
-      levels,
+      { ...obsCfg, stageNumber: 10 },
+      ch1LevelsJson as unknown as AsciiLevelConfig[],
       trinkets,
       null,
-      6,
+      36,
     );
     expect(endMilestone.nextSave.pendingTrinketChoices).toEqual([]);
     expect(claimTrinketChoice(fullSave, "coffee_cup", trinkets).placedTrinkets.length).toBe(12);

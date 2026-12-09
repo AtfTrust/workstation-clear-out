@@ -1,7 +1,10 @@
 import trinketsJson from "../../assets/configs/trinkets.json";
 import copyJson from "../../assets/copy/zh-CN.json";
-import monLevelsJson from "../../assets/levels/mon.json";
-import tueLevelsJson from "../../assets/levels/tue.json";
+import ch1LevelsJson from "../../assets/levels/ch1.json";
+import ch2LevelsJson from "../../assets/levels/ch2.json";
+import ch3LevelsJson from "../../assets/levels/ch3.json";
+import ch4LevelsJson from "../../assets/levels/ch4.json";
+import ch5LevelsJson from "../../assets/levels/ch5.json";
 import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
 import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
@@ -45,8 +48,11 @@ function bootWebPreview(): void {
   const ImageCtor = g.Image;
   const art = loadArtRegistry(() => new ImageCtor(), "./images");
   const levels = [
-    ...(monLevelsJson as unknown as AsciiLevelConfig[]),
-    ...(tueLevelsJson as unknown as AsciiLevelConfig[]),
+    ...(ch1LevelsJson as unknown as AsciiLevelConfig[]),
+    ...(ch2LevelsJson as unknown as AsciiLevelConfig[]),
+    ...(ch3LevelsJson as unknown as AsciiLevelConfig[]),
+    ...(ch4LevelsJson as unknown as AsciiLevelConfig[]),
+    ...(ch5LevelsJson as unknown as AsciiLevelConfig[]),
   ];
   const trinkets = trinketsJson as unknown as TrinketConfig[];
   const copy = copyJson as unknown as CopyCatalog;

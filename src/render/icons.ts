@@ -13,7 +13,6 @@ export function drawSpeakerIcon(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Speaker body + cone
   ctx.beginPath();
   ctx.moveTo(-s * 0.72, -s * 0.28);
   ctx.lineTo(-s * 0.36, -s * 0.28);
@@ -169,7 +168,7 @@ export function drawUndoArrowIcon(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2.3;
+  ctx.lineWidth = 2.4;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -196,7 +195,7 @@ export function drawShuffleArrowsIcon(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2.1;
+  ctx.lineWidth = 2.2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -214,7 +213,6 @@ export function drawShuffleArrowsIcon(
   ctx.lineTo(s, -s * 0.55);
   ctx.stroke();
 
-  // Arrowheads
   ctx.beginPath();
   ctx.moveTo(s * 0.68, -s * 0.85);
   ctx.lineTo(s, -s * 0.55);
@@ -245,6 +243,52 @@ export function drawSparkleHintIcon(
   ctx.quadraticCurveTo(-inner, inner, -r, 0);
   ctx.quadraticCurveTo(-inner, -inner, 0, -r);
   ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawMapGridIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string = ANIME_PALETTE.inkDark,
+): void {
+  const cell = size * 0.36;
+  const gap = size * 0.08;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  for (const dx of [-gap / 2 - cell, gap / 2]) {
+    for (const dy of [-gap / 2 - cell, gap / 2]) {
+      drawRoundedRect(ctx, dx, dy, cell, cell, 2.5);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawLockIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string = ANIME_PALETTE.inkMuted,
+): void {
+  const w = size * 0.62;
+  const h = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy + size * 0.06);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1.8, size * 0.12);
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.arc(0, -h * 0.42, w * 0.28, Math.PI, 0);
+  ctx.stroke();
+
+  drawRoundedRect(ctx, -w / 2, -h * 0.35, w, h, 3.5);
   ctx.fill();
   ctx.restore();
 }
@@ -282,7 +326,7 @@ export function drawCloseCrossIcon(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = ANIME_PALETTE.inkDark;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.6;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(-a, -a);
@@ -314,7 +358,7 @@ export function drawPlumpStarIcon(
   ctx.closePath();
   ctx.fillStyle = ANIME_PALETTE.hintGold;
   ctx.fill();
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = Math.max(1.6, outerR * 0.15);
   ctx.lineJoin = "round";
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();

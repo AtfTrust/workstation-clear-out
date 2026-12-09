@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { CopyCatalog, TrinketConfig } from "../src/configs/types";
+import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../src/configs/types";
 
 const FORBIDDEN_TOKENS = [
   "清爽度",
@@ -23,6 +23,7 @@ const FORBIDDEN_TOKENS = [
 
 const BUTTON_KEYS: ReadonlyArray<keyof CopyCatalog> = [
   "startWork",
+  "stageSelect",
   "dailyDesk",
   "nextStage",
   "rewindThree",
@@ -42,6 +43,8 @@ const HINT_KEYS: ReadonlyArray<keyof CopyCatalog> = [
   "cheatCard3",
   "cheatDone",
 ];
+
+const CHAPTER_FILES = ["ch1.json", "ch2.json", "ch3.json", "ch4.json", "ch5.json"] as const;
 
 function checkForbiddenWords(label: string, text: string, errors: string[]): void {
   for (const token of FORBIDDEN_TOKENS) {
@@ -76,6 +79,20 @@ function lintTrinkets(trinkets: readonly TrinketConfig[], errors: string[]): voi
   }
 }
 
+function lintLevelTitles(root: string, errors: string[]): number {
+  let count = 0;
+  for (const file of CHAPTER_FILES) {
+    const fullPath = path.join(root, "assets/levels", file);
+    if (!fs.existsSync(fullPath)) continue;
+    const levels = JSON.parse(fs.readFileSync(fullPath, "utf8")) as AsciiLevelConfig[];
+    for (const lvl of levels) {
+      checkForbiddenWords(`level.${lvl.id}.title`, lvl.title, errors);
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function main(): void {
   const root = process.cwd();
   const copy = JSON.parse(
@@ -92,6 +109,7 @@ function main(): void {
   checkLengthLimits(copy, BUTTON_KEYS, 4, "Button", errors);
   checkLengthLimits(copy, HINT_KEYS, 8, "In-game hint", errors);
   lintTrinkets(trinkets, errors);
+  const levelCount = lintLevelTitles(root, errors);
 
   if (errors.length > 0) {
     for (const err of errors) process.stderr.write(`[copy:lint] FAIL: ${err}\n`);
@@ -100,7 +118,7 @@ function main(): void {
   }
 
   process.stdout.write(
-    `[copy:lint] PASS — ${Object.keys(copy).length} copy strings & ${trinkets.length} trinket notes verified (zero AI cliches).\n`,
+    `[copy:lint] PASS — ${Object.keys(copy).length} copy strings, ${trinkets.length} trinkets & ${levelCount} level titles verified.\n`,
   );
 }
 

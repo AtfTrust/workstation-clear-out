@@ -3,14 +3,21 @@ import type { StageProgressInfo } from "../core/meta";
 import { type ArtRegistry, getCatSpriteRect, getItemSpriteRect } from "./assets";
 import { drawPauseBarsIcon, drawSpeakerIcon } from "./icons";
 import { type HitRegion, type StageLayout, getHalfGridCenter } from "./layout";
-import { type BlockedBumpTween, sampleCoveredWiggle } from "./tween";
-import { ANIME_PALETTE, FONT_SIZES, drawRoundedRect, drawSoftText } from "./typography";
+import {
+  type BlockedBumpTween,
+  sampleCoveredWiggle,
+  sampleOrbitalShuffle,
+  sampleUncoverPop,
+} from "./tween";
+import { ANIME_PALETTE, drawGameTitleText, drawRoundedRect, drawSoftText } from "./typography";
 
 export interface TilePaintOptions {
   readonly isFloating: boolean;
   readonly isPressed: boolean;
   readonly isHighlightedBlocker: boolean;
   readonly isHinted: boolean;
+  readonly maxLayer: number;
+  readonly uncoverPopProgress: number;
   readonly bump: BlockedBumpTween | null;
   readonly shuffleProgress: number;
   readonly nowMs: number;
@@ -67,9 +74,12 @@ export function drawTopIconChip(
   size: number,
   activeFill: string,
 ): void {
-  drawRoundedRect(ctx, x, y + 3, size, size, 14);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
+  drawRoundedRect(ctx, x, y + 3.5, size, size, 14);
+  ctx.fillStyle = "#C2A685";
   ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ANIME_PALETTE.lineBrown;
+  ctx.stroke();
 
   drawRoundedRect(ctx, x, y, size, size, 14);
   ctx.fillStyle = activeFill;
@@ -77,6 +87,10 @@ export function drawTopIconChip(
   ctx.lineWidth = 2;
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
+
+  drawRoundedRect(ctx, x + 4, y + 3, size - 8, size * 0.32, 8);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.52)";
+  ctx.fill();
 }
 
 function drawSpeakerQuickButton(
@@ -115,14 +129,18 @@ function drawStageProgressBar(
   totalItems: number,
 ): void {
   const ratio = Math.max(0, Math.min(1, clearedItems / Math.max(1, totalItems)));
-  const barH = 8;
-  drawRoundedRect(ctx, x, y, w, barH, 4);
-  ctx.fillStyle = ANIME_PALETTE.kraftInner;
+  const barH = 9;
+  drawRoundedRect(ctx, x, y, w, barH, 4.5);
+  ctx.fillStyle = "#E4D3BC";
   ctx.fill();
 
   if (ratio > 0) {
-    drawRoundedRect(ctx, x, y, Math.max(10, w * ratio), barH, 4);
-    ctx.fillStyle = ANIME_PALETTE.ctaGreen;
+    const fillW = Math.max(10, w * ratio);
+    drawRoundedRect(ctx, x, y, fillW, barH, 4.5);
+    const grad = ctx.createLinearGradient(0, y, 0, y + barH);
+    grad.addColorStop(0, ANIME_PALETTE.ctaGreenTop);
+    grad.addColorStop(1, ANIME_PALETTE.ctaGreen);
+    ctx.fillStyle = grad;
     ctx.fill();
   }
 }
@@ -138,7 +156,7 @@ export function drawTopStageHud(
   hitRegions: HitRegion[],
 ): void {
   const btnSize = 42;
-  const pauseX = layout.stageLeft + 14;
+  const pauseX = layout.stageLeft + 12;
   const btnY = layout.topY + (layout.topH - btnSize) / 2;
 
   ctx.save();
@@ -151,11 +169,11 @@ export function drawTopStageHud(
   drawSpeakerQuickButton(ctx, speakerX, btnY, btnSize, audioActive, hitRegions);
 
   const pillX = speakerX + btnSize + 8;
-  const pillW = Math.min(212, Math.max(128, layout.topMaxRightX - pillX));
+  const pillW = Math.min(226, Math.max(132, layout.topMaxRightX - pillX));
 
   ctx.save();
-  drawRoundedRect(ctx, pillX, btnY + 3, pillW, btnSize, 15);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
+  drawRoundedRect(ctx, pillX, btnY + 3.5, pillW, btnSize, 15);
+  ctx.fillStyle = "#C2A685";
   ctx.fill();
   drawRoundedRect(ctx, pillX, btnY, pillW, btnSize, 15);
   ctx.fillStyle = ANIME_PALETTE.creamLight;
@@ -164,14 +182,20 @@ export function drawTopStageHud(
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
 
-  const header = isDaily
-    ? `每日挑战 · ${clearedItems}/${totalItems}`
-    : `第${stageInfo.stageNumber}关 · ${stageInfo.stageTitle}`;
-  drawSoftText(ctx, header, pillX + pillW / 2, btnY + 14, {
-    size: FONT_SIZES.caption + 1,
-    weight: "700",
+  const header = isDaily ? "每日挑战" : `第${stageInfo.stageNumber}关 · ${stageInfo.stageTitle}`;
+  drawSoftText(ctx, header, pillX + 12, btnY + 14, {
+    size: 13.5,
+    weight: "800",
+    align: "left",
+    color: ANIME_PALETTE.inkDark,
   });
-  drawStageProgressBar(ctx, pillX + 14, btnY + 27, pillW - 28, clearedItems, totalItems);
+  drawSoftText(ctx, `${clearedItems}/${totalItems}`, pillX + pillW - 12, btnY + 14, {
+    size: 12,
+    weight: "800",
+    align: "right",
+    color: ANIME_PALETTE.ctaGreenStroke,
+  });
+  drawStageProgressBar(ctx, pillX + 12, btnY + 26, pillW - 24, clearedItems, totalItems);
   ctx.restore();
 }
 
@@ -231,10 +255,10 @@ export function drawDeskObstacle(
   }
 
   ctx.save();
-  drawRoundedRect(ctx, cx - size / 2, cy - size / 2 + 3, size, size, 15);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
+  drawRoundedRect(ctx, cx - size / 2, cy - size / 2 + 4, size, size, 14);
+  ctx.fillStyle = ANIME_PALETTE.tileLipCovered;
   ctx.fill();
-  drawRoundedRect(ctx, cx - size / 2, cy - size / 2, size, size, 15);
+  drawRoundedRect(ctx, cx - size / 2, cy - size / 2, size, size, 14);
   ctx.fillStyle = "#E8D7BE";
   ctx.fill();
   ctx.lineWidth = 2;
@@ -264,7 +288,7 @@ function drawSleepingCatObstacle(
 
   if (art.isCatReady() && art.catAtlas) {
     const rect = getCatSpriteRect("sleeping", art.catAtlas.width, art.catAtlas.height);
-    const drawS = size * 1.14;
+    const drawS = size * 1.16;
     ctx.drawImage(
       art.catAtlas as unknown as CanvasImageSource,
       rect.sx,
@@ -295,6 +319,10 @@ export function drawSleepingCatBadges(
     const py = center.y - size * 0.36;
 
     ctx.save();
+    drawRoundedRect(ctx, px - pillW / 2, py - pillH / 2 + 2, pillW, pillH, 11);
+    ctx.fillStyle = ANIME_PALETTE.shadowContact;
+    ctx.fill();
+
     drawRoundedRect(ctx, px - pillW / 2, py - pillH / 2, pillW, pillH, 11);
     ctx.fillStyle = ANIME_PALETTE.stickyYellow;
     ctx.fill();
@@ -302,18 +330,12 @@ export function drawSleepingCatBadges(
     ctx.strokeStyle = ANIME_PALETTE.lineBrown;
     ctx.stroke();
     drawSoftText(ctx, `Z×${obs.remainingZzz}`, px, py + 0.5, {
-      size: FONT_SIZES.caption,
-      weight: "700",
+      size: 13,
+      weight: "900",
       color: ANIME_PALETTE.inkDark,
-      haloWidth: 0,
     });
     ctx.restore();
   }
-}
-
-function sampleShuffleWave(shuffleProgress: number, reducedMotion: boolean): number {
-  if (reducedMotion || shuffleProgress <= 0 || shuffleProgress >= 1) return 0;
-  return Math.sin(shuffleProgress * Math.PI) * 0.16;
 }
 
 function sampleFloatLift(item: DeskItem, opts: TilePaintOptions): number {
@@ -337,14 +359,19 @@ function computeTilePose(
   const wiggleX = sampleCoveredWiggle(bumpProgress, opts.reducedMotion);
   const blockerPulse =
     opts.isHighlightedBlocker && !opts.reducedMotion ? Math.sin(opts.nowMs * 0.025) * 2.5 : 0;
-  const shufflePop = sampleShuffleWave(opts.shuffleProgress, opts.reducedMotion);
-  const baseScale = opts.isPressed ? 1.09 : opts.isFloating ? 1.01 : 0.96;
+  const swirl = sampleOrbitalShuffle(
+    opts.shuffleProgress,
+    item.hx * 0.9 + item.hy * 1.3 + item.layer,
+    opts.reducedMotion,
+  );
+  const uncoverScale = sampleUncoverPop(opts.uncoverPopProgress, opts.reducedMotion);
+  const baseScale = opts.isPressed ? 1.09 : opts.isFloating ? 1.01 : 0.965;
 
   return {
-    cx: base.x + item.jitterX + wiggleX + blockerPulse,
-    cy: base.y + item.jitterY - sampleFloatLift(item, opts),
-    scale: baseScale + shufflePop,
-    extraRot: shufflePop * 0.35,
+    cx: base.x + item.jitterX * 0.7 + wiggleX + blockerPulse + swirl.dx,
+    cy: base.y + item.jitterY * 0.7 - sampleFloatLift(item, opts) + swirl.dy,
+    scale: baseScale * uncoverScale + swirl.scaleDelta,
+    extraRot: swirl.rotRad,
   };
 }
 
@@ -354,51 +381,72 @@ function drawTileCardBacking(
   isFloating: boolean,
 ): void {
   const half = cardSize / 2;
-  const shadowOffY = isFloating ? 7 : 3;
-  drawRoundedRect(ctx, -half + 2, -half + shadowOffY, cardSize, cardSize, 14);
+  const radius = Math.max(10, Math.round(cardSize * 0.22));
+  const lipH = isFloating ? 4.8 : 3;
+
+  drawRoundedRect(ctx, -half + 1.5, -half + lipH + 3.5, cardSize, cardSize, radius);
   ctx.fillStyle = isFloating ? ANIME_PALETTE.shadowWarm : ANIME_PALETTE.shadowContact;
   ctx.fill();
 
-  if (isFloating) {
-    drawRoundedRect(ctx, -half, -half + 4, cardSize, cardSize, 14);
-    ctx.fillStyle = ANIME_PALETTE.tileLip;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-    ctx.stroke();
-  }
+  drawRoundedRect(ctx, -half, -half + lipH, cardSize, cardSize, radius);
+  ctx.fillStyle = isFloating ? ANIME_PALETTE.tileLip : ANIME_PALETTE.tileLipCovered;
+  ctx.fill();
+  ctx.lineWidth = isFloating ? 2 : 1.5;
+  ctx.strokeStyle = isFloating ? ANIME_PALETTE.lineBrown : ANIME_PALETTE.lineMuted;
+  ctx.stroke();
 
-  drawRoundedRect(ctx, -half, -half, cardSize, cardSize, 14);
-  ctx.fillStyle = isFloating ? ANIME_PALETTE.creamLight : ANIME_PALETTE.paperBlocked;
+  drawRoundedRect(ctx, -half, -half, cardSize, cardSize, radius);
+  if (isFloating) {
+    const faceGrad = ctx.createLinearGradient(0, -half, 0, half);
+    faceGrad.addColorStop(0, "#FFFFFF");
+    faceGrad.addColorStop(1, "#F7EFE0");
+    ctx.fillStyle = faceGrad;
+  } else {
+    ctx.fillStyle = ANIME_PALETTE.paperBlocked;
+  }
   ctx.fill();
   ctx.lineWidth = isFloating ? 2.1 : 1.5;
   ctx.strokeStyle = isFloating ? ANIME_PALETTE.lineBrown : ANIME_PALETTE.lineMuted;
   ctx.stroke();
+
+  if (isFloating) {
+    drawRoundedRect(
+      ctx,
+      -half + 3,
+      -half + 2.5,
+      cardSize - 6,
+      cardSize * 0.28,
+      Math.max(6, radius - 3),
+    );
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.fill();
+  }
 }
 
 function drawTileHighlightRing(
   ctx: CanvasRenderingContext2D,
   cardSize: number,
-  isHinted: boolean,
-  isHighlightedBlocker: boolean,
-  nowMs: number,
-  reducedMotion: boolean,
+  opts: TilePaintOptions,
 ): void {
-  if (!isHinted && !isHighlightedBlocker) return;
-  const pulse = reducedMotion ? 1 : 0.78 + Math.sin(nowMs * 0.012) * 0.22;
-  const pad = 4;
+  const freshUncover = opts.uncoverPopProgress > 0 && opts.uncoverPopProgress < 1;
+  if (!opts.isHinted && !opts.isHighlightedBlocker && !freshUncover) return;
+  const pulse = opts.reducedMotion ? 1 : 0.78 + Math.sin(opts.nowMs * 0.012) * 0.22;
+  const alpha = freshUncover && !opts.isHinted ? 1 - opts.uncoverPopProgress : pulse;
+  const pad = 3.5;
+  const radius = Math.max(12, Math.round(cardSize * 0.25));
+
   ctx.save();
-  ctx.globalAlpha = pulse;
+  ctx.globalAlpha = Math.max(0, alpha);
   drawRoundedRect(
     ctx,
     -cardSize / 2 - pad,
     -cardSize / 2 - pad,
     cardSize + pad * 2,
     cardSize + pad * 2,
-    17,
+    radius,
   );
   ctx.lineWidth = 3.2;
-  ctx.strokeStyle = isHinted ? ANIME_PALETTE.hintGold : ANIME_PALETTE.ctaCoral;
+  ctx.strokeStyle = opts.isHighlightedBlocker ? ANIME_PALETTE.ctaCoral : ANIME_PALETTE.hintGold;
   ctx.stroke();
   ctx.restore();
 }
@@ -411,11 +459,12 @@ export function drawDeskItemTile(
   opts: TilePaintOptions,
 ): void {
   const pose = computeTilePose(layout, item, opts);
-  const cardSize = layout.deskCellSize - 6;
+  const cardSize = layout.deskCellSize - 5;
+  const radius = Math.max(10, Math.round(cardSize * 0.22));
 
   ctx.save();
   ctx.translate(pose.cx, pose.cy);
-  ctx.rotate((item.jitterAngleDeg * Math.PI) / 180 + pose.extraRot);
+  ctx.rotate((item.jitterAngleDeg * 0.65 * Math.PI) / 180 + pose.extraRot);
   ctx.scale(pose.scale, pose.scale);
 
   drawTileCardBacking(ctx, cardSize, opts.isFloating);
@@ -435,20 +484,14 @@ export function drawDeskItemTile(
   }
 
   if (!opts.isFloating) {
-    drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 14);
-    ctx.fillStyle = ANIME_PALETTE.blockedVeil;
+    const depthSteps = Math.max(1, opts.maxLayer - item.layer);
+    const veilAlpha = Math.min(0.38, 0.18 + depthSteps * 0.055);
+    drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, radius);
+    ctx.fillStyle = `rgba(74, 48, 31, ${veilAlpha.toFixed(3)})`;
     ctx.fill();
   }
 
-  drawTileHighlightRing(
-    ctx,
-    cardSize,
-    opts.isHinted,
-    opts.isHighlightedBlocker,
-    opts.nowMs,
-    opts.reducedMotion,
-  );
-
+  drawTileHighlightRing(ctx, cardSize, opts);
   ctx.restore();
 }
 
@@ -463,13 +506,15 @@ function drawStickyCoverOnCard(ctx: CanvasRenderingContext2D, cardSize: number):
   ctx.stroke();
 
   ctx.fillStyle = ANIME_PALETTE.stickyFold;
-  ctx.fillRect(-s / 2 + 2, -s / 2 + 2, s - 4, 8);
+  ctx.fillRect(-s / 2 + 2, -s / 2 + 2, s - 4, Math.max(5, s * 0.18));
 
-  drawSoftText(ctx, "?", 0, 3, {
-    size: FONT_SIZES.cta,
-    weight: "700",
-    color: ANIME_PALETTE.inkSoft,
-    haloWidth: 2,
+  drawGameTitleText(ctx, "?", 0, 3, {
+    size: Math.max(16, Math.round(cardSize * 0.42)),
+    topColor: "#FFFDF6",
+    bottomColor: "#FFD768",
+    strokeColor: ANIME_PALETTE.woodDark,
+    strokeWidth: 3.4,
+    extrudeY: 1.4,
   });
   ctx.restore();
 }

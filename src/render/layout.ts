@@ -54,35 +54,35 @@ export function computeStageLayout(
     : Math.min(stageLeft + stageW - 14, metrics.capsuleRect.left - 10);
 
   const safeBottom = Math.min(winH - 10, metrics.safeArea.bottom);
-  const toolBtnH = 46;
+  const toolBtnH = 48;
   const toolGap = 10;
-  const toolBtnW = Math.min(104, Math.floor((stageW - 36 - toolGap * 2) / 3));
+  const toolBtnW = Math.min(106, Math.floor((stageW - 32 - toolGap * 2) / 3));
   const toolBarY = safeBottom - toolBtnH - 4;
 
   const trayH = 74;
-  const trayW = stageW - 28;
-  const trayX = stageLeft + 14;
+  const trayW = stageW - 24;
+  const trayX = stageLeft + 12;
   const trayY = toolBarY - 12 - trayH;
 
   const slotGap = 5;
   const slotSize = Math.min(
     48,
-    Math.floor((trayW - 22 - slotGap * (TRAY_CAPACITY - 1)) / TRAY_CAPACITY),
+    Math.floor((trayW - 20 - slotGap * (TRAY_CAPACITY - 1)) / TRAY_CAPACITY),
   );
 
-  const deskAreaTop = topY + topH + 14;
-  const deskAreaBottom = trayY - 14;
-  const availW = stageW - 32;
-  const availH = Math.max(200, deskAreaBottom - deskAreaTop);
+  const deskAreaTop = topY + topH + 10;
+  const deskAreaBottom = trayY - 22;
+  const availW = stageW - 22;
+  const availH = Math.max(190, deskAreaBottom - deskAreaTop);
 
   const maxCellW = Math.floor(availW / Math.max(3, gridCols));
-  const maxCellH = Math.floor(availH / Math.max(3, gridRows));
-  const deskCellSize = Math.max(50, Math.min(78, maxCellW, maxCellH));
+  const maxCellH = Math.floor((availH - 18) / Math.max(3, gridRows));
+  const deskCellSize = Math.max(44, Math.min(76, maxCellW, maxCellH));
 
   const gridPixelW = deskCellSize * gridCols;
   const gridPixelH = deskCellSize * gridRows;
   const deskOriginX = Math.round(stageLeft + (stageW - gridPixelW) / 2);
-  const deskOriginY = Math.round(deskAreaTop + (availH - gridPixelH) / 2);
+  const deskOriginY = Math.round(deskAreaTop + (availH - gridPixelH) / 2 + 6);
 
   return {
     winW,
@@ -119,7 +119,7 @@ export function getHalfGridCenter(
 ): { readonly x: number; readonly y: number } {
   return {
     x: layout.deskOriginX + (hx * 0.5 + 0.5) * layout.deskCellSize,
-    y: layout.deskOriginY + (hy * 0.5 + 0.5) * layout.deskCellSize - layer * 4,
+    y: layout.deskOriginY + (hy * 0.5 + 0.5) * layout.deskCellSize - layer * 4.5,
   };
 }
 

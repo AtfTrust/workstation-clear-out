@@ -24,19 +24,20 @@ export function generateDailyDesk(isoDate: string): {
       stageNumber: 0,
       title: "每日挑战",
       adProtected: false,
-      cols: 4,
-      rows: 4,
-      layerCount: 3,
-      triplets: 9,
-      typeCount: 8,
-      obstacles: ["Z2"],
-      stickyCount: 4,
-      interleaveWidth: 3,
-      chainDepthBias: 0.82,
+      cols: 5,
+      rows: 6,
+      layerCount: 4,
+      triplets: 18,
+      typeCount: 10,
+      obstacles: ["Z3"],
+      stickyCount: 6,
+      interleaveWidth: 4,
+      mixRatio: 0.65,
+      chainDepthBias: 0.85,
       seed: (baseSeed + attempt * 7919) >>> 0,
     });
     if (built) {
-      return { config: built, optimalSteps: 27 };
+      return { config: built, optimalSteps: 54 };
     }
   }
 

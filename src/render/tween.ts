@@ -64,9 +64,9 @@ export function sampleFlyingItem(
   }
 
   const p = easeOutCubic(rawT);
-  const arcLift = Math.sin(p * Math.PI) * 34;
-  const popScale = rawT < 0.22 ? 1 + Math.sin((rawT / 0.22) * Math.PI) * 0.12 : 1;
-  const landSquash = p > 0.84 ? Math.sin(((p - 0.84) / 0.16) * Math.PI) * 0.12 : 0;
+  const arcLift = Math.sin(p * Math.PI) * 36;
+  const popScale = rawT < 0.24 ? 1 + Math.sin((rawT / 0.24) * Math.PI) * 0.14 : 1;
+  const landSquash = p > 0.84 ? Math.sin(((p - 0.84) / 0.16) * Math.PI) * 0.13 : 0;
 
   return {
     x: tween.fromX + (tween.toX - tween.fromX) * p,
@@ -80,4 +80,32 @@ export function sampleFlyingItem(
 export function sampleCoveredWiggle(progress: number, reducedMotion: boolean): number {
   if (reducedMotion || progress <= 0 || progress >= 1) return 0;
   return Math.sin(progress * Math.PI * 3) * (1 - progress) * 6;
+}
+
+export function sampleUncoverPop(progress: number, reducedMotion: boolean): number {
+  if (reducedMotion || progress <= 0 || progress >= 1) return 1;
+  return 0.86 + 0.14 * easeOutBack(progress);
+}
+
+export function sampleOrbitalShuffle(
+  shuffleProgress: number,
+  phaseSeed: number,
+  reducedMotion: boolean,
+): {
+  readonly dx: number;
+  readonly dy: number;
+  readonly scaleDelta: number;
+  readonly rotRad: number;
+} {
+  if (reducedMotion || shuffleProgress <= 0 || shuffleProgress >= 1) {
+    return { dx: 0, dy: 0, scaleDelta: 0, rotRad: 0 };
+  }
+  const env = Math.sin(shuffleProgress * Math.PI);
+  const angle = shuffleProgress * Math.PI * 2 + phaseSeed;
+  return {
+    dx: Math.cos(angle) * env * 12,
+    dy: Math.sin(angle) * env * 9,
+    scaleDelta: env * 0.14,
+    rotRad: Math.sin(angle) * env * 0.22,
+  };
 }

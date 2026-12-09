@@ -82,8 +82,11 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="工位清个空" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Noto+Sans+SC:wght@700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="manifest" href="./manifest.json?v=${bundleHash}" />
-  <title>工位清个空 · 桌面三消</title>
+  <title>工位清个空 · 百关桌面三消</title>
   <style>
     :root {
       color-scheme: light;
@@ -101,7 +104,15 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
       overflow: hidden;
       background: #3B281E;
       line-height: 1.5;
-      font-family: "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "PingFang SC", system-ui, sans-serif;
+      font-family: "M PLUS Rounded 1c", "ZCOOL KuaiLe", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+    }
+    .font-preload {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
     }
     #stage-shell {
       width: 100%;
@@ -116,6 +127,8 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   </style>
 </head>
 <body>
+  <span class="font-preload" aria-hidden="true" style="font-family: 'ZCOOL KuaiLe', sans-serif;">工位清个空开始闯关选关每日挑战本关清空百关选关地图连击三消</span>
+  <span class="font-preload" aria-hidden="true" style="font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800;">第1234567890关已通摆件撤回洗牌提示</span>
   <main id="stage-shell" aria-label="工位清个空游戏画布">
     <canvas id="game-canvas" role="application" aria-label="工位清个空：点击亮起的小物凑齐三个同款消除"></canvas>
   </main>

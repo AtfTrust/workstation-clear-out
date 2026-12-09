@@ -9,9 +9,9 @@ const ItemIdSchema = z.enum(ALL_ITEM_IDS as [string, ...string[]]);
 const AsciiLevelSchema = z
   .object({
     id: z.string().min(4),
-    index: z.number().int().min(0).max(17),
-    chapter: z.union([z.literal(1), z.literal(2)]),
-    stageNumber: z.number().int().min(1).max(18),
+    index: z.number().int().min(0).max(99),
+    chapter: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+    stageNumber: z.number().int().min(1).max(100),
     title: z.string().min(1).max(8),
     adProtected: z.boolean(),
     tutorialMode: z
@@ -45,6 +45,8 @@ const TrinketSchema = z.object({
   }),
 });
 
+const CHAPTER_FILES = ["ch1.json", "ch2.json", "ch3.json", "ch4.json", "ch5.json"] as const;
+
 function verifyNoUnusedLegendKeys(lvl: AsciiLevelConfig): void {
   const desk = parseAsciiLevel(lvl);
   const activeTypes = new Set(desk.items.map((i) => i.itemType));
@@ -57,16 +59,22 @@ function verifyNoUnusedLegendKeys(lvl: AsciiLevelConfig): void {
 
 function main(): void {
   const root = process.cwd();
-  const ch1 = z
-    .array(AsciiLevelSchema)
-    .length(9)
-    .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/levels/mon.json"), "utf8")));
-  const ch2 = z
-    .array(AsciiLevelSchema)
-    .length(9)
-    .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/levels/tue.json"), "utf8")));
+  const allLevels: AsciiLevelConfig[] = [];
 
-  const allLevels = [...ch1, ...ch2] as unknown as AsciiLevelConfig[];
+  CHAPTER_FILES.forEach((file, chIdx) => {
+    const expectedChapter = chIdx + 1;
+    const parsed = z
+      .array(AsciiLevelSchema)
+      .length(20)
+      .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/levels", file), "utf8")));
+    for (const lvl of parsed) {
+      if (lvl.chapter !== expectedChapter) {
+        throw new Error(`Level ${lvl.id} in ${file} has chapter ${lvl.chapter}`);
+      }
+      allLevels.push(lvl as unknown as AsciiLevelConfig);
+    }
+  });
+
   allLevels.forEach((lvl, idx) => {
     if (lvl.index !== idx) {
       throw new Error(`Expected level index ${idx}, got ${lvl.index} (${lvl.id})`);
@@ -80,7 +88,7 @@ function main(): void {
     .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/configs/trinkets.json"), "utf8")));
 
   process.stdout.write(
-    `[schema:validate] PASS — ${allLevels.length} multi-layer Match-3 levels & ${trinkets.length} trinkets validated.\n`,
+    `[schema:validate] PASS — ${allLevels.length} multi-layer Match-3 levels (5 chapters) & ${trinkets.length} trinkets validated.\n`,
   );
 }
 
