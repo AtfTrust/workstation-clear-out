@@ -16,27 +16,28 @@ function isLevelValid(
 }
 
 function formatAuditLine(cfg: AsciiLevelConfig, audit: DifficultyAuditResult, ok: boolean): string {
-  const num = String(cfg.index + 1).padStart(2, "0");
+  const num = String(cfg.stageNumber).padStart(2, "0");
   const items = String(audit.totalItems).padStart(2, " ");
   const types = String(audit.distinctTypes).padStart(2, " ");
+  const layers = String(cfg.layers.length);
   const win = (audit.botWinRate * 100).toFixed(1).padStart(5, " ");
   const sol = audit.solvable ? "YES" : "NO ";
-  return `[verify:levels] #${num} ${cfg.id} (${cfg.title}) | Items=${items} Types=${types} | Solvable=${sol} | BotWin=${win}% | ${ok ? "PASS" : "FAIL"}\n`;
+  return `[verify:levels] #${num} ${cfg.id} (${cfg.title}) | Layers=${layers} Items=${items} Types=${types} | Solvable=${sol} | BotWin=${win}% | ${ok ? "PASS" : "FAIL"}\n`;
 }
 
 function main(): void {
   const root = process.cwd();
-  const mon = JSON.parse(
+  const ch1 = JSON.parse(
     fs.readFileSync(path.join(root, "assets/levels/mon.json"), "utf8"),
   ) as AsciiLevelConfig[];
-  const tue = JSON.parse(
+  const ch2 = JSON.parse(
     fs.readFileSync(path.join(root, "assets/levels/tue.json"), "utf8"),
   ) as AsciiLevelConfig[];
 
   let failed = false;
   let prevWinRate = 1.01;
 
-  for (const cfg of [...mon, ...tue]) {
+  for (const cfg of [...ch1, ...ch2]) {
     const audit = auditLevelDifficulty(cfg, 400);
     const ok = isLevelValid(cfg, audit, prevWinRate);
     if (!ok) failed = true;

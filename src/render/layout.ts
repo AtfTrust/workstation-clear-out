@@ -29,16 +29,16 @@ export interface StageLayout {
   readonly trayH: number;
   readonly slotSize: number;
   readonly slotGap: number;
-  readonly undoX: number;
-  readonly undoY: number;
-  readonly undoW: number;
-  readonly undoH: number;
+  readonly toolBarY: number;
+  readonly toolBtnW: number;
+  readonly toolBtnH: number;
+  readonly toolGap: number;
 }
 
 export function computeStageLayout(
   metrics: WindowMetrics,
-  gridCols = 5,
-  gridRows = 6,
+  gridCols = 4,
+  gridRows = 5,
 ): StageLayout {
   const winW = metrics.windowWidth;
   const winH = metrics.windowHeight;
@@ -48,21 +48,21 @@ export function computeStageLayout(
   const stageLeft = Math.round((winW - stageW) / 2);
 
   const topY = Math.max(metrics.safeArea.top + 4, metrics.capsuleRect.top);
-  const topH = Math.max(40, metrics.capsuleRect.height);
+  const topH = Math.max(44, metrics.capsuleRect.height);
   const topMaxRightX = metrics.isDesktopWide
     ? stageLeft + stageW - 14
     : Math.min(stageLeft + stageW - 14, metrics.capsuleRect.left - 10);
 
   const safeBottom = Math.min(winH - 10, metrics.safeArea.bottom);
-  const undoH = 48;
-  const undoW = 122;
-  const undoY = safeBottom - undoH - 4;
-  const undoX = stageLeft + stageW - 16 - undoW;
+  const toolBtnH = 46;
+  const toolGap = 10;
+  const toolBtnW = Math.min(104, Math.floor((stageW - 36 - toolGap * 2) / 3));
+  const toolBarY = safeBottom - toolBtnH - 4;
 
   const trayH = 74;
   const trayW = stageW - 28;
   const trayX = stageLeft + 14;
-  const trayY = undoY - 12 - trayH;
+  const trayY = toolBarY - 12 - trayH;
 
   const slotGap = 5;
   const slotSize = Math.min(
@@ -71,13 +71,13 @@ export function computeStageLayout(
   );
 
   const deskAreaTop = topY + topH + 14;
-  const deskAreaBottom = trayY - 16;
+  const deskAreaBottom = trayY - 14;
   const availW = stageW - 32;
   const availH = Math.max(200, deskAreaBottom - deskAreaTop);
 
   const maxCellW = Math.floor(availW / Math.max(3, gridCols));
   const maxCellH = Math.floor(availH / Math.max(3, gridRows));
-  const deskCellSize = Math.max(48, Math.min(76, maxCellW, maxCellH));
+  const deskCellSize = Math.max(50, Math.min(78, maxCellW, maxCellH));
 
   const gridPixelW = deskCellSize * gridCols;
   const gridPixelH = deskCellSize * gridRows;
@@ -104,21 +104,22 @@ export function computeStageLayout(
     trayH,
     slotSize,
     slotGap,
-    undoX,
-    undoY,
-    undoW,
-    undoH,
+    toolBarY,
+    toolBtnW,
+    toolBtnH,
+    toolGap,
   };
 }
 
-export function getGridCellCenter(
+export function getHalfGridCenter(
   layout: StageLayout,
-  col: number,
-  row: number,
+  hx: number,
+  hy: number,
+  layer = 0,
 ): { readonly x: number; readonly y: number } {
   return {
-    x: layout.deskOriginX + (col + 0.5) * layout.deskCellSize,
-    y: layout.deskOriginY + (row + 0.5) * layout.deskCellSize,
+    x: layout.deskOriginX + (hx * 0.5 + 0.5) * layout.deskCellSize,
+    y: layout.deskOriginY + (hy * 0.5 + 0.5) * layout.deskCellSize - layer * 4,
   };
 }
 

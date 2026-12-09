@@ -8,9 +8,11 @@ export const ANIME_PALETTE = {
   creamLight: "#FFFDF7",
   creamWarm: "#FBF3E4",
   creamCard: "#F5E9D4",
-  paperBlocked: "#EDE0CC",
+  tileLip: "#D8C2A5",
+  paperBlocked: "#DFCBB2",
+  blockedVeil: "rgba(96, 68, 48, 0.22)",
   lineBrown: "#5C4033",
-  lineMuted: "#A38B78",
+  lineMuted: "#A9917D",
   stickyYellow: "#FCE38A",
   stickyFold: "#EBC55B",
   stickyApricot: "#FAD284",
@@ -24,9 +26,10 @@ export const ANIME_PALETTE = {
   ctaGreenDark: "#4E8B57",
   ctaCoral: "#E57A64",
   ctaCoralDark: "#C25B47",
-  shadowWarm: "rgba(68, 43, 25, 0.22)",
+  hintGold: "#F5B742",
+  shadowWarm: "rgba(68, 43, 25, 0.24)",
   shadowContact: "rgba(68, 43, 25, 0.14)",
-  haloCream: "rgba(255, 252, 244, 0.9)",
+  haloCream: "rgba(255, 252, 244, 0.92)",
 } as const;
 
 export const FONT_SIZES = {

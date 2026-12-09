@@ -31,6 +31,8 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   private adCreateCallCount = 0;
   private adSingletonCreated = false;
   private currentSeq = 0;
+  private audioUnlocked = false;
+  private bgmActive = false;
   private readonly playedCues: AudioCueId[] = [];
   private readonly reportedEvents: string[] = [];
 
@@ -72,6 +74,10 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     return [...this.playedCues];
   }
 
+  public isBgmRunning(): boolean {
+    return this.bgmActive;
+  }
+
   public loadSave(): SaveV2 {
     const resolved = resolveDualSlotLoad(
       this.readRawKey(SAVE_SLOT_A_KEY),
@@ -83,6 +89,9 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   }
 
   public writeSave(save: Readonly<SaveV2>): boolean {
+    if (!save.bgmEnabled) {
+      this.bgmActive = false;
+    }
     this.currentSeq += 1;
     const key = this.currentSeq % 2 === 1 ? SAVE_SLOT_A_KEY : SAVE_SLOT_B_KEY;
     this.storage.set(key, wrapSaveEnvelope(save, this.currentSeq));
@@ -120,6 +129,14 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     this.lastVibrateMs = nowMs;
     this.vibrateTriggeredCount += 1;
     return true;
+  }
+
+  public unlockAudio(): void {
+    this.audioUnlocked = true;
+  }
+
+  public pumpBgm(_ducked: boolean): void {
+    this.bgmActive = this.audioUnlocked && this.loadSave().bgmEnabled;
   }
 
   public playCue(cueId: AudioCueId, _comboStep = 0): void {

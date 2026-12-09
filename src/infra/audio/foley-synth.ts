@@ -49,7 +49,11 @@ export interface MinimalAudioContext {
   createBufferSource?(): MinimalBufferSource;
 }
 
-function playToneGlide(
+const COMBO_SCALE_RATIOS: readonly number[] = [
+  1.0, 1.12246, 1.25992, 1.33484, 1.49831, 1.68179, 1.88775, 2.0,
+];
+
+export function playToneGlide(
   ctx: MinimalAudioContext,
   startHz: number,
   endHz: number,
@@ -57,6 +61,7 @@ function playToneGlide(
   durSec: number,
   peakGain: number,
   wave: "sine" | "triangle",
+  dest: MinimalAudioNode = ctx.destination,
 ): void {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -64,23 +69,24 @@ function playToneGlide(
   osc.frequency.setValueAtTime(startHz, startAt);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30, endHz), startAt + durSec);
   gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(peakGain, startAt + Math.min(0.012, durSec * 0.25));
+  gain.gain.exponentialRampToValueAtTime(peakGain, startAt + Math.min(0.014, durSec * 0.25));
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durSec);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(dest);
   osc.start(startAt);
-  osc.stop(startAt + durSec + 0.01);
+  osc.stop(startAt + durSec + 0.015);
 }
 
-function playFilteredNoise(
+export function playFilteredNoise(
   ctx: MinimalAudioContext,
   startAt: number,
   durSec: number,
   centerHz: number,
   peakGain: number,
+  dest: MinimalAudioNode = ctx.destination,
 ): void {
   if (!ctx.createBuffer || !ctx.createBufferSource) {
-    playToneGlide(ctx, centerHz, centerHz * 0.7, startAt, durSec, peakGain * 0.5, "triangle");
+    playToneGlide(ctx, centerHz, centerHz * 0.7, startAt, durSec, peakGain * 0.5, "triangle", dest);
     return;
   }
   const sr = ctx.sampleRate || 44100;
@@ -95,7 +101,7 @@ function playFilteredNoise(
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(peakGain, startAt);
+  gain.gain.setValueAtTime(Math.max(0.0002, peakGain), startAt);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durSec);
 
   if (ctx.createBiquadFilter) {
@@ -107,9 +113,9 @@ function playFilteredNoise(
   } else {
     src.connect(gain);
   }
-  gain.connect(ctx.destination);
+  gain.connect(dest);
   src.start(startAt);
-  src.stop(startAt + durSec + 0.01);
+  src.stop(startAt + durSec + 0.015);
 }
 
 function playLandingFoley(
@@ -119,22 +125,67 @@ function playLandingFoley(
 ): void {
   switch (cueId) {
     case "land_ceramic":
-      playToneGlide(ctx, 1080, 790, now, 0.075, 0.11, "sine");
-      playToneGlide(ctx, 290, 180, now, 0.055, 0.07, "triangle");
+      playFilteredNoise(ctx, now, 0.018, 2200, 0.06);
+      playToneGlide(ctx, 1120, 820, now, 0.075, 0.12, "sine");
+      playToneGlide(ctx, 320, 195, now, 0.055, 0.07, "triangle");
       return;
     case "land_soft":
-      playToneGlide(ctx, 520, 660, now, 0.055, 0.08, "sine");
-      playFilteredNoise(ctx, now, 0.05, 900, 0.05);
+      playToneGlide(ctx, 510, 700, now, 0.06, 0.09, "sine");
+      playFilteredNoise(ctx, now, 0.048, 960, 0.055);
       return;
     case "land_click":
-      playFilteredNoise(ctx, now, 0.024, 2400, 0.11);
-      playToneGlide(ctx, 760, 410, now + 0.006, 0.042, 0.09, "triangle");
+      playFilteredNoise(ctx, now, 0.022, 2500, 0.11);
+      playToneGlide(ctx, 820, 440, now + 0.005, 0.045, 0.1, "triangle");
       return;
     case "land_tin":
-      playToneGlide(ctx, 910, 620, now, 0.06, 0.09, "triangle");
-      playToneGlide(ctx, 1420, 1180, now + 0.008, 0.045, 0.05, "sine");
+      playToneGlide(ctx, 940, 650, now, 0.062, 0.095, "triangle");
+      playToneGlide(ctx, 1480, 1220, now + 0.008, 0.048, 0.055, "sine");
       return;
   }
+}
+
+function playMatchComboChord(ctx: MinimalAudioContext, now: number, pitch: number): void {
+  playFilteredNoise(ctx, now, 0.04, 1400, 0.075);
+  const chord = [523.25, 659.25, 783.99, 1046.5];
+  chord.forEach((hz, idx) => {
+    const start = now + idx * 0.036;
+    playToneGlide(ctx, hz * pitch, hz * pitch * 1.008, start, 0.19, 0.115, "sine");
+    playToneGlide(ctx, hz * pitch * 2, hz * pitch * 1.98, start, 0.075, 0.035, "triangle");
+  });
+}
+
+function playToolFoley(
+  ctx: MinimalAudioContext,
+  cueId: "shuffle_cards" | "hint_sparkle" | "undo_pop",
+  now: number,
+): void {
+  if (cueId === "shuffle_cards") {
+    for (let i = 0; i < 5; i += 1) {
+      const t = now + i * 0.034;
+      playFilteredNoise(ctx, t, 0.045, 950 + i * 260, 0.075);
+      playToneGlide(ctx, 420 + i * 75, 520 + i * 85, t, 0.05, 0.055, "triangle");
+    }
+    playToneGlide(ctx, 783.99, 1046.5, now + 0.17, 0.16, 0.09, "sine");
+    return;
+  }
+  if (cueId === "hint_sparkle") {
+    playToneGlide(ctx, 1318.5, 1326, now, 0.14, 0.095, "sine");
+    playToneGlide(ctx, 1975.5, 1988, now + 0.065, 0.2, 0.105, "sine");
+    return;
+  }
+  playToneGlide(ctx, 720, 440, now, 0.095, 0.1, "sine");
+  playFilteredNoise(ctx, now, 0.045, 1200, 0.045);
+}
+
+function playVictoryChime(ctx: MinimalAudioContext, fullFanfare: boolean, now: number): void {
+  const notes = fullFanfare
+    ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98]
+    : [523.25, 659.25, 783.99, 1174.66];
+  const step = fullFanfare ? 0.075 : 0.068;
+  notes.forEach((hz, idx) => {
+    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.32, 0.11, "sine");
+    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.26, 0.04, "triangle");
+  });
 }
 
 export function synthesizeFoleyCue(
@@ -146,7 +197,8 @@ export function synthesizeFoleyCue(
     void ctx.resume();
   }
   const now = ctx.currentTime;
-  const pitch = 1 + Math.min(6, Math.max(0, comboStep)) * 0.065;
+  const scaleIdx = Math.min(COMBO_SCALE_RATIOS.length - 1, Math.max(0, comboStep - 1));
+  const pitch = COMBO_SCALE_RATIOS[scaleIdx] ?? 1.0;
 
   if (
     cueId === "land_ceramic" ||
@@ -157,57 +209,64 @@ export function synthesizeFoleyCue(
     playLandingFoley(ctx, cueId, now);
     return;
   }
-
+  if (cueId === "shuffle_cards" || cueId === "hint_sparkle" || cueId === "undo_pop") {
+    playToolFoley(ctx, cueId, now);
+    return;
+  }
   playEventFoley(ctx, cueId, now, pitch);
 }
 
 function playEventFoley(
   ctx: MinimalAudioContext,
-  cueId: Exclude<AudioCueId, "land_ceramic" | "land_soft" | "land_click" | "land_tin">,
+  cueId: Exclude<
+    AudioCueId,
+    | "land_ceramic"
+    | "land_soft"
+    | "land_click"
+    | "land_tin"
+    | "shuffle_cards"
+    | "hint_sparkle"
+    | "undo_pop"
+  >,
   now: number,
   pitch: number,
 ): void {
   switch (cueId) {
     case "tap_float":
-      playToneGlide(ctx, 480, 610, now, 0.045, 0.07, "sine");
+      playFilteredNoise(ctx, now, 0.016, 2100, 0.05);
+      playToneGlide(ctx, 490, 690, now, 0.05, 0.085, "sine");
       return;
     case "blocked_wood":
-      playToneGlide(ctx, 155, 86, now, 0.09, 0.15, "triangle");
-      playToneGlide(ctx, 108, 68, now + 0.032, 0.085, 0.11, "sine");
+      playToneGlide(ctx, 160, 92, now, 0.085, 0.14, "triangle");
+      playToneGlide(ctx, 114, 72, now + 0.036, 0.08, 0.1, "sine");
       return;
     case "slide_cloth":
-      playFilteredNoise(ctx, now, 0.095, 1350, 0.06);
+      playFilteredNoise(ctx, now, 0.085, 1400, 0.055);
       return;
     case "match_drawer":
-      playFilteredNoise(ctx, now, 0.055, 820, 0.08);
-      playToneGlide(ctx, 440 * pitch, 554.37 * pitch, now + 0.02, 0.12, 0.11, "triangle");
-      playToneGlide(ctx, 659.25 * pitch, 880 * pitch, now + 0.075, 0.17, 0.12, "sine");
+      playMatchComboChord(ctx, now, pitch);
       return;
     case "sticky_peel":
-      playFilteredNoise(ctx, now, 0.085, 2900, 0.085);
+      playFilteredNoise(ctx, now, 0.08, 2850, 0.085);
+      playToneGlide(ctx, 880, 1140, now + 0.02, 0.07, 0.055, "sine");
       return;
     case "cat_pat":
-      playToneGlide(ctx, 620, 840, now, 0.07, 0.08, "sine");
-      playFilteredNoise(ctx, now + 0.02, 0.04, 1200, 0.05);
+      playToneGlide(ctx, 620, 860, now, 0.075, 0.085, "sine");
+      playFilteredNoise(ctx, now + 0.018, 0.04, 1250, 0.05);
       return;
     case "cat_purr":
-      playToneGlide(ctx, 390, 580, now, 0.16, 0.09, "sine");
-      playToneGlide(ctx, 580, 740, now + 0.11, 0.16, 0.08, "sine");
+      playToneGlide(ctx, 392, 587.33, now, 0.15, 0.09, "sine");
+      playToneGlide(ctx, 587.33, 783.99, now + 0.1, 0.17, 0.085, "sine");
       return;
     case "box_warn":
-      playToneGlide(ctx, 165, 120, now, 0.08, 0.11, "sine");
-      playToneGlide(ctx, 155, 110, now + 0.13, 0.09, 0.09, "sine");
+      playToneGlide(ctx, 168, 122, now, 0.085, 0.11, "sine");
+      playToneGlide(ctx, 156, 112, now + 0.13, 0.095, 0.095, "sine");
       return;
     case "clock_tick":
-      playFilteredNoise(ctx, now, 0.03, 1850, 0.09);
-      playToneGlide(ctx, 523.25, 659.25, now + 0.03, 0.14, 0.09, "triangle");
+      playVictoryChime(ctx, false, now);
       return;
-    case "clock_out": {
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((hz, idx) => {
-        playToneGlide(ctx, hz, hz * 1.01, now + idx * 0.085, 0.28, 0.11, "sine");
-      });
+    case "clock_out":
+      playVictoryChime(ctx, true, now);
       return;
-    }
   }
 }

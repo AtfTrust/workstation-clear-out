@@ -7,48 +7,41 @@ import type {
 } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
 
-export interface ClockDisplayInfo {
-  readonly dayLabel: string;
-  readonly clockText: string;
-  readonly completedToday: number;
-  readonly totalToday: number;
+export interface StageProgressInfo {
+  readonly stageNumber: number;
+  readonly totalStages: number;
+  readonly chapter: number;
+  readonly stageTitle: string;
+  readonly completedCount: number;
   readonly allCampaignFinished: boolean;
 }
 
-export function getClockDisplayForIndex(
+export function getStageProgressForIndex(
   levels: readonly AsciiLevelConfig[],
-  unlockedIndex: number,
-): ClockDisplayInfo {
+  targetIndex: number,
+  unlockedIndex = targetIndex,
+): StageProgressInfo {
   if (levels.length === 0) {
     return {
-      dayLabel: "周一",
-      clockText: "09:00",
-      completedToday: 0,
-      totalToday: 9,
+      stageNumber: 1,
+      totalStages: 18,
+      chapter: 1,
+      stageTitle: "热身",
+      completedCount: 0,
       allCampaignFinished: false,
     };
   }
-  if (unlockedIndex >= levels.length) {
-    return {
-      dayLabel: "周二",
-      clockText: "18:00",
-      completedToday: 9,
-      totalToday: 9,
-      allCampaignFinished: true,
-    };
-  }
-  const current = levels[Math.max(0, unlockedIndex)] ?? levels[0];
-  const day = current?.day ?? "mon";
-  const dayLabel = day === "tue" ? "周二" : "周一";
-  const sameDayLevels = levels.filter((lvl) => lvl.day === day);
-  const posInDay = sameDayLevels.findIndex((lvl) => lvl.id === current?.id);
+  const finishedAll = unlockedIndex >= levels.length;
+  const clamped = Math.max(0, Math.min(levels.length - 1, targetIndex));
+  const current = levels[clamped] ?? levels[0];
 
   return {
-    dayLabel,
-    clockText: current?.clock ?? "09:00",
-    completedToday: Math.max(0, posInDay),
-    totalToday: sameDayLevels.length,
-    allCampaignFinished: false,
+    stageNumber: current?.stageNumber ?? clamped + 1,
+    totalStages: levels.length,
+    chapter: current?.chapter ?? 1,
+    stageTitle: current?.title ?? "桌面三消",
+    completedCount: Math.min(levels.length, Math.max(0, unlockedIndex)),
+    allCampaignFinished: finishedAll,
   };
 }
 
@@ -96,6 +89,7 @@ export function applyLevelVictoryToSave(
     };
   }
 
+  const wasAlreadyCompleted = save.completedLevelIds.includes(clearedLevel.id);
   const completedSet = new Set(save.completedLevelIds);
   completedSet.add(clearedLevel.id);
 
@@ -103,10 +97,11 @@ export function applyLevelVictoryToSave(
     save.unlockedLevelIndex,
     Math.min(allCampaignLevels.length, clearedLevel.index + 1),
   );
-  const tutorialDone = save.tutorialCompleted || clearedLevel.clock === "12:00" || nextIndex >= 4;
-  const isEndOfDay = clearedLevel.clock === "17:00";
+  const tutorialDone = save.tutorialCompleted || clearedLevel.stageNumber >= 4 || nextIndex >= 4;
+  const isRewardMilestone =
+    !wasAlreadyCompleted && clearedLevel.stageNumber > 0 && clearedLevel.stageNumber % 3 === 0;
 
-  const choices = isEndOfDay
+  const choices = isRewardMilestone
     ? rollTrinketChoices(
         allTrinkets,
         save.placedTrinkets,
@@ -123,7 +118,7 @@ export function applyLevelVictoryToSave(
       pendingTrinketChoices: choices,
       activeSession: null,
     },
-    triggeredClockOut: isEndOfDay,
+    triggeredClockOut: isRewardMilestone && choices.length > 0,
   };
 }
 

@@ -24,6 +24,7 @@ export function createDefaultSaveV2(): SaveV2 {
     lastFreeFallbackDate: "",
     freeFallbackUsedCount: 0,
     cumulativeActiveMs: 0,
+    bgmEnabled: true,
     soundEnabled: true,
     vibrationEnabled: true,
     reducedMotion: false,
@@ -112,6 +113,7 @@ function sanitizeSaveObject(parsed: Record<string, unknown>): SaveV2 {
       typeof parsed.lastFreeFallbackDate === "string" ? parsed.lastFreeFallbackDate : "",
     freeFallbackUsedCount: Math.trunc(parseNonNegNumber(parsed.freeFallbackUsedCount)),
     cumulativeActiveMs: parseNonNegNumber(parsed.cumulativeActiveMs),
+    bgmEnabled: parseBoolOr(parsed.bgmEnabled, parseBoolOr(parsed.soundEnabled, true)),
     soundEnabled: parseBoolOr(parsed.soundEnabled, true),
     vibrationEnabled: parseBoolOr(parsed.vibrationEnabled, true),
     reducedMotion: parseBoolOr(parsed.reducedMotion, false),
@@ -157,7 +159,7 @@ export function parseEnvelope(raw: string): {
     ) {
       return null;
     }
-    if (computeChecksum(env.payloadJson) !== env.checksum) {
+    if (computeChecksum(payloadOrEmpty(env.payloadJson)) !== env.checksum) {
       return null;
     }
     const obj = JSON.parse(env.payloadJson) as Record<string, unknown>;
@@ -166,6 +168,10 @@ export function parseEnvelope(raw: string): {
   } catch {
     return null;
   }
+}
+
+function payloadOrEmpty(s: string): string {
+  return s;
 }
 
 export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
@@ -178,6 +184,7 @@ export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
         ? Math.max(1, Math.trunc(v1.highestUnlockedLevel))
         : 1;
     const migratedIndex = Math.min(18, Math.max(0, oldHighest - 1));
+    const sound = typeof v1.soundEnabled === "boolean" ? v1.soundEnabled : true;
     return {
       ...base,
       unlockedLevelIndex: migratedIndex,
@@ -190,7 +197,8 @@ export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
           : 0,
       cumulativeActiveMs:
         typeof v1.cumulativeActiveMs === "number" ? Math.max(0, v1.cumulativeActiveMs) : 0,
-      soundEnabled: typeof v1.soundEnabled === "boolean" ? v1.soundEnabled : true,
+      bgmEnabled: sound,
+      soundEnabled: sound,
       vibrationEnabled: typeof v1.vibrationEnabled === "boolean" ? v1.vibrationEnabled : true,
     };
   } catch {

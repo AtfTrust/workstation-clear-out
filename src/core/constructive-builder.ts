@@ -1,21 +1,18 @@
-import {
-  ALL_ITEM_IDS,
-  type AsciiLevelConfig,
-  type DayId,
-  type ItemId,
-  type SlideDirection,
-} from "../configs/types";
+import { ALL_ITEM_IDS, type AsciiLevelConfig, type ChapterId, type ItemId } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
+import { doFootprintsOverlap } from "./rules";
+import { type TraySlot, insertIntoTray } from "./tray/tray-machine";
 
 export interface ConstructiveSpec {
   readonly id: string;
   readonly index: number;
-  readonly day: DayId;
-  readonly clock: string;
+  readonly chapter: ChapterId;
+  readonly stageNumber: number;
   readonly title: string;
   readonly adProtected: boolean;
   readonly cols: number;
   readonly rows: number;
+  readonly layerCount: number;
   readonly triplets: number;
   readonly typeCount: number;
   readonly obstacles: readonly string[];
@@ -25,148 +22,84 @@ export interface ConstructiveSpec {
   readonly seed: number;
 }
 
-interface CellCoord {
+interface LayerSlot {
   readonly col: number;
   readonly row: number;
+  readonly layer: number;
+  readonly hx: number;
+  readonly hy: number;
 }
 
-interface PeeledSlot {
-  readonly col: number;
-  readonly row: number;
-  readonly dirChar: string;
-  readonly blockedPreviouslyPeeled: boolean;
-}
-
-interface PeelCandidate {
-  readonly idx: number;
-  readonly slot: PeeledSlot;
+interface AssignedSlot {
+  readonly slot: LayerSlot;
+  readonly key: string;
+  readonly initiallyCovered: boolean;
 }
 
 const KEYS = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M"] as const;
 
-const DIR_VECTORS: ReadonlyArray<{
-  readonly dir: SlideDirection;
-  readonly ch: string;
-  readonly dc: number;
-  readonly dr: number;
-}> = [
-  { dir: "UP", ch: "^", dc: 0, dr: -1 },
-  { dir: "DOWN", ch: "v", dc: 0, dr: 1 },
-  { dir: "LEFT", ch: "<", dc: -1, dr: 0 },
-  { dir: "RIGHT", ch: ">", dc: 1, dr: 0 },
-];
+function enumerateSingleLayer(cols: number, rows: number, layer: number): LayerSlot[] {
+  const isOdd = layer % 2 === 1;
+  const cMax = isOdd ? cols - 1 : cols;
+  const rMax = isOdd ? rows - 1 : rows;
+  const off = isOdd ? 1 : 0;
+  const slots: LayerSlot[] = [];
 
-function scanRay(
-  col: number,
-  row: number,
-  dc: number,
-  dr: number,
-  cols: number,
-  rows: number,
-  targetSet: ReadonlySet<string>,
-): boolean {
-  let c = col + dc;
-  let r = row + dr;
-  while (c >= 0 && c < cols && r >= 0 && r < rows) {
-    if (targetSet.has(`${c},${r}`)) return true;
-    c += dc;
-    r += dr;
-  }
-  return false;
-}
-
-function buildOccupiedForStep(
-  remaining: readonly CellCoord[],
-  fixedWalls: ReadonlySet<string>,
-  catWalls: ReadonlyArray<{ readonly key: string; readonly wakeStep: number }>,
-  stepIdx: number,
-): Set<string> {
-  const occupied = new Set<string>(fixedWalls);
-  for (const cat of catWalls) {
-    if (stepIdx < cat.wakeStep) occupied.add(cat.key);
-  }
-  for (const pt of remaining) {
-    occupied.add(`${pt.col},${pt.row}`);
-  }
-  return occupied;
-}
-
-function collectClearCandidates(
-  remaining: readonly CellCoord[],
-  occupied: ReadonlySet<string>,
-  peeledSet: ReadonlySet<string>,
-  cols: number,
-  rows: number,
-): PeelCandidate[] {
-  const candidates: PeelCandidate[] = [];
-  for (let i = 0; i < remaining.length; i += 1) {
-    const pt = remaining[i];
-    if (!pt) continue;
-    for (const dv of DIR_VECTORS) {
-      if (!scanRay(pt.col, pt.row, dv.dc, dv.dr, cols, rows, occupied)) {
-        candidates.push({
-          idx: i,
-          slot: {
-            col: pt.col,
-            row: pt.row,
-            dirChar: dv.ch,
-            blockedPreviouslyPeeled: scanRay(pt.col, pt.row, dv.dc, dv.dr, cols, rows, peeledSet),
-          },
-        });
-      }
+  for (let row = 0; row < rMax; row += 1) {
+    for (let col = 0; col < cMax; col += 1) {
+      slots.push({ col, row, layer, hx: col * 2 + off, hy: row * 2 + off });
     }
   }
-  return candidates;
+  return slots;
 }
 
-function partitionObstacleWalls(
-  obstacleEntries: ReadonlyArray<{ readonly pt: CellCoord; readonly token: string }>,
-): {
-  readonly fixedWalls: Set<string>;
-  readonly catWalls: Array<{ readonly key: string; readonly wakeStep: number }>;
-} {
-  const fixedWalls = new Set<string>();
-  const catWalls: Array<{ readonly key: string; readonly wakeStep: number }> = [];
-  for (const obs of obstacleEntries) {
-    const key = `${obs.pt.col},${obs.pt.row}`;
-    if (obs.token.startsWith("Z")) {
-      catWalls.push({ key, wakeStep: Number.parseInt(obs.token.slice(1), 10) * 3 + 3 });
-    } else {
-      fixedWalls.add(key);
-    }
+function enumerateAllLayerSlots(cols: number, rows: number, layerCount: number): LayerSlot[] {
+  const slots: LayerSlot[] = [];
+  for (let layer = 0; layer < layerCount; layer += 1) {
+    slots.push(...enumerateSingleLayer(cols, rows, layer));
   }
-  return { fixedWalls, catWalls };
+  return slots;
 }
 
-function extractGuaranteedPeelSlots(
-  itemCoords: readonly CellCoord[],
-  obstacleEntries: ReadonlyArray<{ readonly pt: CellCoord; readonly token: string }>,
+function selectPyramidSlots(
   cols: number,
   rows: number,
-  chainDepthBias: number,
+  layerCount: number,
+  itemCount: number,
+  obstacleTokens: readonly string[],
   prng: SeededPRNG,
-): PeeledSlot[] | null {
-  const remaining = [...itemCoords];
-  const { fixedWalls, catWalls } = partitionObstacleWalls(obstacleEntries);
-  const peeledSet = new Set<string>();
-  const result: PeeledSlot[] = [];
+): {
+  readonly itemSlots: LayerSlot[];
+  readonly obstacleSlots: Array<{ readonly slot: LayerSlot; readonly token: string }>;
+} | null {
+  const all = enumerateAllLayerSlots(cols, rows, layerCount);
+  if (itemCount + obstacleTokens.length > all.length) return null;
 
-  while (remaining.length > 0) {
-    const occupied = buildOccupiedForStep(remaining, fixedWalls, catWalls, result.length);
-    const candidates = collectClearCandidates(remaining, occupied, peeledSet, cols, rows);
-    if (candidates.length === 0) return null;
+  const centerHx = cols - 1;
+  const centerHy = rows - 1;
+  const scored = all.map((slot) => {
+    const dist = Math.hypot(slot.hx - centerHx, slot.hy - centerHy);
+    const layerCenterBonus = slot.layer * 0.9;
+    const score = prng.nextFloat() * 3.2 - dist * (0.28 + layerCenterBonus * 0.14);
+    return { slot, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
 
-    const chained = candidates.filter((c) => c.slot.blockedPreviouslyPeeled);
-    const chosen =
-      chained.length > 0 && prng.nextFloat() < chainDepthBias
-        ? prng.pick(chained)
-        : prng.pick(candidates);
+  const chosen = scored.slice(0, itemCount + obstacleTokens.length).map((s) => s.slot);
+  const topLayer = Math.max(0, layerCount - 1);
+  const topCandidates = chosen.filter((s) => s.layer === topLayer);
 
-    result.push(chosen.slot);
-    peeledSet.add(`${chosen.slot.col},${chosen.slot.row}`);
-    remaining.splice(chosen.idx, 1);
+  const obstacleSlots: Array<{ readonly slot: LayerSlot; readonly token: string }> = [];
+  const usedSet = new Set<LayerSlot>();
+  for (const token of obstacleTokens) {
+    const pick = topCandidates.find((s) => !usedSet.has(s)) ?? chosen.find((s) => !usedSet.has(s));
+    if (!pick) return null;
+    usedSet.add(pick);
+    obstacleSlots.push({ slot: pick, token });
   }
-  return result;
+
+  const itemSlots = chosen.filter((s) => !usedSet.has(s));
+  return { itemSlots, obstacleSlots };
 }
 
 function interleaveTwoKeys(a: string, b: string, prng: SeededPRNG): string[] {
@@ -178,12 +111,35 @@ function interleaveThreeKeys(a: string, b: string, c: string): string[] {
   return hasDup ? [a, a, a, b, b, b, c, c, c] : [a, b, c, a, b, a, c, b, c];
 }
 
+function interleaveFourKeys(a: string, b: string, c: string, d: string): string[] {
+  const uniq = new Set([a, b, c, d]).size;
+  if (uniq < 4) {
+    return [
+      ...interleaveTwoKeys(a, b, new SeededPRNG(7)),
+      ...interleaveTwoKeys(c, d, new SeededPRNG(13)),
+    ];
+  }
+  return [a, b, c, d, a, b, a, c, b, d, c, d];
+}
+
+function interleaveFiveKeys(a: string, b: string, c: string, d: string, e: string): string[] {
+  const uniq = new Set([a, b, c, d, e]).size;
+  if (uniq < 5) {
+    return [...interleaveThreeKeys(a, b, c), ...interleaveTwoKeys(d, e, new SeededPRNG(19))];
+  }
+  return [a, b, c, d, e, a, a, b, c, b, d, e, c, d, e];
+}
+
 function interleaveChunkKeys(chunk: readonly string[], prng: SeededPRNG): string[] {
   const a = chunk[0] ?? "A";
   if (chunk.length === 1) return [a, a, a];
   const b = chunk[1] ?? "B";
   if (chunk.length === 2) return interleaveTwoKeys(a, b, prng);
-  return interleaveThreeKeys(a, b, chunk[2] ?? "C");
+  const c = chunk[2] ?? "C";
+  if (chunk.length === 3) return interleaveThreeKeys(a, b, c);
+  const d = chunk[3] ?? "D";
+  if (chunk.length === 4) return interleaveFourKeys(a, b, c, d);
+  return interleaveFiveKeys(a, b, c, d, chunk[4] ?? "E");
 }
 
 function scheduleSafeTripletKeys(
@@ -199,7 +155,7 @@ function scheduleSafeTripletKeys(
     { length: triplets },
     (_, t) => shuffledTypes[t % shuffledTypes.length] ?? "A",
   );
-  const width = Math.max(1, Math.min(3, interleaveWidth));
+  const width = Math.max(1, Math.min(5, interleaveWidth));
   const sequence: string[] = [];
 
   for (let g = 0; g < groupKeys.length; g += width) {
@@ -208,70 +164,174 @@ function scheduleSafeTripletKeys(
   return sequence;
 }
 
-function setCellToken(grid: string[][], col: number, row: number, token: string): void {
-  const rowArr = grid[row];
+function computeTripletsClearedTimeline(
+  keysSeq: readonly string[],
+  legend: Readonly<Record<string, ItemId>>,
+): number[] {
+  const timeline: number[] = [];
+  let slots: readonly TraySlot[] = [];
+  let cleared = 0;
+
+  for (let i = 0; i < keysSeq.length; i += 1) {
+    timeline.push(cleared);
+    const key = keysSeq[i] ?? "A";
+    const itemType = legend[key] ?? "coffee_cup";
+    const res = insertIntoTray(slots, { itemId: `sim_${i}`, itemType });
+    if (res.isFullDeadlock) return [];
+    slots = res.slots;
+    if (res.clearedItemType !== null) cleared += 1;
+  }
+  return timeline;
+}
+
+function isSlotCoveredAtStep(
+  target: LayerSlot,
+  remaining: readonly LayerSlot[],
+  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
+  clearedBeforeStep: number,
+): boolean {
+  for (const other of remaining) {
+    if (
+      other.layer > target.layer &&
+      doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)
+    ) {
+      return true;
+    }
+  }
+  for (const obs of obstacles) {
+    const zzz = obs.token.startsWith("Z") ? Number.parseInt(obs.token.slice(1), 10) : 999;
+    if (
+      zzz > clearedBeforeStep &&
+      obs.slot.layer > target.layer &&
+      doFootprintsOverlap(obs.slot.hx, obs.slot.hy, target.hx, target.hy)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function coversAnyLowerSlot(candidate: LayerSlot, remaining: readonly LayerSlot[]): boolean {
+  for (const other of remaining) {
+    if (
+      candidate.layer > other.layer &&
+      doFootprintsOverlap(candidate.hx, candidate.hy, other.hx, other.hy)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assignKeysAlongPeelOrder(
+  itemSlots: readonly LayerSlot[],
+  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
+  keysSeq: readonly string[],
+  clearedTimeline: readonly number[],
+  chainDepthBias: number,
+  prng: SeededPRNG,
+): AssignedSlot[] | null {
+  const remaining = [...itemSlots];
+  const initiallyCoveredSet = new Set<LayerSlot>(
+    remaining.filter((s) => isSlotCoveredAtStep(s, remaining, obstacles, 0)),
+  );
+  const assigned: AssignedSlot[] = [];
+
+  for (let step = 0; step < keysSeq.length; step += 1) {
+    const clearedCount = clearedTimeline[step] ?? 0;
+    const uncovered = remaining.filter(
+      (s) => !isSlotCoveredAtStep(s, remaining, obstacles, clearedCount),
+    );
+    if (uncovered.length === 0) return null;
+
+    const digging = uncovered.filter((s) => coversAnyLowerSlot(s, remaining));
+    const chosen =
+      digging.length > 0 && prng.nextFloat() < chainDepthBias
+        ? prng.pick(digging)
+        : prng.pick(uncovered);
+
+    assigned.push({
+      slot: chosen,
+      key: keysSeq[step] ?? "A",
+      initiallyCovered: initiallyCoveredSet.has(chosen),
+    });
+    const idx = remaining.indexOf(chosen);
+    if (idx >= 0) remaining.splice(idx, 1);
+  }
+  return assigned;
+}
+
+function writeGridCell(
+  grids: string[][][],
+  layer: number,
+  col: number,
+  row: number,
+  token: string,
+): void {
+  const rowArr = grids[layer]?.[row];
   if (rowArr) rowArr[col] = token;
 }
 
-function populateAsciiGrid(
+function renderAsciiLayers(
   cols: number,
   rows: number,
-  obstacleEntries: ReadonlyArray<{ readonly pt: CellCoord; readonly token: string }>,
-  peelSlots: readonly PeeledSlot[],
-  keysSeq: readonly string[],
+  layerCount: number,
+  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
+  assigned: readonly AssignedSlot[],
   stickyBudget: number,
-): string[] {
-  const grid: string[][] = Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => "."),
-  );
-  for (const obs of obstacleEntries) {
-    setCellToken(grid, obs.pt.col, obs.pt.row, obs.token);
+): string[][] {
+  const grids: string[][][] = Array.from({ length: layerCount }, (_, layer) => {
+    const isOdd = layer % 2 === 1;
+    const rLen = isOdd ? rows - 1 : rows;
+    const cLen = isOdd ? cols - 1 : cols;
+    return Array.from({ length: rLen }, () => Array.from({ length: cLen }, () => "."));
+  });
+
+  for (const obs of obstacles) {
+    writeGridCell(grids, obs.slot.layer, obs.slot.col, obs.slot.row, obs.token);
   }
 
   let stickiesLeft = stickyBudget;
-  for (let i = peelSlots.length - 1; i >= 0; i -= 1) {
-    const slot = peelSlots[i];
-    if (!slot) continue;
-    const addSticky = slot.blockedPreviouslyPeeled && stickiesLeft > 0;
-    if (addSticky) stickiesLeft -= 1;
-    const suffix = addSticky ? "?" : "";
-    setCellToken(grid, slot.col, slot.row, `${keysSeq[i] ?? "A"}${slot.dirChar}${suffix}`);
+  for (let i = assigned.length - 1; i >= 0; i -= 1) {
+    const entry = assigned[i];
+    if (!entry) continue;
+    const useSticky = entry.initiallyCovered && stickiesLeft > 0;
+    if (useSticky) stickiesLeft -= 1;
+    const token = `${entry.key}${useSticky ? "?" : ""}`;
+    writeGridCell(grids, entry.slot.layer, entry.slot.col, entry.slot.row, token);
   }
-  return grid.map((r) => r.join(" "));
+
+  return grids.map((g) => g.map((r) => r.join(" ")));
+}
+
+function pruneUnusedLegend(
+  rawLegend: Readonly<Record<string, ItemId>>,
+  keysSeq: readonly string[],
+): Record<string, ItemId> {
+  const used = new Set(keysSeq);
+  const clean: Record<string, ItemId> = {};
+  for (const [k, v] of Object.entries(rawLegend)) {
+    if (used.has(k)) clean[k] = v;
+  }
+  return clean;
 }
 
 export function buildConstructiveLevel(spec: ConstructiveSpec): AsciiLevelConfig | null {
-  const totalNeeded = spec.obstacles.length + spec.triplets * 3;
-  if (totalNeeded > spec.cols * spec.rows) return null;
-
   const prng = new SeededPRNG(spec.seed);
-  const allCells: CellCoord[] = [];
-  for (let r = 0; r < spec.rows; r += 1) {
-    for (let c = 0; c < spec.cols; c += 1) {
-      allCells.push({ col: c, row: r });
-    }
-  }
-
-  const shuffledCells = prng.shuffle(allCells);
-  const obstacleEntries = spec.obstacles.map((token, idx) => ({
-    token,
-    pt: shuffledCells[idx] ?? { col: 0, row: 0 },
-  }));
-
-  const peelSlots = extractGuaranteedPeelSlots(
-    shuffledCells.slice(spec.obstacles.length, totalNeeded),
-    obstacleEntries,
+  const selected = selectPyramidSlots(
     spec.cols,
     spec.rows,
-    spec.chainDepthBias,
+    spec.layerCount,
+    spec.triplets * 3,
+    spec.obstacles,
     prng,
   );
-  if (!peelSlots) return null;
+  if (!selected) return null;
 
   const itemPool = prng.shuffle([...ALL_ITEM_IDS]).slice(0, spec.typeCount);
-  const legend: Record<string, ItemId> = {};
+  const rawLegend: Record<string, ItemId> = {};
   itemPool.forEach((itemId, idx) => {
-    legend[KEYS[idx] ?? "A"] = itemId;
+    rawLegend[KEYS[idx] ?? "A"] = itemId;
   });
 
   const keysSeq = scheduleSafeTripletKeys(
@@ -280,25 +340,37 @@ export function buildConstructiveLevel(spec: ConstructiveSpec): AsciiLevelConfig
     spec.interleaveWidth,
     prng,
   );
+  const clearedTimeline = computeTripletsClearedTimeline(keysSeq, rawLegend);
+  if (clearedTimeline.length !== keysSeq.length) return null;
+
+  const assigned = assignKeysAlongPeelOrder(
+    selected.itemSlots,
+    selected.obstacleSlots,
+    keysSeq,
+    clearedTimeline,
+    spec.chainDepthBias,
+    prng,
+  );
+  if (!assigned) return null;
 
   return {
     id: spec.id,
     index: spec.index,
-    day: spec.day,
-    clock: spec.clock,
+    chapter: spec.chapter,
+    stageNumber: spec.stageNumber,
     title: spec.title,
     adProtected: spec.adProtected,
     cols: spec.cols,
     rows: spec.rows,
-    layout: populateAsciiGrid(
+    layers: renderAsciiLayers(
       spec.cols,
       spec.rows,
-      obstacleEntries,
-      peelSlots,
-      keysSeq,
+      spec.layerCount,
+      selected.obstacleSlots,
+      assigned,
       spec.stickyCount,
     ),
-    legend,
+    legend: pruneUnusedLegend(rawLegend, keysSeq),
     difficultyBand: { minBotWinRate: 0.01, maxBotWinRate: 1.0 },
   };
 }

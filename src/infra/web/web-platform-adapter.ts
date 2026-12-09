@@ -6,6 +6,7 @@ import {
   resolveDualSlotLoad,
   wrapSaveEnvelope,
 } from "../../core/save";
+import { CozyBgmSequencer } from "../audio/bgm-sequencer";
 import { type MinimalAudioContext, synthesizeFoleyCue } from "../audio/foley-synth";
 import type {
   IPlatformAdapter,
@@ -37,6 +38,8 @@ function getBrowserGlobal(): BrowserGlobalLike {
 
 export class WebPlatformAdapter implements IPlatformAdapter {
   private audioCtx: MinimalAudioContext | null = null;
+  private audioUnlocked = false;
+  private readonly bgm = new CozyBgmSequencer();
   private cachedSave: SaveV2 | null = null;
   private lastVibrateMs = -1000;
   private currentSeq = 0;
@@ -65,6 +68,9 @@ export class WebPlatformAdapter implements IPlatformAdapter {
 
   public writeSave(save: Readonly<SaveV2>): boolean {
     this.cachedSave = save;
+    if (!save.bgmEnabled) {
+      this.bgm.silence(this.audioCtx);
+    }
     this.currentSeq += 1;
     const key = this.currentSeq % 2 === 1 ? SAVE_SLOT_A_KEY : SAVE_SLOT_B_KEY;
     try {
@@ -125,16 +131,44 @@ export class WebPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public playCue(cueId: AudioCueId, comboStep = 0): void {
-    if (!this.loadSave().soundEnabled) return;
+  private ensureAudioContext(): MinimalAudioContext | null {
     try {
       const g = getBrowserGlobal();
       const Ctor = g.AudioContext ?? g.webkitAudioContext;
       if (!this.audioCtx && Ctor) {
         this.audioCtx = new Ctor();
       }
-      if (this.audioCtx) {
-        synthesizeFoleyCue(this.audioCtx, cueId, comboStep);
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  public unlockAudio(): void {
+    this.audioUnlocked = true;
+    const ctx = this.ensureAudioContext();
+    if (ctx?.state === "suspended" && ctx.resume) {
+      try {
+        void ctx.resume();
+      } catch {
+        // Ignore gesture unlock error
+      }
+    }
+  }
+
+  public pumpBgm(ducked: boolean): void {
+    if (!this.audioUnlocked) return;
+    const save = this.loadSave();
+    const ctx = save.bgmEnabled ? this.ensureAudioContext() : this.audioCtx;
+    this.bgm.pump(ctx, save.bgmEnabled, ducked);
+  }
+
+  public playCue(cueId: AudioCueId, comboStep = 0): void {
+    if (!this.loadSave().soundEnabled) return;
+    try {
+      const ctx = this.ensureAudioContext();
+      if (ctx) {
+        synthesizeFoleyCue(ctx, cueId, comboStep);
       }
     } catch {
       // Ignore autoplay restrictions before user gesture

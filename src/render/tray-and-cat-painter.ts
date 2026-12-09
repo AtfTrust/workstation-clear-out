@@ -1,15 +1,37 @@
+import type { CopyCatalog, ItemId } from "../configs/types";
 import { DANGER_SLOT_THRESHOLD, TRAY_CAPACITY, type TraySlot } from "../core/tray/tray-machine";
 import { type ArtRegistry, getCatSpriteRect } from "./assets";
 import { drawItemSpriteFromAtlas } from "./desk-painter";
 import { type HitRegion, type StageLayout, getTraySlotCenter } from "./layout";
-import { type FlyingItemTween, type StickyPeelTween, sampleFlyingItem } from "./tween";
-import { ANIME_PALETTE, FONT_SIZES, drawRoundedRect, drawSoftText } from "./typography";
+import {
+  type FlyingItemTween,
+  type MatchBurstTween,
+  type StickyPeelTween,
+  sampleFlyingItem,
+} from "./tween";
+import {
+  ANIME_PALETTE,
+  FONT_SIZES,
+  drawPaperButton,
+  drawRoundedRect,
+  drawSoftText,
+} from "./typography";
 
 export interface CatPawActorState {
   readonly visible: boolean;
   readonly targetX: number;
   readonly targetY: number;
   readonly pressProgress: number;
+}
+
+export interface ToolbarRenderState {
+  readonly copy: CopyCatalog;
+  readonly freeUndos: number;
+  readonly freeShuffles: number;
+  readonly adProtected: boolean;
+  readonly canUndo: boolean;
+  readonly canShuffle: boolean;
+  readonly undoFlutterOffset: number;
 }
 
 export function drawCardboardOrganizerBox(
@@ -96,6 +118,36 @@ function drawMaskingTapeCorner(
   ctx.restore();
 }
 
+function collectPairedTypes(slots: readonly TraySlot[]): Set<ItemId> {
+  const counts = new Map<ItemId, number>();
+  for (const s of slots) {
+    counts.set(s.itemType, (counts.get(s.itemType) ?? 0) + 1);
+  }
+  const paired = new Set<ItemId>();
+  for (const [k, c] of counts.entries()) {
+    if (c >= 2) paired.add(k);
+  }
+  return paired;
+}
+
+function drawFilledSlotTile(
+  ctx: CanvasRenderingContext2D,
+  art: ArtRegistry,
+  cx: number,
+  cy: number,
+  size: number,
+  itemType: ItemId,
+  isPairReady: boolean,
+): void {
+  drawRoundedRect(ctx, cx - size / 2 + 2, cy - size / 2 + 2, size - 4, size - 4, 10);
+  ctx.fillStyle = isPairReady ? "#FFF6D6" : ANIME_PALETTE.creamLight;
+  ctx.fill();
+  ctx.lineWidth = isPairReady ? 2.1 : 1.6;
+  ctx.strokeStyle = isPairReady ? ANIME_PALETTE.hintGold : ANIME_PALETTE.lineBrown;
+  ctx.stroke();
+  drawItemSpriteFromAtlas(ctx, art, itemType, cx, cy, size * 0.8);
+}
+
 function drawTrayCompartments(
   ctx: CanvasRenderingContext2D,
   art: ArtRegistry,
@@ -105,6 +157,8 @@ function drawTrayCompartments(
   boxJumpOffset: number,
 ): void {
   const s = layout.slotSize;
+  const pairedTypes = collectPairedTypes(slots);
+
   for (let i = 0; i < TRAY_CAPACITY; i += 1) {
     const center = getTraySlotCenter(layout, i);
     const cy = center.y - boxJumpOffset;
@@ -119,65 +173,139 @@ function drawTrayCompartments(
 
     const entry = slots[i];
     if (entry && !inFlightItemIds.has(entry.itemId)) {
-      drawRoundedRect(ctx, center.x - s / 2 + 2, cy - s / 2 + 2, s - 4, s - 4, 10);
-      ctx.fillStyle = ANIME_PALETTE.creamLight;
-      ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-      ctx.stroke();
-      drawItemSpriteFromAtlas(ctx, art, entry.itemType, center.x, cy, s * 0.8);
+      drawFilledSlotTile(
+        ctx,
+        art,
+        center.x,
+        cy,
+        s,
+        entry.itemType,
+        pairedTypes.has(entry.itemType),
+      );
     }
   }
 }
 
-export function drawUndoStickyNote(
+function formatQuotaLabel(base: string, freeCount: number, adProtected: boolean): string {
+  if (adProtected) return base;
+  return freeCount > 0 ? `${base} ×${freeCount}` : `${base} +`;
+}
+
+export function drawMatchActionToolbar(
   ctx: CanvasRenderingContext2D,
   layout: StageLayout,
-  undoLabel: string,
-  freeUndos: number,
-  adProtected: boolean,
-  canUndo: boolean,
-  flutterOffset: number,
+  toolbar: ToolbarRenderState,
   hitRegions: HitRegion[],
 ): void {
-  const { undoX, undoY, undoW, undoH } = layout;
+  const totalW = layout.toolBtnW * 3 + layout.toolGap * 2;
+  const startX = layout.stageLeft + Math.round((layout.stageW - totalW) / 2);
+  const y = layout.toolBarY;
+  const w = layout.toolBtnW;
+  const h = layout.toolBtnH;
+
+  const undoText = formatQuotaLabel(toolbar.copy.undoLabel, toolbar.freeUndos, toolbar.adProtected);
+  const shuffleText = formatQuotaLabel(
+    toolbar.copy.shuffleLabel,
+    toolbar.freeShuffles,
+    toolbar.adProtected,
+  );
+
   ctx.save();
-  ctx.translate(undoX + undoW / 2, undoY + undoH / 2 - flutterOffset);
-  ctx.rotate(-0.035);
-  ctx.globalAlpha = canUndo ? 1 : 0.62;
-
-  drawRoundedRect(ctx, -undoW / 2 + 2, -undoH / 2 + 4, undoW, undoH, 10);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
-  ctx.fill();
-
-  drawRoundedRect(ctx, -undoW / 2, -undoH / 2, undoW, undoH, 10);
-  ctx.fillStyle = ANIME_PALETTE.stickyYellow;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-  ctx.stroke();
-
-  const text = adProtected
-    ? undoLabel
-    : freeUndos > 0
-      ? `${undoLabel} ×${freeUndos}`
-      : `${undoLabel} +`;
-
-  drawSoftText(ctx, text, 0, 1, {
-    size: FONT_SIZES.button,
-    weight: "700",
-    color: ANIME_PALETTE.inkDark,
-  });
-
+  ctx.globalAlpha = toolbar.canUndo ? 1 : 0.62;
+  drawPaperButton(
+    ctx,
+    startX,
+    y - toolbar.undoFlutterOffset,
+    w,
+    h,
+    undoText,
+    "sticky",
+    false,
+    FONT_SIZES.caption + 2,
+  );
   ctx.restore();
+  hitRegions.push({ id: "ACTION_UNDO", x: startX - 3, y: y - 3, w: w + 6, h: h + 8 });
 
-  hitRegions.push({
-    id: "ACTION_UNDO",
-    x: undoX - 4,
-    y: undoY - 4,
-    w: undoW + 8,
-    h: undoH + 8,
+  const shuffleX = startX + w + layout.toolGap;
+  ctx.save();
+  ctx.globalAlpha = toolbar.canShuffle ? 1 : 0.62;
+  drawPaperButton(ctx, shuffleX, y, w, h, shuffleText, "cream", false, FONT_SIZES.caption + 2);
+  ctx.restore();
+  hitRegions.push({ id: "ACTION_SHUFFLE", x: shuffleX - 3, y: y - 3, w: w + 6, h: h + 8 });
+
+  const hintX = shuffleX + w + layout.toolGap;
+  drawPaperButton(
+    ctx,
+    hintX,
+    y,
+    w,
+    h,
+    toolbar.copy.hintLabel,
+    "green",
+    false,
+    FONT_SIZES.caption + 2,
+  );
+  hitRegions.push({ id: "ACTION_HINT", x: hintX - 3, y: y - 3, w: w + 6, h: h + 8 });
+}
+
+function drawSingleMatchBurst(
+  ctx: CanvasRenderingContext2D,
+  burst: MatchBurstTween,
+  p: number,
+  reducedMotion: boolean,
+): void {
+  if (!reducedMotion) {
+    drawBurstParticles(ctx, burst, p);
+  }
+  const isCombo = burst.comboStreak >= 2;
+  const label = isCombo ? `连击 ×${burst.comboStreak}` : "三消!";
+  const floatY = burst.y - 26 - p * 34;
+
+  ctx.save();
+  ctx.globalAlpha = p < 0.75 ? 1 : 1 - (p - 0.75) / 0.25;
+  drawSoftText(ctx, label, burst.x, floatY, {
+    size: isCombo ? FONT_SIZES.cta : FONT_SIZES.button,
+    weight: "700",
+    color: isCombo ? ANIME_PALETTE.ctaCoralDark : ANIME_PALETTE.ctaGreenDark,
+    haloWidth: 4,
   });
+  ctx.restore();
+}
+
+export function drawMatchBurstsLayer(
+  ctx: CanvasRenderingContext2D,
+  bursts: readonly MatchBurstTween[],
+  nowMs: number,
+  reducedMotion: boolean,
+): void {
+  for (const burst of bursts) {
+    const p = (nowMs - burst.startMs) / Math.max(1, burst.durationMs);
+    if (p >= 0 && p < 1) {
+      drawSingleMatchBurst(ctx, burst, p, reducedMotion);
+    }
+  }
+}
+
+function drawBurstParticles(
+  ctx: CanvasRenderingContext2D,
+  burst: MatchBurstTween,
+  p: number,
+): void {
+  ctx.save();
+  ctx.globalAlpha = 1 - p;
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (i / 12) * Math.PI * 2 + p * 0.8;
+    const radius = 10 + p * 48 * (i % 2 === 0 ? 1 : 0.72);
+    const px = burst.x + Math.cos(angle) * radius;
+    const py = burst.y + Math.sin(angle) * radius - p * 12;
+    const r = (1 - p * 0.6) * (i % 2 === 0 ? 5.2 : 3.6);
+
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = i % 3 === 0 ? ANIME_PALETTE.stickyYellow : burst.accentHex;
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 export function drawFlyingItemsLayer(
@@ -243,7 +371,6 @@ export function drawCatPawOverlay(
   if (!paw.visible) return;
   const pawSize = 132;
   const pressShift = Math.sin(paw.pressProgress * Math.PI) * 14;
-  // In cat_atlas cell (0,0), the paw pad is in the lower-left quadrant of the 220x220 cell
   const drawX = paw.targetX - pawSize * 0.22 - pressShift * 0.4;
   const drawY = paw.targetY - pawSize * 0.78 + pressShift;
 

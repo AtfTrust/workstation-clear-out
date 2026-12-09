@@ -1,14 +1,10 @@
-import type { AsciiLevelConfig, CopyCatalog } from "../configs/types";
+import type { AsciiLevelConfig, CopyCatalog, DeskItem } from "../configs/types";
 import { type SessionState, createInitialSession, reduceSession } from "../core/session-reducer";
 import type { IPlatformAdapter } from "../infra/interfaces/platform-adapter";
 import type { ArtRegistry } from "../render/assets";
-import {
-  drawBlockedRayOverlay,
-  drawDeskItemTile,
-  drawItemSpriteFromAtlas,
-} from "../render/desk-painter";
-import { drawWarmPaperBackdrop } from "../render/home-and-overlay-painter";
-import { type HitRegion, type StageLayout, getGridCellCenter } from "../render/layout";
+import { drawDeskItemTile, drawItemSpriteFromAtlas } from "../render/desk-painter";
+import { type HitRegion, type StageLayout, getHalfGridCenter } from "../render/layout";
+import { drawWarmPaperBackdrop } from "../render/overlay-painter";
 import { drawCatPawOverlay } from "../render/tray-and-cat-painter";
 import type { BlockedBumpTween } from "../render/tween";
 import {
@@ -23,42 +19,43 @@ const CHEAT_DESKS: readonly AsciiLevelConfig[] = [
   {
     id: "cheat-1",
     index: 0,
-    day: "mon",
-    clock: "01",
-    title: "点一下",
+    chapter: 1,
+    stageNumber: 1,
+    title: "点三个",
     adProtected: true,
     cols: 3,
     rows: 3,
-    // 3 cups, 2 already pre-loaded in tray -> 1 tap clears & flips page!
-    layout: [". . .", ". Av .", ". . ."],
+    layers: [["A . A", ". A .", ". . ."]],
     legend: { A: "coffee_cup" },
     difficultyBand: { minBotWinRate: 1, maxBotWinRate: 1 },
   },
   {
     id: "cheat-2",
     index: 1,
-    day: "mon",
-    clock: "02",
-    title: "挡路",
+    chapter: 1,
+    stageNumber: 2,
+    title: "叠放",
     adProtected: true,
     cols: 3,
     rows: 3,
-    // Duck at (0,1) pointing right B>, blocked by floating Mouse at (1,1) pointing down Av!
-    layout: [". . .", "B> Av .", ". . ."],
+    layers: [
+      ["A . A", ". B .", "B . B"],
+      [". .", ". A"],
+    ],
     legend: { A: "wireless_mouse", B: "rubber_duck" },
     difficultyBand: { minBotWinRate: 1, maxBotWinRate: 1 },
   },
   {
     id: "cheat-3",
     index: 2,
-    day: "mon",
-    clock: "03",
-    title: "凑三个",
+    chapter: 1,
+    stageNumber: 3,
+    title: "凑成对",
     adProtected: true,
     cols: 3,
     rows: 3,
-    layout: ["Av . B^", ". Av .", ". . A>"],
-    legend: { A: "keycap", B: "desk_cactus" },
+    layers: [["A . .", ". A .", ". . A"]],
+    legend: { A: "keycap" },
     difficultyBand: { minBotWinRate: 1, maxBotWinRate: 1 },
   },
 ];
@@ -69,43 +66,36 @@ function buildMiniSession(cardIndex: number): SessionState {
   const base2 = CHEAT_DESKS[2];
 
   if (cardIndex === 0 && base0) {
-    const fullCfg: AsciiLevelConfig = {
-      ...base0,
-      layout: ["Av . Av", ". Av .", ". . ."],
-    };
-    let s = createInitialSession(fullCfg);
-    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_0" }).state;
-    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_2_0" }).state;
+    let s = createInitialSession(base0);
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_0_0" }).state;
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_4_0" }).state;
     return s;
   }
   if (cardIndex === 1 && base1) {
-    const fullCfg: AsciiLevelConfig = {
-      ...base1,
-      layout: ["A^ . A^", "B> Av .", "Bv . Bv"],
-    };
-    let s = createInitialSession(fullCfg);
-    for (const id of ["item_0_0", "item_2_0"]) {
-      s = reduceSession(s, { type: "TAP_ITEM", itemId: id }).state;
-    }
+    let s = createInitialSession(base1);
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_0_0" }).state;
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_4_0" }).state;
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_0_4" }).state;
     return s;
   }
   const fallback = base2 ?? {
     id: "cheat-3",
     index: 2,
-    day: "mon" as const,
-    clock: "03",
-    title: "凑三个",
+    chapter: 1 as const,
+    stageNumber: 3,
+    title: "凑成对",
     adProtected: true,
     cols: 3,
     rows: 3,
-    layout: ["Av . .", ". Av .", ". . A>"],
+    layers: [["A . .", ". A .", ". . A"]],
     legend: { A: "keycap" as const },
     difficultyBand: { minBotWinRate: 1, maxBotWinRate: 1 },
   };
-  return createInitialSession({
-    ...fallback,
-    layout: ["Av . .", ". Av .", ". . A>"],
-  });
+  return createInitialSession(fallback);
+}
+
+function sortMiniItemsForPaint(items: readonly DeskItem[]): DeskItem[] {
+  return [...items].sort((a, b) => a.layer - b.layer || a.hy - b.hy || a.hx - b.hx);
 }
 
 export class CheatsheetController {
@@ -113,7 +103,6 @@ export class CheatsheetController {
   private cardIndex = 0;
   private miniSession: SessionState = buildMiniSession(0);
   private bump: BlockedBumpTween | null = null;
-  private bumpOrigin: { col: number; row: number } = { col: 0, row: 0 };
   private cardAdvanceAtMs = 0;
   private finishedAll = false;
   private lastInteractMs = 0;
@@ -152,7 +141,6 @@ export class CheatsheetController {
       return;
     }
 
-    // 6.5s idle -> cat paw auto-demonstrates one tap, then resets or advances!
     if (!this.finishedAll && this.cardAdvanceAtMs === 0 && nowMs - this.lastInteractMs > 6500) {
       const floating = this.miniSession.desk.items.find((item) =>
         this.miniSession.floatingIds.has(item.id),
@@ -186,14 +174,10 @@ export class CheatsheetController {
     for (const ev of events) {
       if (ev.type === "ITEM_BLOCKED") {
         platform.playCue("blocked_wood");
-        this.bumpOrigin = { col: ev.item.col, row: ev.item.row };
         this.bump = {
           itemId: ev.item.id,
-          blockerItemId: ev.evaluation.blockerItemId,
-          blockerObstacleId: ev.evaluation.blockerObstacleId,
-          direction: ev.item.direction,
-          rayCells: ev.evaluation.rayCells,
-          blockerCell: ev.evaluation.blockerCell,
+          blockerItemIds: ev.evaluation.blockerItemIds,
+          blockerObstacleIds: ev.evaluation.blockerObstacleIds,
           startMs: nowMs,
           durationMs: 420,
         };
@@ -252,23 +236,29 @@ export class CheatsheetController {
     ctx.stroke();
 
     const bumpActive = this.bump !== null && nowMs - this.bump.startMs < this.bump.durationMs;
-    for (const item of this.miniSession.desk.items) {
+    const blockerSet = new Set(bumpActive && this.bump ? this.bump.blockerItemIds : []);
+
+    for (const item of sortMiniItemsForPaint(this.miniSession.desk.items)) {
+      const isFloating = this.miniSession.floatingIds.has(item.id);
       drawDeskItemTile(ctx, art, miniLayout, item, {
-        isFloating: this.miniSession.floatingIds.has(item.id),
+        isFloating,
         isPressed: false,
-        isShakingBlocker: bumpActive && this.bump?.blockerItemId === item.id,
-        bump: this.bump,
+        isHighlightedBlocker: blockerSet.has(item.id),
+        isHinted: false,
+        bump: bumpActive ? this.bump : null,
+        shuffleProgress: 0,
         nowMs,
         reducedMotion,
       });
 
-      const pt = getGridCellCenter(miniLayout, item.col, item.row);
+      const pt = getHalfGridCenter(miniLayout, item.hx, item.hy, item.layer);
+      const hitS = isFloating ? miniCell : miniCell - 8;
       hitRegions.push({
         id: `CHEAT_ITEM_${item.id}`,
-        x: pt.x - miniCell / 2,
-        y: pt.y - miniCell / 2,
-        w: miniCell,
-        h: miniCell,
+        x: pt.x - hitS / 2,
+        y: pt.y - hitS / 2,
+        w: hitS,
+        h: hitS,
       });
     }
   }
@@ -306,7 +296,7 @@ export class CheatsheetController {
 
     const target = this.miniSession.desk.items.find((i) => this.miniSession.floatingIds.has(i.id));
     if (!target) return;
-    const pt = getGridCellCenter(miniLayout, target.col, target.row);
+    const pt = getHalfGridCenter(miniLayout, target.hx, target.hy, target.layer);
     drawCatPawOverlay(ctx, art, {
       visible: true,
       targetX: pt.x + 6,
@@ -349,14 +339,6 @@ export class CheatsheetController {
     };
 
     this.renderMiniBoardItems(ctx, art, miniLayout, nowMs, reducedMotion, hitRegions);
-    drawBlockedRayOverlay(
-      ctx,
-      miniLayout,
-      this.bump,
-      this.bumpOrigin.col,
-      this.bumpOrigin.row,
-      nowMs,
-    );
     drawMiniThreeSlotTray(ctx, art, cardX, cardY + 314, cardW, this.miniSession);
     this.renderFooterOrPawHint(
       ctx,

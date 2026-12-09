@@ -6,6 +6,7 @@ import {
   resolveDualSlotLoad,
   wrapSaveEnvelope,
 } from "../../core/save";
+import { CozyBgmSequencer } from "../audio/bgm-sequencer";
 import { type MinimalAudioContext, synthesizeFoleyCue } from "../audio/foley-synth";
 import type {
   IPlatformAdapter,
@@ -81,6 +82,7 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
   private readonly config: WeChatAdapterConfig;
   private rewardedAdSingleton: WxRewardedVideoAd | null = null;
   private audioCtx: MinimalAudioContext | null = null;
+  private readonly bgm = new CozyBgmSequencer();
   private cachedSave: SaveV2 | null = null;
   private lastVibrateMs = -1000;
   private currentSeq = 0;
@@ -115,6 +117,9 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
 
   public writeSave(save: Readonly<SaveV2>): boolean {
     this.cachedSave = save;
+    if (!save.bgmEnabled) {
+      this.bgm.silence(this.audioCtx);
+    }
     if (typeof wx === "undefined") return false;
     this.currentSeq += 1;
     const targetKey = this.currentSeq % 2 === 1 ? SAVE_SLOT_A_KEY : SAVE_SLOT_B_KEY;
@@ -180,14 +185,41 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public playCue(cueId: AudioCueId, comboStep = 0): void {
-    if (typeof wx === "undefined" || !this.loadSave().soundEnabled) return;
+  private ensureAudioContext(): MinimalAudioContext | null {
+    if (typeof wx === "undefined") return null;
     try {
       if (!this.audioCtx && wx.createWebAudioContext) {
         this.audioCtx = wx.createWebAudioContext();
       }
-      if (this.audioCtx) {
-        synthesizeFoleyCue(this.audioCtx, cueId, comboStep);
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  public unlockAudio(): void {
+    const ctx = this.ensureAudioContext();
+    if (ctx?.state === "suspended" && ctx.resume) {
+      try {
+        void ctx.resume();
+      } catch {
+        // Ignore resume error
+      }
+    }
+  }
+
+  public pumpBgm(ducked: boolean): void {
+    const save = this.loadSave();
+    const ctx = save.bgmEnabled ? this.ensureAudioContext() : this.audioCtx;
+    this.bgm.pump(ctx, save.bgmEnabled, ducked);
+  }
+
+  public playCue(cueId: AudioCueId, comboStep = 0): void {
+    if (typeof wx === "undefined" || !this.loadSave().soundEnabled) return;
+    try {
+      const ctx = this.ensureAudioContext();
+      if (ctx) {
+        synthesizeFoleyCue(ctx, cueId, comboStep);
       }
     } catch {
       // Ignore audio errors on muted/restricted devices

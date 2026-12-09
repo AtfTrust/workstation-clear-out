@@ -10,8 +10,8 @@ const AsciiLevelSchema = z
   .object({
     id: z.string().min(4),
     index: z.number().int().min(0).max(17),
-    day: z.enum(["mon", "tue"]),
-    clock: z.string().regex(/^\d{2}:\d{2}$/),
+    chapter: z.union([z.literal(1), z.literal(2)]),
+    stageNumber: z.number().int().min(1).max(18),
     title: z.string().min(1).max(8),
     adProtected: z.boolean(),
     tutorialMode: z
@@ -19,14 +19,18 @@ const AsciiLevelSchema = z
       .optional(),
     cols: z.number().int().min(3).max(6),
     rows: z.number().int().min(3).max(8),
-    layout: z.array(z.string().min(1)).min(3),
+    layers: z
+      .array(z.array(z.string().min(1)).min(2))
+      .min(1)
+      .max(6),
     legend: z.record(z.string().length(1), ItemIdSchema),
     difficultyBand: z.object({
       minBotWinRate: z.number().min(0).max(1),
       maxBotWinRate: z.number().min(0).max(1),
     }),
   })
-  .refine((lvl) => (lvl.index <= 3 ? lvl.adProtected === true : true));
+  .refine((lvl) => (lvl.index <= 3 ? lvl.adProtected === true : true))
+  .refine((lvl) => lvl.stageNumber === lvl.index + 1);
 
 const TrinketSchema = z.object({
   id: ItemIdSchema,
@@ -41,23 +45,33 @@ const TrinketSchema = z.object({
   }),
 });
 
+function verifyNoUnusedLegendKeys(lvl: AsciiLevelConfig): void {
+  const desk = parseAsciiLevel(lvl);
+  const activeTypes = new Set(desk.items.map((i) => i.itemType));
+  for (const [k, itemType] of Object.entries(lvl.legend)) {
+    if (!activeTypes.has(itemType)) {
+      throw new Error(`Level ${lvl.id}: unused legend key "${k}" -> "${itemType}"`);
+    }
+  }
+}
+
 function main(): void {
   const root = process.cwd();
-  const mon = z
+  const ch1 = z
     .array(AsciiLevelSchema)
     .length(9)
     .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/levels/mon.json"), "utf8")));
-  const tue = z
+  const ch2 = z
     .array(AsciiLevelSchema)
     .length(9)
     .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/levels/tue.json"), "utf8")));
 
-  const allLevels = [...mon, ...tue] as unknown as AsciiLevelConfig[];
+  const allLevels = [...ch1, ...ch2] as unknown as AsciiLevelConfig[];
   allLevels.forEach((lvl, idx) => {
     if (lvl.index !== idx) {
       throw new Error(`Expected level index ${idx}, got ${lvl.index} (${lvl.id})`);
     }
-    parseAsciiLevel(lvl);
+    verifyNoUnusedLegendKeys(lvl);
   });
 
   const trinkets = z
@@ -66,7 +80,7 @@ function main(): void {
     .parse(JSON.parse(fs.readFileSync(path.join(root, "assets/configs/trinkets.json"), "utf8")));
 
   process.stdout.write(
-    `[schema:validate] PASS — ${allLevels.length} ASCII levels & ${trinkets.length} trinkets validated.\n`,
+    `[schema:validate] PASS — ${allLevels.length} multi-layer Match-3 levels & ${trinkets.length} trinkets validated.\n`,
   );
 }
 

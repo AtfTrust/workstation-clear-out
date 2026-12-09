@@ -83,9 +83,12 @@ function bootWeChatGame(): void {
   wx.onTouchCancel?.(() => app.handlePointerCancel());
   wx.onWindowResize?.(() => syncCanvasBuffer());
 
-  wx.onShareAppMessage?.(() => ({
-    title: copy.shareTemplate.replace("{day}", "周一").replace("{clock}", "三点"),
-  }));
+  wx.onShareAppMessage?.(() => {
+    const stageNum = Math.max(1, app.getSession().config.stageNumber || 1);
+    return {
+      title: copy.shareTemplate.replace("{stage}", String(stageNum)),
+    };
+  });
 
   let paused = false;
   wx.onHide?.(() => {

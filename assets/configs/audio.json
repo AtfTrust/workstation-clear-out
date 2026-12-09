@@ -1,16 +1,19 @@
 [
-  { "cueId": "tap_float", "baseFreqHz": 540, "durationMs": 45, "timbre": "wood" },
-  { "cueId": "blocked_wood", "baseFreqHz": 140, "durationMs": 110, "timbre": "wood" },
+  { "cueId": "tap_float", "baseFreqHz": 560, "durationMs": 45, "timbre": "wood" },
+  { "cueId": "blocked_wood", "baseFreqHz": 145, "durationMs": 110, "timbre": "wood" },
   { "cueId": "slide_cloth", "baseFreqHz": 1200, "durationMs": 95, "timbre": "soft" },
   { "cueId": "land_ceramic", "baseFreqHz": 960, "durationMs": 80, "timbre": "ceramic" },
   { "cueId": "land_soft", "baseFreqHz": 580, "durationMs": 60, "timbre": "soft" },
   { "cueId": "land_click", "baseFreqHz": 720, "durationMs": 48, "timbre": "click" },
   { "cueId": "land_tin", "baseFreqHz": 910, "durationMs": 65, "timbre": "tin" },
-  { "cueId": "match_drawer", "baseFreqHz": 523, "durationMs": 220, "timbre": "wood" },
+  { "cueId": "match_drawer", "baseFreqHz": 523, "durationMs": 260, "timbre": "chime" },
   { "cueId": "sticky_peel", "baseFreqHz": 2600, "durationMs": 85, "timbre": "soft" },
   { "cueId": "cat_pat", "baseFreqHz": 720, "durationMs": 90, "timbre": "soft" },
   { "cueId": "cat_purr", "baseFreqHz": 480, "durationMs": 240, "timbre": "chime" },
   { "cueId": "box_warn", "baseFreqHz": 155, "durationMs": 210, "timbre": "wood" },
-  { "cueId": "clock_tick", "baseFreqHz": 620, "durationMs": 140, "timbre": "click" },
-  { "cueId": "clock_out", "baseFreqHz": 784, "durationMs": 520, "timbre": "chime" }
+  { "cueId": "shuffle_cards", "baseFreqHz": 680, "durationMs": 280, "timbre": "soft" },
+  { "cueId": "hint_sparkle", "baseFreqHz": 1318, "durationMs": 220, "timbre": "chime" },
+  { "cueId": "undo_pop", "baseFreqHz": 640, "durationMs": 110, "timbre": "wood" },
+  { "cueId": "clock_tick", "baseFreqHz": 659, "durationMs": 320, "timbre": "chime" },
+  { "cueId": "clock_out", "baseFreqHz": 784, "durationMs": 560, "timbre": "chime" }
 ]

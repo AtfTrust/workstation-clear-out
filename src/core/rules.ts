@@ -1,25 +1,15 @@
-import type { DeskObstacle, DeskState, SlideDirection } from "../configs/types";
+import type { DeskItem, DeskObstacle, DeskState, ItemId } from "../configs/types";
+import { SeededPRNG } from "./prng/seeded-prng";
 
-export interface GridPoint {
-  readonly col: number;
-  readonly row: number;
+export interface PickEvaluation {
+  readonly canPick: boolean;
+  readonly blockerItemIds: readonly string[];
+  readonly blockerObstacleIds: readonly string[];
 }
 
-export interface SlideEvaluation {
-  readonly canSlide: boolean;
-  readonly rayCells: readonly GridPoint[];
-  readonly freeSteps: number;
-  readonly blockerItemId: string | null;
-  readonly blockerObstacleId: string | null;
-  readonly blockerCell: GridPoint | null;
+export function doFootprintsOverlap(ax: number, ay: number, bx: number, by: number): boolean {
+  return Math.abs(ax - bx) <= 1 && Math.abs(ay - by) <= 1;
 }
-
-const DIR_DELTA: Readonly<Record<SlideDirection, GridPoint>> = {
-  UP: { col: 0, row: -1 },
-  DOWN: { col: 0, row: 1 },
-  LEFT: { col: -1, row: 0 },
-  RIGHT: { col: 1, row: 0 },
-};
 
 export function isObstacleBlocking(obstacle: DeskObstacle): boolean {
   if (obstacle.kind === "sleeping_cat") {
@@ -28,88 +18,59 @@ export function isObstacleBlocking(obstacle: DeskObstacle): boolean {
   return true;
 }
 
-function findOccupantAt(
-  desk: DeskState,
-  col: number,
-  row: number,
-): { readonly itemId: string | null; readonly obstacleId: string | null } | null {
-  for (const item of desk.items) {
-    if (item.col === col && item.row === row) {
-      return { itemId: item.id, obstacleId: null };
-    }
-  }
-  for (const obs of desk.obstacles) {
-    if (obs.col === col && obs.row === row && isObstacleBlocking(obs)) {
-      return { itemId: null, obstacleId: obs.id };
-    }
-  }
-  return null;
-}
-
-export function evaluateItemSlide(desk: DeskState, itemId: string): SlideEvaluation {
+export function evaluateItemPick(desk: DeskState, itemId: string): PickEvaluation {
   const target = desk.items.find((item) => item.id === itemId);
   if (!target) {
-    return {
-      canSlide: false,
-      rayCells: [],
-      freeSteps: 0,
-      blockerItemId: null,
-      blockerObstacleId: null,
-      blockerCell: null,
-    };
+    return { canPick: false, blockerItemIds: [], blockerObstacleIds: [] };
   }
 
-  const delta = DIR_DELTA[target.direction];
-  const rayCells: GridPoint[] = [];
-  let col = target.col + delta.col;
-  let row = target.row + delta.row;
-
-  while (col >= 0 && col < desk.cols && row >= 0 && row < desk.rows) {
-    const occupant = findOccupantAt(desk, col, row);
-    if (occupant) {
-      return {
-        canSlide: false,
-        rayCells,
-        freeSteps: rayCells.length,
-        blockerItemId: occupant.itemId,
-        blockerObstacleId: occupant.obstacleId,
-        blockerCell: { col, row },
-      };
+  const blockerItemIds: string[] = [];
+  for (const other of desk.items) {
+    if (
+      other.layer > target.layer &&
+      doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)
+    ) {
+      blockerItemIds.push(other.id);
     }
-    rayCells.push({ col, row });
-    col += delta.col;
-    row += delta.row;
+  }
+
+  const blockerObstacleIds: string[] = [];
+  for (const obs of desk.obstacles) {
+    if (
+      obs.layer > target.layer &&
+      isObstacleBlocking(obs) &&
+      doFootprintsOverlap(obs.hx, obs.hy, target.hx, target.hy)
+    ) {
+      blockerObstacleIds.push(obs.id);
+    }
   }
 
   return {
-    canSlide: true,
-    rayCells,
-    freeSteps: rayCells.length + 1,
-    blockerItemId: null,
-    blockerObstacleId: null,
-    blockerCell: null,
+    canPick: blockerItemIds.length === 0 && blockerObstacleIds.length === 0,
+    blockerItemIds,
+    blockerObstacleIds,
   };
 }
 
 export function listFloatingItemIds(desk: DeskState): string[] {
-  const floating: string[] = [];
+  const uncovered: string[] = [];
   for (const item of desk.items) {
-    if (evaluateItemSlide(desk, item.id).canSlide) {
-      floating.push(item.id);
+    if (evaluateItemPick(desk, item.id).canPick) {
+      uncovered.push(item.id);
     }
   }
-  return floating;
+  return uncovered;
 }
 
 export function revealFloatingStickyNotes(desk: DeskState): {
   readonly desk: DeskState;
   readonly peeledItemIds: readonly string[];
 } {
-  const floatingSet = new Set(listFloatingItemIds(desk));
+  const uncoveredSet = new Set(listFloatingItemIds(desk));
   const peeledItemIds: string[] = [];
 
   for (const item of desk.items) {
-    if (item.stickyCovered && floatingSet.has(item.id)) {
+    if (item.stickyCovered && uncoveredSet.has(item.id)) {
       peeledItemIds.push(item.id);
     }
   }
@@ -154,4 +115,91 @@ export function decrementSleepingCats(desk: DeskState): {
     desk: { ...desk, obstacles: nextObstacles },
     wokenCatIds,
   };
+}
+
+export function shuffleDeskItems(desk: DeskState, seed: number): DeskState {
+  if (desk.items.length <= 1) {
+    return desk;
+  }
+  const prng = new SeededPRNG(seed >>> 0);
+  const shuffledTypes = prng.shuffle(desk.items.map((item) => item.itemType));
+  const nextItems: DeskItem[] = desk.items.map((item, idx) => ({
+    ...item,
+    itemType: shuffledTypes[idx] ?? item.itemType,
+  }));
+  return { ...desk, items: nextItems };
+}
+
+function groupUncoveredByType(
+  desk: DeskState,
+  floatingIds: ReadonlySet<string>,
+): Map<ItemId, DeskItem[]> {
+  const byType = new Map<ItemId, DeskItem[]>();
+  for (const item of desk.items) {
+    if (!floatingIds.has(item.id)) continue;
+    const list = byType.get(item.itemType) ?? [];
+    list.push(item);
+    byType.set(item.itemType, list);
+  }
+  return byType;
+}
+
+function countTrayByType(trayTypes: readonly ItemId[]): Map<ItemId, number> {
+  const counts = new Map<ItemId, number>();
+  for (const itemType of trayTypes) {
+    counts.set(itemType, (counts.get(itemType) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function findTrayAssistedHint(
+  byType: ReadonlyMap<ItemId, DeskItem[]>,
+  trayCounts: ReadonlyMap<ItemId, number>,
+): readonly string[] | null {
+  for (const [itemType, list] of byType.entries()) {
+    if ((trayCounts.get(itemType) ?? 0) >= 2 && list[0]) {
+      return [list[0].id];
+    }
+  }
+  for (const [itemType, list] of byType.entries()) {
+    if ((trayCounts.get(itemType) ?? 0) === 1 && list.length >= 2) {
+      return list.slice(0, 2).map((i) => i.id);
+    }
+  }
+  return null;
+}
+
+function findSurfaceHint(
+  desk: DeskState,
+  floatingIds: ReadonlySet<string>,
+  byType: ReadonlyMap<ItemId, DeskItem[]>,
+  trayCounts: ReadonlyMap<ItemId, number>,
+): readonly string[] {
+  for (const list of byType.values()) {
+    if (list.length >= 3) {
+      return list.slice(0, 3).map((i) => i.id);
+    }
+  }
+  for (const [itemType, list] of byType.entries()) {
+    if ((trayCounts.get(itemType) ?? 0) === 1 && list[0]) {
+      return [list[0].id];
+    }
+  }
+  const topUncovered = desk.items
+    .filter((i) => floatingIds.has(i.id))
+    .sort((a, b) => b.layer - a.layer);
+  return topUncovered[0] ? [topUncovered[0].id] : [];
+}
+
+export function findSmartHintItemIds(
+  desk: DeskState,
+  floatingIds: ReadonlySet<string>,
+  trayTypes: readonly ItemId[],
+): readonly string[] {
+  const byType = groupUncoveredByType(desk, floatingIds);
+  const trayCounts = countTrayByType(trayTypes);
+  return (
+    findTrayAssistedHint(byType, trayCounts) ??
+    findSurfaceHint(desk, floatingIds, byType, trayCounts)
+  );
 }

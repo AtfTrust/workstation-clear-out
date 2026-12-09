@@ -28,6 +28,10 @@ export interface ArtRegistry {
   isCatReady(): boolean;
 }
 
+interface InlineAssetGlobal {
+  readonly __WCO_INLINE_IMAGES__?: Readonly<Record<string, string>>;
+}
+
 const ITEM_INDEX_MAP: ReadonlyMap<ItemId, number> = new Map(
   ALL_ITEM_IDS.map((id, idx) => [id, idx]),
 );
@@ -62,12 +66,13 @@ export function loadArtRegistry(imageFactory: () => ImageLike, basePath = "image
   let homeReady = false;
   let itemsReady = false;
   let catReady = false;
+  const inlineMap = (globalThis as unknown as InlineAssetGlobal).__WCO_INLINE_IMAGES__;
 
   const loadOne = (file: string, onDone: () => void): ImageLike => {
     const img = imageFactory();
     img.onload = onDone;
     img.onerror = () => {};
-    img.src = `${basePath}/${file}`;
+    img.src = inlineMap?.[file] ?? `${basePath}/${file}`;
     return img;
   };
 
@@ -89,9 +94,9 @@ export function loadArtRegistry(imageFactory: () => ImageLike, basePath = "image
     homeBg,
     itemsAtlas,
     catAtlas,
-    isDeskBgReady: () => deskReady && deskBg.width > 0,
-    isHomeBgReady: () => homeReady && homeBg.width > 0,
-    isItemsReady: () => itemsReady && itemsAtlas.width > 0,
-    isCatReady: () => catReady && catAtlas.width > 0,
+    isDeskBgReady: () => (deskReady || deskBg.complete === true) && deskBg.width > 0,
+    isHomeBgReady: () => (homeReady || homeBg.complete === true) && homeBg.width > 0,
+    isItemsReady: () => (itemsReady || itemsAtlas.complete === true) && itemsAtlas.width > 0,
+    isCatReady: () => (catReady || catAtlas.complete === true) && catAtlas.width > 0,
   };
 }

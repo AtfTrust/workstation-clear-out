@@ -1,6 +1,6 @@
 import type { DeskItem } from "../configs/types";
 import type { SessionState } from "../core/session-reducer";
-import { type StageLayout, getGridCellCenter } from "../render/layout";
+import { type StageLayout, getHalfGridCenter } from "../render/layout";
 import type { CatPawActorState } from "../render/tray-and-cat-painter";
 
 export class TutorialDirector {
@@ -29,15 +29,16 @@ export class TutorialDirector {
 
   public notifyBlockedTap(
     session: SessionState,
-    blockerItemId: string | null,
+    blockerItemIds: readonly string[],
     nowMs: number,
   ): void {
     this.lastPlayerActionMs = nowMs;
-    if (!blockerItemId) return;
+    const firstId = blockerItemIds[0];
+    if (!firstId) return;
     if (session.config.tutorialMode === "blocker_lesson" || session.config.index <= 2) {
-      const target = resolveUltimateFloatingBlocker(session, blockerItemId);
-      this.pointedBlockerId = target?.id ?? blockerItemId;
-      this.pointBlockerUntilMs = nowMs + 2800;
+      const target = resolveUncoveredUpperBlocker(session, blockerItemIds);
+      this.pointedBlockerId = target?.id ?? firstId;
+      this.pointBlockerUntilMs = nowMs + 2600;
     }
   }
 
@@ -86,7 +87,7 @@ export class TutorialDirector {
       const cup0 = session.desk.items[0];
       const elapsed = nowMs - this.levelStartMs;
       if (cup0 && elapsed >= 220) {
-        const pt = getGridCellCenter(layout, cup0.col, cup0.row);
+        const pt = getHalfGridCenter(layout, cup0.hx, cup0.hy, cup0.layer);
         const press = Math.max(0, Math.min(1, (elapsed - 480) / 260));
         return { visible: true, targetX: pt.x, targetY: pt.y, pressProgress: press };
       }
@@ -135,7 +136,7 @@ function buildHoverPaw(
   nowMs: number,
   reducedMotion: boolean,
 ): CatPawActorState {
-  const pt = getGridCellCenter(layout, item.col, item.row);
+  const pt = getHalfGridCenter(layout, item.hx, item.hy, item.layer);
   const wave = reducedMotion ? 0 : (Math.sin(nowMs * 0.007) + 1) * 0.3;
   return {
     visible: true,
@@ -145,15 +146,15 @@ function buildHoverPaw(
   };
 }
 
-function resolveUltimateFloatingBlocker(
+function resolveUncoveredUpperBlocker(
   session: SessionState,
-  startItemId: string,
+  blockerIds: readonly string[],
 ): DeskItem | null {
-  const floatingItem = session.desk.items.find(
-    (item) => item.id === startItemId && session.floatingIds.has(item.id),
+  const blockerSet = new Set(blockerIds);
+  const directUncovered = session.desk.items.find(
+    (item) => blockerSet.has(item.id) && session.floatingIds.has(item.id),
   );
-  if (floatingItem) return floatingItem;
+  if (directUncovered) return directUncovered;
 
-  const anyFloating = session.desk.items.find((item) => session.floatingIds.has(item.id));
-  return anyFloating ?? null;
+  return session.desk.items.find((item) => session.floatingIds.has(item.id)) ?? null;
 }

@@ -1,8 +1,61 @@
 import { describe, expect, it } from "vitest";
 import { SAVE_SLOT_A_KEY } from "../src/core/save";
+import { CozyBgmSequencer } from "../src/infra/audio/bgm-sequencer";
+import { type MinimalAudioContext, synthesizeFoleyCue } from "../src/infra/audio/foley-synth";
 import { MockPlatformAdapter } from "../src/infra/mock/mock-platform-adapter";
 
-describe("Platform adapter compliance & high availability", () => {
+function createFakeAudioContext(): {
+  readonly ctx: MinimalAudioContext;
+  readonly startedOscCount: () => number;
+} {
+  let oscCount = 0;
+  let now = 0.5;
+  const dummyParam = {
+    setValueAtTime: () => {},
+    exponentialRampToValueAtTime: () => {},
+    linearRampToValueAtTime: () => {},
+  };
+  const dummyNode = { connect: () => {} };
+  const ctx: MinimalAudioContext = {
+    get currentTime() {
+      return now;
+    },
+    sampleRate: 22050,
+    state: "running",
+    destination: dummyNode,
+    createOscillator: () => ({
+      type: "sine",
+      frequency: dummyParam,
+      connect: () => {},
+      start: () => {
+        oscCount += 1;
+        now += 0.001;
+      },
+      stop: () => {},
+    }),
+    createGain: () => ({
+      gain: dummyParam,
+      connect: () => {},
+    }),
+    createBiquadFilter: () => ({
+      type: "bandpass",
+      frequency: dummyParam,
+      connect: () => {},
+    }),
+    createBuffer: (_c, len) => ({
+      getChannelData: () => new Float32Array(len),
+    }),
+    createBufferSource: () => ({
+      buffer: null,
+      connect: () => {},
+      start: () => {},
+      stop: () => {},
+    }),
+  };
+  return { ctx, startedOscCount: () => oscCount };
+}
+
+describe("Platform adapter compliance, BGM sequencer & Match-3 SFX", () => {
   it("enforces single ad singleton, zero listener leaks, and 1/day free no-fill fallback", async () => {
     const adapter = new MockPlatformAdapter({ simulateAdMode: "COMPLETE" });
     const first = await adapter.requestRewardedAd("2026-12-09");
@@ -26,13 +79,12 @@ describe("Platform adapter compliance & high availability", () => {
     expect(nextDayRescue).toEqual({ granted: true, source: "NO_FILL_FREE_FALLBACK" });
   });
 
-  it("alternates A/B dual save slots and throttles haptic vibration", () => {
+  it("alternates A/B dual save slots, throttles haptics, and tracks BGM unlock/mute", () => {
     const adapter = new MockPlatformAdapter();
     const s0 = adapter.loadSave();
     adapter.writeSave({ ...s0, unlockedLevelIndex: 2 });
     adapter.writeSave({ ...s0, unlockedLevelIndex: 4 });
 
-    // Corrupt slot A (seq 1) -> should still load slot B (seq 2, unlockedLevelIndex 4)!
     adapter.injectRawKey(SAVE_SLOT_A_KEY, "bad_payload");
     expect(adapter.loadSave().unlockedLevelIndex).toBe(4);
 
@@ -40,5 +92,29 @@ describe("Platform adapter compliance & high availability", () => {
     expect(adapter.vibrateLight(1030)).toBe(false);
     expect(adapter.vibrateLight(1120)).toBe(true);
     expect(adapter.getVibrateTriggeredCount()).toBe(2);
+
+    adapter.pumpBgm(false);
+    expect(adapter.isBgmRunning()).toBe(false);
+    adapter.unlockAudio();
+    adapter.pumpBgm(false);
+    expect(adapter.isBgmRunning()).toBe(true);
+    adapter.writeSave({ ...adapter.loadSave(), bgmEnabled: false });
+    expect(adapter.isBgmRunning()).toBe(false);
+  });
+
+  it("synthesizes cozy BGM bars and rising-combo Match-3 SFX without errors", () => {
+    const fake = createFakeAudioContext();
+    const bgm = new CozyBgmSequencer();
+    bgm.pump(fake.ctx, true, false);
+    expect(fake.startedOscCount()).toBeGreaterThan(3);
+    bgm.pump(fake.ctx, false, false);
+
+    const beforeSfx = fake.startedOscCount();
+    synthesizeFoleyCue(fake.ctx, "match_drawer", 3);
+    synthesizeFoleyCue(fake.ctx, "shuffle_cards");
+    synthesizeFoleyCue(fake.ctx, "hint_sparkle");
+    synthesizeFoleyCue(fake.ctx, "undo_pop");
+    synthesizeFoleyCue(fake.ctx, "clock_tick");
+    expect(fake.startedOscCount()).toBeGreaterThan(beforeSfx + 8);
   });
 });

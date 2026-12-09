@@ -24,9 +24,12 @@ const FORBIDDEN_TOKENS = [
 const BUTTON_KEYS: ReadonlyArray<keyof CopyCatalog> = [
   "startWork",
   "dailyDesk",
+  "nextStage",
   "rewindThree",
   "restartNow",
   "undoLabel",
+  "shuffleLabel",
+  "hintLabel",
   "resumeWork",
   "howToPlay",
   "backToDesk",

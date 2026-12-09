@@ -1,5 +1,6 @@
 import type { AsciiLevelConfig, DeskItem, ItemId } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
+import { doFootprintsOverlap } from "./rules";
 import { type SessionState, createInitialSession, reduceSession } from "./session-reducer";
 
 export interface SolverResult {
@@ -38,36 +39,40 @@ function buildStateKey(state: SessionState, indexById: ReadonlyMap<string, numbe
   return `${maskHi.toString(36)}:${maskLo.toString(36)}:${trayKey}:${catKey}`;
 }
 
-function scoreCandidateMove(state: SessionState, item: DeskItem): number {
-  let countInTray = 0;
+function countTypeInTray(state: SessionState, itemType: ItemId): number {
+  let count = 0;
   for (const slot of state.tray) {
-    if (slot.itemType === item.itemType) countInTray += 1;
+    if (slot.itemType === itemType) count += 1;
   }
-  if (countInTray === 2) return 1000;
+  return count;
+}
 
+function scoreBoardNeighbors(state: SessionState, item: DeskItem): number {
   let unblocksCount = 0;
+  let uncoveredSameType = 0;
   for (const other of state.desk.items) {
     if (other.id === item.id) continue;
-    const sameRow = other.row === item.row;
-    const sameCol = other.col === item.col;
-    if (sameRow || sameCol) unblocksCount += 1;
+    if (item.layer > other.layer && doFootprintsOverlap(item.hx, item.hy, other.hx, other.hy)) {
+      unblocksCount += 1;
+    }
+    if (other.itemType === item.itemType && state.floatingIds.has(other.id)) {
+      uncoveredSameType += 1;
+    }
   }
+  return uncoveredSameType * 45 + unblocksCount * 22;
+}
 
-  return countInTray * 120 + unblocksCount * 15;
+function scoreCandidateMove(state: SessionState, item: DeskItem): number {
+  const countInTray = countTypeInTray(state, item.itemType);
+  if (countInTray === 2) return 1000;
+  return countInTray * 140 + scoreBoardNeighbors(state, item) + item.layer * 8;
 }
 
 function orderedCandidates(state: SessionState): DeskItem[] {
   const floating = state.desk.items.filter((item) => state.floatingIds.has(item.id));
   floating.sort((a, b) => scoreCandidateMove(state, b) - scoreCandidateMove(state, a));
 
-  const instantFinish = floating.find((item) => {
-    let c = 0;
-    for (const s of state.tray) {
-      if (s.itemType === item.itemType) c += 1;
-    }
-    return c === 2;
-  });
-
+  const instantFinish = floating.find((item) => countTypeInTray(state, item.itemType) === 2);
   return instantFinish ? [instantFinish] : floating;
 }
 
@@ -99,7 +104,7 @@ function searchDfsSolution(
   return false;
 }
 
-export function solveLevel(config: AsciiLevelConfig, maxVisited = 45_000): SolverResult {
+export function solveLevel(config: AsciiLevelConfig, maxVisited = 55_000): SolverResult {
   const initial = createInitialSession(config);
   const indexById = new Map<string, number>();
   initial.desk.items.forEach((item, idx) => {
@@ -133,7 +138,7 @@ function pickCasualBotMove(state: SessionState, prng: SeededPRNG): DeskItem | nu
   }
 
   const pairBuilders = floating.filter((item) => (trayCounts.get(item.itemType) ?? 0) === 1);
-  if (pairBuilders.length > 0 && state.tray.length >= 3 && prng.nextFloat() < 0.58) {
+  if (pairBuilders.length > 0 && state.tray.length >= 2 && prng.nextFloat() < 0.56) {
     return prng.pick(pairBuilders);
   }
 
@@ -143,7 +148,7 @@ function pickCasualBotMove(state: SessionState, prng: SeededPRNG): DeskItem | nu
 function runSingleBotSimulation(initial: SessionState, seed: number): SessionState {
   const prng = new SeededPRNG(seed);
   let session = initial;
-  for (let guard = 0; guard < 120 && session.phase === "PLAYING"; guard += 1) {
+  for (let guard = 0; guard < 140 && session.phase === "PLAYING"; guard += 1) {
     const chosen = pickCasualBotMove(session, prng);
     if (!chosen) break;
     session = reduceSession(session, { type: "TAP_ITEM", itemId: chosen.id }).state;

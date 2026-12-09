@@ -38,7 +38,7 @@ function writeWeChatMetadata(wxDir: string): void {
   fs.writeFileSync(path.join(wxDir, "game.json"), `${JSON.stringify(gameJson, null, 2)}\n`);
 
   const projectConfig = {
-    description: "《工位清个空》v2.0 手绘动漫风单层收纳小游戏",
+    description: "《工位清个空》手绘水彩风桌面叠层三消微信小游戏",
     packOptions: {
       ignore: [],
       include: [],
@@ -82,7 +82,7 @@ function writeWebPreviewAssets(webDir: string): void {
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="工位清个空" />
   <link rel="manifest" href="./manifest.json" />
-  <title>工位清个空</title>
+  <title>工位清个空 · 桌面三消</title>
   <style>
     :root {
       color-scheme: light;
@@ -116,7 +116,7 @@ function writeWebPreviewAssets(webDir: string): void {
 </head>
 <body>
   <main id="stage-shell" aria-label="工位清个空游戏画布">
-    <canvas id="game-canvas" role="application" aria-label="工位清个空：点浮起的小物滑入收纳盒，三个同款即可收走"></canvas>
+    <canvas id="game-canvas" role="application" aria-label="工位清个空：点击亮起的小物凑齐三个同款消除"></canvas>
   </main>
   <script src="./app.js" defer></script>
 </body>

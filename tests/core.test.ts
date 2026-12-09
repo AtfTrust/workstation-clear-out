@@ -2,16 +2,22 @@ import { describe, expect, it } from "vitest";
 import trinketsJson from "../assets/configs/trinkets.json";
 import monLevelsJson from "../assets/levels/mon.json";
 import type { AsciiLevelConfig, TrinketConfig } from "../src/configs/types";
+import { buildConstructiveLevel } from "../src/core/constructive-builder";
 import { generateDailyDesk } from "../src/core/daily";
 import { parseAsciiLevel } from "../src/core/level-parser";
 import {
   applyLevelVictoryToSave,
   claimTrinketChoice,
-  getClockDisplayForIndex,
+  getStageProgressForIndex,
   movePlacedTrinket,
 } from "../src/core/meta";
 import { SeededPRNG } from "../src/core/prng/seeded-prng";
-import { evaluateItemSlide, listFloatingItemIds } from "../src/core/rules";
+import {
+  evaluateItemPick,
+  findSmartHintItemIds,
+  listFloatingItemIds,
+  shuffleDeskItems,
+} from "../src/core/rules";
 import { createDefaultSaveV2, resolveDualSlotLoad, wrapSaveEnvelope } from "../src/core/save";
 import {
   createInitialSession,
@@ -23,21 +29,24 @@ import {
 import { auditLevelDifficulty, solveLevel } from "../src/core/solver";
 import { insertIntoTray } from "../src/core/tray/tray-machine";
 
-const SAMPLE_TWIST_LEVEL: AsciiLevelConfig = {
-  id: "test-twist",
+const SAMPLE_STACK_LEVEL: AsciiLevelConfig = {
+  id: "test-stack",
   index: 0,
-  day: "tue",
-  clock: "09:00",
-  title: "测试桌",
+  chapter: 2,
+  stageNumber: 1,
+  title: "叠层测试",
   adProtected: false,
-  cols: 4,
+  cols: 3,
   rows: 3,
-  layout: ["A^ A^ A^ .", ". B>? Bv Z1", ". . Bv ."],
+  layers: [
+    ["A A .", ". B? .", "B . B"],
+    ["A .", ". Z1"],
+  ],
   legend: { A: "coffee_cup", B: "rubber_duck" },
   difficultyBand: { minBotWinRate: 0.1, maxBotWinRate: 1 },
 };
 
-describe("Core single-layer desk rules & reducer", () => {
+describe("Core arrow-free multi-layer Match-3 rules & reducer", () => {
   it("produces deterministic PRNG sequences", () => {
     const a = new SeededPRNG(20261209);
     const b = new SeededPRNG(20261209);
@@ -45,18 +54,18 @@ describe("Core single-layer desk rules & reducer", () => {
     expect(a.shuffle([1, 2, 3, 4, 5])).toEqual(b.shuffle([1, 2, 3, 4, 5]));
   });
 
-  it("evaluates single-layer ray blocking without multi-layer ambiguity", () => {
-    const mon1000 = (monLevelsJson as unknown as AsciiLevelConfig[])[1];
-    if (!mon1000) throw new Error("missing mon-1000");
-    const desk = parseAsciiLevel(mon1000);
-    const blocked = evaluateItemSlide(desk, "item_1_1");
-    expect(blocked.canSlide).toBe(false);
-    expect(blocked.blockerItemId).toBe("item_2_1");
+  it("evaluates half-grid multi-layer tile stacking without arrows", () => {
+    const stage02 = (monLevelsJson as unknown as AsciiLevelConfig[])[1];
+    if (!stage02) throw new Error("missing stage-02");
+    const desk = parseAsciiLevel(stage02);
+    const blocked = evaluateItemPick(desk, "item_0_0_0");
+    expect(blocked.canPick).toBe(false);
+    expect(blocked.blockerItemIds).toContain("item_1_1_1");
 
-    const floating = listFloatingItemIds(desk);
-    expect(floating).toContain("item_0_0");
-    expect(floating).toContain("item_1_2");
-    expect(floating).not.toContain("item_1_1");
+    const uncovered = listFloatingItemIds(desk);
+    expect(uncovered).toContain("item_1_1_1");
+    expect(uncovered).toContain("item_1_3_1");
+    expect(uncovered).not.toContain("item_0_0_0");
   });
 
   it("groups matching items in the 7-slot box and clears triplets immediately", () => {
@@ -70,55 +79,41 @@ describe("Core single-layer desk rules & reducer", () => {
     expect(third.slots.map((s) => s.itemId)).toEqual(["k1"]);
   });
 
-  it("wakes sleeping cats on triplet clears and auto-peels sticky notes when items float", () => {
-    let state = createInitialSession(SAMPLE_TWIST_LEVEL);
-    // item_1_1 (B>?) is blocked by item_2_1 (Bv) and cat Z1 at (3,1)
-    const coveredBefore = state.desk.items.find((i) => i.id === "item_1_1");
-    expect(coveredBefore?.stickyCovered).toBe(true);
+  it("wakes sleeping cats on triplet clears and auto-peels mystery sticky notes when uncovered", () => {
+    let state = createInitialSession(SAMPLE_STACK_LEVEL);
+    expect(state.desk.items.find((i) => i.id === "item_0_2_2")?.stickyCovered).toBe(true);
 
-    // Clear 3 coffee cups -> Z1 cat wakes up!
-    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_0" }).state;
-    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_1_0" }).state;
-    const clearOut = reduceSession(state, { type: "TAP_ITEM", itemId: "item_2_0" });
+    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_1_1_1" }).state;
+    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_0_0" }).state;
+    const clearOut = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_2_0" });
     state = clearOut.state;
     expect(clearOut.events.some((e) => e.type === "CAT_WOKE")).toBe(true);
+    expect(clearOut.events.some((e) => e.type === "STICKY_PEELED")).toBe(true);
+    expect(state.desk.items.find((i) => i.id === "item_0_2_2")?.stickyCovered).toBe(false);
 
-    // Now clear item_2_2 (Bv) and item_2_1 (Bv) -> item_1_1 (B>?) floats right through woken cat cell and peels its sticky note!
-    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_2_2" }).state;
-    const peelOut = reduceSession(state, { type: "TAP_ITEM", itemId: "item_2_1" });
-    state = peelOut.state;
-    expect(peelOut.events.some((e) => e.type === "STICKY_PEELED")).toBe(true);
-    const uncovered = state.desk.items.find((i) => i.id === "item_1_1");
-    expect(uncovered?.stickyCovered).toBe(false);
+    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_0_4" }).state;
+    state = reduceSession(state, { type: "TAP_ITEM", itemId: "item_0_4_4" }).state;
+    expect(findAutoCatSwipeCandidate(state)?.id).toBe("item_0_2_2");
 
-    // Only 1 item left and 2 matching ducks in tray -> eligible for signature final cat swipe!
-    expect(findAutoCatSwipeCandidate(state)?.id).toBe("item_1_1");
     state = reduceSession(state, {
       type: "TAP_ITEM",
-      itemId: "item_1_1",
+      itemId: "item_0_2_2",
       swipedByCat: true,
     }).state;
     expect(state.phase).toBe("CLEARED");
   });
 
-  it("supports atomic UNDO, REWIND_THREE on box full, and exact action-log crash replay", () => {
+  it("supports UNDO, deterministic SHUFFLE, smart HINT, REWIND_THREE, and crash action-log replay", () => {
     const fillCfg: AsciiLevelConfig = {
       id: "test-full",
       index: 5,
-      day: "mon",
-      clock: "14:00",
+      chapter: 1,
+      stageNumber: 6,
       title: "满格测试",
       adProtected: false,
       cols: 4,
       rows: 6,
-      layout: [
-        "A< B< C< D>",
-        "E< F< G< .",
-        "A< B< C< D>",
-        "E< F< G< .",
-        "A< B< C< D>",
-        "E< F< G< .",
-      ],
+      layers: [["A B C D", "E F G .", "A B C D", "E F G .", "A B C D", "E F G ."]],
       legend: {
         A: "coffee_cup",
         B: "rubber_duck",
@@ -132,64 +127,141 @@ describe("Core single-layer desk rules & reducer", () => {
     };
 
     let s = createInitialSession(fillCfg);
-    const sevenDistinct = [
-      "item_0_0",
-      "item_0_1",
-      "item_1_0",
-      "item_1_1",
-      "item_2_0",
-      "item_2_1",
-      "item_3_0",
-    ];
 
-    // Note: row-wise unlock from left edge: tap (0,0), then (1,0), (2,0), (3,0), (0,1), (1,1), (2,1)
+    const initialHints = findSmartHintItemIds(s.desk, s.floatingIds, []);
+    expect(initialHints.length).toBe(3);
+
+    s = reduceSession(s, { type: "SHUFFLE", useFreeQuota: true }).state;
+    expect(s.freeShufflesRemaining).toBe(0);
+    const blockedShuffle = reduceSession(s, { type: "SHUFFLE", useFreeQuota: true });
+    expect(blockedShuffle.events).toEqual([]);
+    s = reduceSession(s, { type: "GRANT_AD_SHUFFLE", source: "COMPLETED" }).state;
+    expect(s.freeShufflesRemaining).toBe(1);
+
+    s = createInitialSession(fillCfg);
     const tapSeq = [
-      "item_0_0",
-      "item_1_0",
-      "item_2_0",
-      "item_3_0",
-      "item_0_1",
-      "item_1_1",
-      "item_2_1",
+      "item_0_0_0",
+      "item_0_2_0",
+      "item_0_4_0",
+      "item_0_6_0",
+      "item_0_0_2",
+      "item_0_2_2",
+      "item_0_4_2",
     ];
-    expect(sevenDistinct.length).toBe(7);
 
     for (const id of tapSeq.slice(0, 3)) {
       s = reduceSession(s, { type: "TAP_ITEM", itemId: id }).state;
     }
     expect(s.tray.length).toBe(3);
 
-    // Undo 1 move using free quota
+    const pairHints = findSmartHintItemIds(
+      s.desk,
+      s.floatingIds,
+      s.tray.map((t) => t.itemType),
+    );
+    expect(pairHints.length).toBe(2);
+
     s = reduceSession(s, { type: "UNDO", useFreeQuota: true }).state;
     expect(s.tray.length).toBe(2);
     expect(s.freeUndosRemaining).toBe(1);
 
-    // Re-tap item_2_0 and fill up to 7 slots -> BOX_FULL
     for (const id of tapSeq.slice(2)) {
       s = reduceSession(s, { type: "TAP_ITEM", itemId: id }).state;
     }
     expect(s.phase).toBe("BOX_FULL");
     expect(s.tray.length).toBe(7);
 
-    // Rewind 3 steps -> restores 3 items to desk, tray back to 4, phase PLAYING!
     s = reduceSession(s, { type: "REWIND_THREE", source: "COMPLETED" }).state;
     expect(s.phase).toBe("PLAYING");
     expect(s.tray.length).toBe(4);
 
-    // Replay from actionLog matches exact state!
+    s = reduceSession(s, { type: "SHUFFLE", useFreeQuota: true }).state;
     const replayed = replayActionLog(fillCfg, s.actionLog);
     expect(replayed.tray).toEqual(s.tray);
-    expect(replayed.desk.items.length).toBe(s.desk.items.length);
+    expect(replayed.desk.items.map((i) => i.itemType)).toEqual(s.desk.items.map((i) => i.itemType));
     expect(replayed.freeUndosRemaining).toBe(s.freeUndosRemaining);
+    expect(replayed.freeShufflesRemaining).toBe(s.freeShufflesRemaining);
   });
 
-  it("recovers from corrupted A/B save slots and migrates legacy v1 saves", () => {
-    const goodSave = { ...createDefaultSaveV2(), unlockedLevelIndex: 7 };
+  it("constructs 4-way and 5-way interleaved multi-layer pyramids and handles hint fallbacks", () => {
+    const overflow = buildConstructiveLevel({
+      id: "overflow",
+      index: 0,
+      chapter: 1,
+      stageNumber: 1,
+      title: "超限",
+      adProtected: true,
+      cols: 3,
+      rows: 3,
+      layerCount: 1,
+      triplets: 9,
+      typeCount: 3,
+      obstacles: [],
+      stickyCount: 0,
+      interleaveWidth: 1,
+      chainDepthBias: 0.5,
+      seed: 1,
+    });
+    expect(overflow).toBeNull();
+
+    for (const width of [1, 2, 4, 5]) {
+      for (const types of [2, 6]) {
+        const built = buildConstructiveLevel({
+          id: `cw-${width}-${types}`,
+          index: 10,
+          chapter: 2,
+          stageNumber: 11,
+          title: "构造",
+          adProtected: false,
+          cols: 5,
+          rows: 5,
+          layerCount: 3,
+          triplets: 10,
+          typeCount: types,
+          obstacles: ["Z2"],
+          stickyCount: 3,
+          interleaveWidth: width,
+          chainDepthBias: 0.8,
+          seed: 42 + width * 17 + types,
+        });
+        expect(built).not.toBeNull();
+        if (built) {
+          expect(solveLevel(built).solvable).toBe(true);
+        }
+      }
+    }
+
+    // Hint fallback when only 1 uncovered item matches 1 in tray vs 0 matching in tray
+    const tinyDesk = parseAsciiLevel({
+      id: "tiny",
+      index: 0,
+      chapter: 1,
+      stageNumber: 1,
+      title: "提示",
+      adProtected: true,
+      cols: 3,
+      rows: 3,
+      layers: [["A A A", "B B B", ". . ."]],
+      legend: { A: "coffee_cup", B: "keycap" },
+      difficultyBand: { minBotWinRate: 1, maxBotWinRate: 1 },
+    });
+    const singlePairHint = findSmartHintItemIds(tinyDesk, new Set(["item_0_0_0"]), ["coffee_cup"]);
+    expect(singlePairHint).toEqual(["item_0_0_0"]);
+    const topFallbackHint = findSmartHintItemIds(tinyDesk, new Set(["item_0_0_0"]), [
+      "rubber_duck",
+    ]);
+    expect(topFallbackHint).toEqual(["item_0_0_0"]);
+    expect(findSmartHintItemIds(tinyDesk, new Set(), [])).toEqual([]);
+  });
+
+  it("recovers from corrupted A/B save slots, preserves bgmEnabled, and migrates legacy v1 saves", () => {
+    const goodSave = { ...createDefaultSaveV2(), unlockedLevelIndex: 7, bgmEnabled: false };
     const slotA = wrapSaveEnvelope(goodSave, 3);
     const corruptedSlotB = "{corrupted_json!!!";
 
     const recovered = resolveDualSlotLoad(slotA, corruptedSlotB, "");
     expect(recovered.save.unlockedLevelIndex).toBe(7);
+    expect(recovered.save.bgmEnabled).toBe(false);
 
     const legacyV1 = JSON.stringify({
       schemaVersion: 1,
@@ -200,21 +272,22 @@ describe("Core single-layer desk rules & reducer", () => {
     expect(migrated.save.unlockedLevelIndex).toBe(5);
     expect(migrated.save.tutorialCompleted).toBe(true);
     expect(migrated.save.soundEnabled).toBe(false);
+    expect(migrated.save.bgmEnabled).toBe(false);
   });
 
-  it("generates deterministic, solver-verified Daily Desks and manages workstation trinkets", () => {
+  it("generates deterministic solver-verified Daily Challenges and milestone trinket rewards", () => {
     const d1 = generateDailyDesk("2026-12-09");
     const d2 = generateDailyDesk("2026-12-09");
-    expect(d1.config.layout).toEqual(d2.config.layout);
+    expect(d1.config.layers).toEqual(d2.config.layers);
     expect(solveLevel(d1.config).solvable).toBe(true);
 
     const levels = monLevelsJson as unknown as AsciiLevelConfig[];
     const trinkets = trinketsJson as unknown as TrinketConfig[];
-    const mon1700 = levels[8];
-    if (!mon1700) throw new Error("missing mon-1700");
+    const stage03 = levels[2];
+    if (!stage03) throw new Error("missing stage-03");
     let save = createDefaultSaveV2();
 
-    const vic = applyLevelVictoryToSave(save, mon1700, levels, trinkets, null, 24);
+    const vic = applyLevelVictoryToSave(save, stage03, levels, trinkets, null, 12);
     expect(vic.triggeredClockOut).toBe(true);
     expect(vic.nextSave.pendingTrinketChoices.length).toBe(3);
 
@@ -225,11 +298,10 @@ describe("Core single-layer desk rules & reducer", () => {
     save = movePlacedTrinket(save, chosen, 0.55, 0.7);
     const moved = save.placedTrinkets.find((t) => t.id === chosen);
     expect(moved).toEqual({ id: chosen, xRatio: 0.55, yRatio: 0.7 });
-    expect(getClockDisplayForIndex(levels, 3).clockText).toBe("12:00");
-    expect(getClockDisplayForIndex([], 0).dayLabel).toBe("周一");
-    expect(getClockDisplayForIndex(levels, 99).allCampaignFinished).toBe(true);
+    expect(getStageProgressForIndex(levels, 3, 3).stageNumber).toBe(4);
+    expect(getStageProgressForIndex([], 0).stageNumber).toBe(1);
+    expect(getStageProgressForIndex(levels, 99, 99).allCampaignFinished).toBe(true);
 
-    // Daily victory tracking
     const dailyVic1 = applyLevelVictoryToSave(save, d1.config, levels, trinkets, "2026-12-09", 30);
     const dailyVic2 = applyLevelVictoryToSave(
       dailyVic1.nextSave,
@@ -242,67 +314,87 @@ describe("Core single-layer desk rules & reducer", () => {
     expect(dailyVic2.nextSave.dailyBestStepsByDate["2026-12-09"]).toBe(27);
   });
 
-  it("audits level difficulty, validates parser invariants, and covers telemetry & save slots", () => {
+  it("audits level difficulty, validates parser invariants, and covers edge branches", () => {
     const levels = monLevelsJson as unknown as AsciiLevelConfig[];
-    const mon1400 = levels[5];
-    if (!mon1400) throw new Error("missing mon-1400");
+    const stage06 = levels[5];
+    if (!stage06) throw new Error("missing stage-06");
 
-    const audit = auditLevelDifficulty(mon1400, 30);
+    const audit = auditLevelDifficulty(stage06, 30);
     expect(audit.solvable).toBe(true);
     expect(audit.botWinRate).toBeGreaterThanOrEqual(0);
     expect(audit.botWinRate).toBeLessThanOrEqual(1);
 
-    // Parser validation invariants
-    expect(() => parseAsciiLevel({ ...mon1400, rows: 99 })).toThrow();
-    expect(() => parseAsciiLevel({ ...mon1400, cols: 99 })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage06, layers: [] })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage06, rows: 99 })).toThrow();
+    expect(() => parseAsciiLevel({ ...stage06, cols: 99 })).toThrow();
     expect(() =>
       parseAsciiLevel({
-        ...mon1400,
+        ...stage06,
         cols: 2,
         rows: 2,
-        layout: ["Av Av", ". ."],
+        layers: [["A A", ". ."]],
       }),
     ).toThrow();
     expect(() =>
       parseAsciiLevel({
-        ...mon1400,
+        ...stage06,
         cols: 3,
         rows: 1,
-        layout: ["Av Av B?"],
+        layers: [["A A X?"]],
       }),
     ).toThrow();
 
-    // Obstacle parsing (# and @), missing item evaluation, telemetry, AD_UNDO, TICK_ELAPSED, RESTART
     const obsCfg: AsciiLevelConfig = {
       id: "obs-test",
       index: 4,
-      day: "mon",
-      clock: "13:00",
+      chapter: 1,
+      stageNumber: 5,
       title: "障碍",
       adProtected: false,
       cols: 3,
-      rows: 2,
-      layout: ["A> # @", "Av Av ."],
+      rows: 3,
+      layers: [
+        ["A . .", ". . .", "A A ."],
+        ["# @", ". ."],
+      ],
       legend: { A: "coffee_cup" },
       difficultyBand: { minBotWinRate: 0, maxBotWinRate: 1 },
     };
     const obsDesk = parseAsciiLevel(obsCfg);
-    expect(evaluateItemSlide(obsDesk, "missing_id").canSlide).toBe(false);
-    expect(evaluateItemSlide(obsDesk, "item_0_0").canSlide).toBe(false);
+    expect(evaluateItemPick(obsDesk, "missing_id").canPick).toBe(false);
+    expect(evaluateItemPick(obsDesk, "item_0_0_0").canPick).toBe(false);
+    expect(evaluateItemPick(obsDesk, "item_0_0_4").canPick).toBe(true);
+    expect(shuffleDeskItems({ ...obsDesk, items: obsDesk.items.slice(0, 1) }, 1).items.length).toBe(
+      1,
+    );
 
     let s = createInitialSession(obsCfg, 100_000);
     s = reduceSession(s, { type: "TICK_ELAPSED", deltaMs: 90_000 }).state;
     s = reduceSession(s, { type: "GRANT_AD_UNDOS", source: "COMPLETED" }).state;
-    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_1" }).state;
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_0_4" }).state;
     expect(exportSessionTelemetry(s).threeMinActiveReached).toBe(true);
 
-    const replayed = replayActionLog(obsCfg, ["AD_UNDO", "TAP:item_0_1", "UNDO"]);
+    s = reduceSession(s, { type: "TAP_ITEM", itemId: "item_0_2_4" }).state;
+    const finishHint = findSmartHintItemIds(
+      { ...s.desk, obstacles: [] },
+      new Set(["item_0_0_0"]),
+      s.tray.map((t) => t.itemType),
+    );
+    expect(finishHint).toEqual(["item_0_0_0"]);
+
+    const replayed = replayActionLog(obsCfg, [
+      "AD_UNDO",
+      "AD_SHUFFLE",
+      "TAP:item_0_0_4",
+      "UNDO",
+      "UNKNOWN_NOOP",
+    ]);
     expect(replayed.freeUndosRemaining).toBe(3);
+    expect(replayed.freeShufflesRemaining).toBe(2);
 
     const restarted = reduceSession(s, { type: "RESTART" }).state;
     expect(restarted.stepCount).toBe(0);
 
-    // Dual slot comparison when both slots are valid + corrupted checksum/v1 fallback
     const base = createDefaultSaveV2();
     const older = wrapSaveEnvelope({ ...base, unlockedLevelIndex: 2 }, 4);
     const newer = wrapSaveEnvelope(
@@ -310,7 +402,7 @@ describe("Core single-layer desk rules & reducer", () => {
         ...base,
         unlockedLevelIndex: 6,
         dailyBestStepsByDate: { "2026-12-09": 27 },
-        activeSession: { levelId: "mon-1400", dailyDate: null, actionLog: ["TAP:item_0_0"] },
+        activeSession: { levelId: "stage-06", dailyDate: null, actionLog: ["TAP:item_0_0_0"] },
       },
       5,
     );
@@ -322,51 +414,29 @@ describe("Core single-layer desk rules & reducer", () => {
     expect(prng.nextInt(5, 5)).toBe(5);
     expect(() => prng.pick([])).toThrow();
 
-    // Cover tampered checksum, invalid schemaVersion, empty undo, quota-exhausted undo, and all-owned trinkets
     const tampered = newer.replace('\\"unlockedLevelIndex\\":6', '\\"unlockedLevelIndex\\":9');
     expect(resolveDualSlotLoad(tampered, "", "").save.unlockedLevelIndex).toBe(0);
     expect(resolveDualSlotLoad('{"seq":1}', "", "").save.unlockedLevelIndex).toBe(0);
 
-    const emptyUndo = reduceSession(restarted, { type: "UNDO", useFreeQuota: true }).state;
-    expect(emptyUndo.stepCount).toBe(0);
-    const emptyRewind = reduceSession(restarted, {
-      type: "REWIND_THREE",
-      source: "COMPLETED",
-    }).state;
-    expect(emptyRewind.stepCount).toBe(0);
+    expect(reduceSession(restarted, { type: "UNDO", useFreeQuota: true }).state.stepCount).toBe(0);
+    expect(
+      reduceSession(restarted, { type: "REWIND_THREE", source: "COMPLETED" }).state.stepCount,
+    ).toBe(0);
     expect(reduceSession(restarted, { type: "TAP_ITEM", itemId: "missing" }).events).toEqual([]);
     expect(resolveDualSlotLoad("", "", "").save.unlockedLevelIndex).toBe(0);
-    expect(
-      resolveDualSlotLoad(
-        wrapSaveEnvelope(
-          {
-            ...base,
-            placedTrinkets: "bad" as unknown as never,
-            dailyBestStepsByDate: null as unknown as never,
-          },
-          1,
-        ),
-        "",
-        "",
-      ).save.placedTrinkets.length,
-    ).toBe(1);
-
-    const tueLevels: AsciiLevelConfig[] = [{ ...obsCfg, day: "tue", index: 0 }];
-    expect(getClockDisplayForIndex(tueLevels, 0).dayLabel).toBe("周二");
 
     const trinkets = trinketsJson as unknown as TrinketConfig[];
     const allOwned = trinkets.map((t) => ({ id: t.id, xRatio: 0.5, yRatio: 0.6 }));
     const fullSave = { ...base, placedTrinkets: allOwned };
-    const endDay = applyLevelVictoryToSave(
+    const endMilestone = applyLevelVictoryToSave(
       fullSave,
-      { ...obsCfg, clock: "17:00" },
+      { ...obsCfg, stageNumber: 9 },
       levels,
       trinkets,
       null,
       6,
     );
-    expect(endDay.nextSave.pendingTrinketChoices).toEqual([]);
-    const dupClaim = claimTrinketChoice(fullSave, "coffee_cup", trinkets);
-    expect(dupClaim.placedTrinkets.length).toBe(12);
+    expect(endMilestone.nextSave.pendingTrinketChoices).toEqual([]);
+    expect(claimTrinketChoice(fullSave, "coffee_cup", trinkets).placedTrinkets.length).toBe(12);
   });
 });

@@ -36,6 +36,8 @@ export interface IPlatformAdapter {
   getWindowMetrics(): WindowMetrics;
   prefersReducedMotion(): boolean;
   vibrateLight(nowMs: number): boolean;
+  unlockAudio(): void;
+  pumpBgm(ducked: boolean): void;
   playCue(cueId: AudioCueId, comboStep?: number): void;
   requestRewardedAd(todayIsoDate: string): Promise<RewardedAdResult>;
   shareProgress(title: string): void;

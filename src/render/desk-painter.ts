@@ -1,9 +1,20 @@
-import type { DeskItem, DeskObstacle, ItemId, SlideDirection } from "../configs/types";
-import type { ClockDisplayInfo } from "../core/meta";
+import type { DeskItem, DeskObstacle, ItemId } from "../configs/types";
+import type { StageProgressInfo } from "../core/meta";
 import { type ArtRegistry, getCatSpriteRect, getItemSpriteRect } from "./assets";
-import { type HitRegion, type StageLayout, getGridCellCenter } from "./layout";
-import { type BlockedBumpTween, sampleBumpOffset } from "./tween";
+import { type HitRegion, type StageLayout, getHalfGridCenter } from "./layout";
+import { type BlockedBumpTween, sampleCoveredWiggle } from "./tween";
 import { ANIME_PALETTE, FONT_SIZES, drawRoundedRect, drawSoftText } from "./typography";
+
+export interface TilePaintOptions {
+  readonly isFloating: boolean;
+  readonly isPressed: boolean;
+  readonly isHighlightedBlocker: boolean;
+  readonly isHinted: boolean;
+  readonly bump: BlockedBumpTween | null;
+  readonly shuffleProgress: number;
+  readonly nowMs: number;
+  readonly reducedMotion: boolean;
+}
 
 export function drawCoverImage(
   ctx: CanvasRenderingContext2D,
@@ -48,112 +59,131 @@ export function drawDeskStageBackground(
   }
 }
 
-export function drawTopClockHud(
+function drawTopIconChip(
   ctx: CanvasRenderingContext2D,
-  layout: StageLayout,
-  clockInfo: ClockDisplayInfo,
-  isDaily: boolean,
-  dailySteps: number,
-  hitRegions: HitRegion[],
+  x: number,
+  y: number,
+  size: number,
+  activeFill: string,
 ): void {
-  const pauseSize = 42;
-  const pauseX = layout.stageLeft + 14;
-  const pauseY = layout.topY + (layout.topH - pauseSize) / 2;
-
-  ctx.save();
-  drawRoundedRect(ctx, pauseX, pauseY + 3, pauseSize, pauseSize, 14);
+  drawRoundedRect(ctx, x, y + 3, size, size, 14);
   ctx.fillStyle = ANIME_PALETTE.shadowContact;
   ctx.fill();
 
-  drawRoundedRect(ctx, pauseX, pauseY, pauseSize, pauseSize, 14);
-  ctx.fillStyle = ANIME_PALETTE.creamLight;
+  drawRoundedRect(ctx, x, y, size, size, 14);
+  ctx.fillStyle = activeFill;
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
-
-  ctx.fillStyle = ANIME_PALETTE.inkDark;
-  drawRoundedRect(ctx, pauseX + 14, pauseY + 13, 4.5, 16, 2);
-  ctx.fill();
-  drawRoundedRect(ctx, pauseX + 23.5, pauseY + 13, 4.5, 16, 2);
-  ctx.fill();
-  ctx.restore();
-
-  hitRegions.push({
-    id: "OPEN_PAUSE",
-    x: pauseX - 4,
-    y: pauseY - 4,
-    w: pauseSize + 8,
-    h: pauseSize + 8,
-  });
-
-  const pillX = pauseX + pauseSize + 10;
-  const maxPillW = Math.max(136, layout.topMaxRightX - pillX);
-  const pillW = Math.min(216, maxPillW);
-  const pillY = pauseY;
-
-  ctx.save();
-  drawRoundedRect(ctx, pillX, pillY + 3, pillW, pauseSize, 15);
-  ctx.fillStyle = ANIME_PALETTE.shadowContact;
-  ctx.fill();
-
-  drawRoundedRect(ctx, pillX, pillY, pillW, pauseSize, 15);
-  ctx.fillStyle = ANIME_PALETTE.creamLight;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-  ctx.stroke();
-
-  if (isDaily) {
-    drawSoftText(ctx, `每日 · ${dailySteps} 步`, pillX + pillW / 2, pillY + pauseSize / 2 + 0.5, {
-      size: FONT_SIZES.button,
-      weight: "700",
-    });
-  } else {
-    drawSoftText(
-      ctx,
-      `${clockInfo.dayLabel} ${clockInfo.clockText}`,
-      pillX + pillW / 2,
-      pillY + 15,
-      { size: FONT_SIZES.clock - 1, weight: "700" },
-    );
-    drawHourProgressDots(
-      ctx,
-      pillX + pillW / 2,
-      pillY + 32,
-      clockInfo.completedToday,
-      clockInfo.totalToday,
-    );
-  }
-  ctx.restore();
 }
 
-function drawHourProgressDots(
+function drawBgmQuickButton(
   ctx: CanvasRenderingContext2D,
-  centerX: number,
+  x: number,
   y: number,
-  completed: number,
-  total: number,
+  size: number,
+  bgmEnabled: boolean,
+  hitRegions: HitRegion[],
 ): void {
-  const count = Math.max(1, total);
-  const gap = 12;
-  const startX = centerX - ((count - 1) * gap) / 2;
-
-  for (let i = 0; i < count; i += 1) {
-    const cx = startX + i * gap;
+  ctx.save();
+  drawTopIconChip(
+    ctx,
+    x,
+    y,
+    size,
+    bgmEnabled ? ANIME_PALETTE.stickyYellow : ANIME_PALETTE.creamLight,
+  );
+  drawSoftText(ctx, "♪", x + size / 2, y + size / 2 + 1, {
+    size: FONT_SIZES.clock,
+    weight: "700",
+    color: bgmEnabled ? ANIME_PALETTE.inkDark : ANIME_PALETTE.inkMuted,
+    haloWidth: 0,
+  });
+  if (!bgmEnabled) {
     ctx.beginPath();
-    ctx.arc(cx, y, i === completed ? 4.2 : 3.4, 0, Math.PI * 2);
-    if (i < completed) {
-      ctx.fillStyle = ANIME_PALETTE.ctaGreen;
-      ctx.fill();
-    } else if (i === completed) {
-      ctx.fillStyle = ANIME_PALETTE.tapeAmber;
-      ctx.fill();
-    } else {
-      ctx.fillStyle = "#DECDB8";
-      ctx.fill();
-    }
+    ctx.moveTo(x + 11, y + size - 11);
+    ctx.lineTo(x + size - 11, y + 11);
+    ctx.strokeStyle = ANIME_PALETTE.ctaCoralDark;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.stroke();
   }
+  ctx.restore();
+  hitRegions.push({ id: "QUICK_TOGGLE_BGM", x: x - 3, y: y - 3, w: size + 6, h: size + 6 });
+}
+
+function drawStageProgressBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  clearedItems: number,
+  totalItems: number,
+): void {
+  const ratio = Math.max(0, Math.min(1, clearedItems / Math.max(1, totalItems)));
+  const barH = 8;
+  drawRoundedRect(ctx, x, y, w, barH, 4);
+  ctx.fillStyle = ANIME_PALETTE.kraftInner;
+  ctx.fill();
+
+  if (ratio > 0) {
+    drawRoundedRect(ctx, x, y, Math.max(10, w * ratio), barH, 4);
+    ctx.fillStyle = ANIME_PALETTE.ctaGreen;
+    ctx.fill();
+  }
+}
+
+export function drawTopStageHud(
+  ctx: CanvasRenderingContext2D,
+  layout: StageLayout,
+  stageInfo: StageProgressInfo,
+  isDaily: boolean,
+  clearedItems: number,
+  totalItems: number,
+  bgmEnabled: boolean,
+  hitRegions: HitRegion[],
+): void {
+  const btnSize = 42;
+  const pauseX = layout.stageLeft + 14;
+  const btnY = layout.topY + (layout.topH - btnSize) / 2;
+
+  ctx.save();
+  drawTopIconChip(ctx, pauseX, btnY, btnSize, ANIME_PALETTE.creamLight);
+  ctx.fillStyle = ANIME_PALETTE.inkDark;
+  drawRoundedRect(ctx, pauseX + 14, btnY + 13, 4.5, 16, 2);
+  ctx.fill();
+  drawRoundedRect(ctx, pauseX + 23.5, btnY + 13, 4.5, 16, 2);
+  ctx.fill();
+  ctx.restore();
+  hitRegions.push({ id: "OPEN_PAUSE", x: pauseX - 3, y: btnY - 3, w: btnSize + 6, h: btnSize + 6 });
+
+  const bgmX = pauseX + btnSize + 8;
+  drawBgmQuickButton(ctx, bgmX, btnY, btnSize, bgmEnabled, hitRegions);
+
+  const pillX = bgmX + btnSize + 8;
+  const pillW = Math.min(212, Math.max(128, layout.topMaxRightX - pillX));
+
+  ctx.save();
+  drawRoundedRect(ctx, pillX, btnY + 3, pillW, btnSize, 15);
+  ctx.fillStyle = ANIME_PALETTE.shadowContact;
+  ctx.fill();
+  drawRoundedRect(ctx, pillX, btnY, pillW, btnSize, 15);
+  ctx.fillStyle = ANIME_PALETTE.creamLight;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ANIME_PALETTE.lineBrown;
+  ctx.stroke();
+
+  const header = isDaily
+    ? `每日挑战 · ${clearedItems}/${totalItems}`
+    : `第${stageInfo.stageNumber}关 · ${stageInfo.stageTitle}`;
+  drawSoftText(ctx, header, pillX + pillW / 2, btnY + 14, {
+    size: FONT_SIZES.caption + 1,
+    weight: "700",
+  });
+  drawStageProgressBar(ctx, pillX + 14, btnY + 27, pillW - 28, clearedItems, totalItems);
+  ctx.restore();
 }
 
 export function drawItemSpriteFromAtlas(
@@ -200,14 +230,14 @@ export function drawDeskObstacle(
   if (obstacle.kind === "sleeping_cat" && obstacle.remainingZzz <= 0) {
     return;
   }
-  const center = getGridCellCenter(layout, obstacle.col, obstacle.row);
-  const shakeX = isShaking && !reducedMotion ? Math.sin(nowMs * 0.055) * 3.5 : 0;
+  const center = getHalfGridCenter(layout, obstacle.hx, obstacle.hy, obstacle.layer);
+  const shakeX = isShaking && !reducedMotion ? Math.sin(nowMs * 0.055) * 4 : 0;
   const cx = center.x + shakeX;
   const cy = center.y;
-  const size = layout.deskCellSize - 6;
+  const size = layout.deskCellSize - 4;
 
   if (obstacle.kind === "sleeping_cat") {
-    drawSleepingCatObstacle(ctx, art, cx, cy, size, obstacle.remainingZzz, nowMs, reducedMotion);
+    drawSleepingCatObstacle(ctx, art, cx, cy, size, nowMs, reducedMotion);
     return;
   }
 
@@ -215,64 +245,13 @@ export function drawDeskObstacle(
   drawRoundedRect(ctx, cx - size / 2, cy - size / 2 + 3, size, size, 15);
   ctx.fillStyle = ANIME_PALETTE.shadowContact;
   ctx.fill();
-
-  if (obstacle.kind === "monitor") {
-    drawDeskCalendarObstacle(ctx, cx, cy, size);
-  } else {
-    ctx.beginPath();
-    ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
-    ctx.fillStyle = "#C99A6B";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.setLineDash([4, 4]);
-    ctx.arc(cx, cy, size * 0.33, 0, Math.PI * 2);
-    ctx.strokeStyle = "#F5E6CE";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawDeskCalendarObstacle(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  size: number,
-): void {
-  const w = size * 0.86;
-  const h = size * 0.84;
-  drawRoundedRect(ctx, cx - w / 2, cy - h / 2, w, h, 11);
-  ctx.fillStyle = "#F7EFE0";
+  drawRoundedRect(ctx, cx - size / 2, cy - size / 2, size, size, 15);
+  ctx.fillStyle = "#E8D7BE";
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
-
-  // Coral calendar header strip
-  drawRoundedRect(ctx, cx - w / 2 + 2, cy - h / 2 + 2, w - 4, h * 0.3, 8);
-  ctx.fillStyle = ANIME_PALETTE.ctaCoral;
-  ctx.fill();
-
-  // Two spiral rings
-  for (const dx of [-w * 0.22, w * 0.22]) {
-    drawRoundedRect(ctx, cx + dx - 2.5, cy - h / 2 - 4, 5, 9, 2.5);
-    ctx.fillStyle = ANIME_PALETTE.creamLight;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = ANIME_PALETTE.lineBrown;
-    ctx.stroke();
-  }
-
-  drawSoftText(ctx, "18", cx, cy + h * 0.15, {
-    size: FONT_SIZES.body,
-    weight: "700",
-    color: ANIME_PALETTE.inkSoft,
-    haloWidth: 0,
-  });
+  ctx.restore();
 }
 
 function drawSleepingCatObstacle(
@@ -281,23 +260,22 @@ function drawSleepingCatObstacle(
   cx: number,
   cy: number,
   size: number,
-  _remainingZzz: number,
   nowMs: number,
   reducedMotion: boolean,
 ): void {
-  const breath = reducedMotion ? 1 : 1 + Math.sin(nowMs * 0.0032) * 0.025;
+  const breath = reducedMotion ? 1 : 1 + Math.sin(nowMs * 0.0032) * 0.026;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(breath, 2 - breath);
 
   ctx.beginPath();
-  ctx.ellipse(0, 4, size * 0.46, size * 0.38, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 5, size * 0.48, size * 0.39, 0, 0, Math.PI * 2);
   ctx.fillStyle = ANIME_PALETTE.shadowWarm;
   ctx.fill();
 
   if (art.isCatReady() && art.catAtlas) {
     const rect = getCatSpriteRect("sleeping", art.catAtlas.width, art.catAtlas.height);
-    const drawS = size * 1.1;
+    const drawS = size * 1.14;
     ctx.drawImage(
       art.catAtlas as unknown as CanvasImageSource,
       rect.sx,
@@ -318,18 +296,18 @@ export function drawSleepingCatBadges(
   layout: StageLayout,
   obstacles: readonly DeskObstacle[],
 ): void {
-  const size = layout.deskCellSize - 6;
+  const size = layout.deskCellSize - 4;
   for (const obs of obstacles) {
     if (obs.kind !== "sleeping_cat" || obs.remainingZzz <= 0) continue;
-    const center = getGridCellCenter(layout, obs.col, obs.row);
-    const pillW = 42;
-    const pillH = 21;
-    const px = center.x + size * 0.2;
-    const py = center.y - size * 0.33;
+    const center = getHalfGridCenter(layout, obs.hx, obs.hy, obs.layer);
+    const pillW = 44;
+    const pillH = 22;
+    const px = center.x + size * 0.22;
+    const py = center.y - size * 0.36;
 
     ctx.save();
-    drawRoundedRect(ctx, px - pillW / 2, py - pillH / 2, pillW, pillH, 10);
-    ctx.fillStyle = ANIME_PALETTE.creamLight;
+    drawRoundedRect(ctx, px - pillW / 2, py - pillH / 2, pillW, pillH, 11);
+    ctx.fillStyle = ANIME_PALETTE.stickyYellow;
     ctx.fill();
     ctx.lineWidth = 1.8;
     ctx.strokeStyle = ANIME_PALETTE.lineBrown;
@@ -344,37 +322,40 @@ export function drawSleepingCatBadges(
   }
 }
 
+function sampleShuffleWave(shuffleProgress: number, reducedMotion: boolean): number {
+  if (reducedMotion || shuffleProgress <= 0 || shuffleProgress >= 1) return 0;
+  return Math.sin(shuffleProgress * Math.PI) * 0.16;
+}
+
+function sampleFloatLift(item: DeskItem, opts: TilePaintOptions): number {
+  if (!opts.isFloating) return 0;
+  const bob = opts.reducedMotion
+    ? 0
+    : Math.sin(opts.nowMs * 0.0038 + item.hx * 0.7 + item.hy * 1.1) * 1.1;
+  return 3.5 + bob;
+}
+
 function computeTilePose(
   layout: StageLayout,
   item: DeskItem,
-  opts: {
-    readonly isFloating: boolean;
-    readonly isPressed: boolean;
-    readonly isShakingBlocker: boolean;
-    readonly bump: BlockedBumpTween | null;
-    readonly nowMs: number;
-    readonly reducedMotion: boolean;
-  },
-): { readonly cx: number; readonly cy: number; readonly scale: number } {
-  const base = getGridCellCenter(layout, item.col, item.row);
+  opts: TilePaintOptions,
+): { readonly cx: number; readonly cy: number; readonly scale: number; readonly extraRot: number } {
+  const base = getHalfGridCenter(layout, item.hx, item.hy, item.layer);
   const bumpProgress =
-    opts.bump && opts.bump.itemId === item.id
+    opts.bump?.itemId === item.id
       ? Math.min(1, (opts.nowMs - opts.bump.startMs) / opts.bump.durationMs)
       : 1;
-  const bumpOff = sampleBumpOffset(item.direction, bumpProgress, opts.reducedMotion);
-  const blockerShake =
-    opts.isShakingBlocker && !opts.reducedMotion ? Math.sin(opts.nowMs * 0.06) * 3.5 : 0;
-  const bob =
-    opts.isFloating && !opts.reducedMotion
-      ? Math.sin(opts.nowMs * 0.004 + item.col * 0.9 + item.row * 1.3) * 1.3
-      : 0;
-  const lift = opts.isFloating ? 4.5 + bob : 0;
-  const scale = opts.isPressed ? 1.08 : opts.isFloating ? 1.02 : 0.96;
+  const wiggleX = sampleCoveredWiggle(bumpProgress, opts.reducedMotion);
+  const blockerPulse =
+    opts.isHighlightedBlocker && !opts.reducedMotion ? Math.sin(opts.nowMs * 0.025) * 2.5 : 0;
+  const shufflePop = sampleShuffleWave(opts.shuffleProgress, opts.reducedMotion);
+  const baseScale = opts.isPressed ? 1.09 : opts.isFloating ? 1.01 : 0.96;
 
   return {
-    cx: base.x + item.jitterX + bumpOff.dx + blockerShake,
-    cy: base.y + item.jitterY + bumpOff.dy - lift,
-    scale,
+    cx: base.x + item.jitterX + wiggleX + blockerPulse,
+    cy: base.y + item.jitterY - sampleFloatLift(item, opts),
+    scale: baseScale + shufflePop,
+    extraRot: shufflePop * 0.35,
   };
 }
 
@@ -383,25 +364,54 @@ function drawTileCardBacking(
   cardSize: number,
   isFloating: boolean,
 ): void {
-  const shadowOffX = isFloating ? 3.5 : 1.5;
-  const shadowOffY = isFloating ? 6.5 : 2.2;
-  drawRoundedRect(
-    ctx,
-    -cardSize / 2 + shadowOffX,
-    -cardSize / 2 + shadowOffY,
-    cardSize,
-    cardSize,
-    15,
-  );
+  const half = cardSize / 2;
+  const shadowOffY = isFloating ? 7 : 3;
+  drawRoundedRect(ctx, -half + 2, -half + shadowOffY, cardSize, cardSize, 14);
   ctx.fillStyle = isFloating ? ANIME_PALETTE.shadowWarm : ANIME_PALETTE.shadowContact;
   ctx.fill();
 
-  drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 15);
+  if (isFloating) {
+    drawRoundedRect(ctx, -half, -half + 4, cardSize, cardSize, 14);
+    ctx.fillStyle = ANIME_PALETTE.tileLip;
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = ANIME_PALETTE.lineBrown;
+    ctx.stroke();
+  }
+
+  drawRoundedRect(ctx, -half, -half, cardSize, cardSize, 14);
   ctx.fillStyle = isFloating ? ANIME_PALETTE.creamLight : ANIME_PALETTE.paperBlocked;
   ctx.fill();
-  ctx.lineWidth = isFloating ? 2.1 : 1.4;
+  ctx.lineWidth = isFloating ? 2.1 : 1.5;
   ctx.strokeStyle = isFloating ? ANIME_PALETTE.lineBrown : ANIME_PALETTE.lineMuted;
   ctx.stroke();
+}
+
+function drawTileHighlightRing(
+  ctx: CanvasRenderingContext2D,
+  cardSize: number,
+  isHinted: boolean,
+  isHighlightedBlocker: boolean,
+  nowMs: number,
+  reducedMotion: boolean,
+): void {
+  if (!isHinted && !isHighlightedBlocker) return;
+  const pulse = reducedMotion ? 1 : 0.78 + Math.sin(nowMs * 0.012) * 0.22;
+  const pad = 4;
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  drawRoundedRect(
+    ctx,
+    -cardSize / 2 - pad,
+    -cardSize / 2 - pad,
+    cardSize + pad * 2,
+    cardSize + pad * 2,
+    17,
+  );
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = isHinted ? ANIME_PALETTE.hintGold : ANIME_PALETTE.ctaCoral;
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawDeskItemTile(
@@ -409,21 +419,14 @@ export function drawDeskItemTile(
   art: ArtRegistry,
   layout: StageLayout,
   item: DeskItem,
-  opts: {
-    readonly isFloating: boolean;
-    readonly isPressed: boolean;
-    readonly isShakingBlocker: boolean;
-    readonly bump: BlockedBumpTween | null;
-    readonly nowMs: number;
-    readonly reducedMotion: boolean;
-  },
+  opts: TilePaintOptions,
 ): void {
   const pose = computeTilePose(layout, item, opts);
-  const cardSize = layout.deskCellSize - 7;
+  const cardSize = layout.deskCellSize - 6;
 
   ctx.save();
   ctx.translate(pose.cx, pose.cy);
-  ctx.rotate((item.jitterAngleDeg * Math.PI) / 180);
+  ctx.rotate((item.jitterAngleDeg * Math.PI) / 180 + pose.extraRot);
   ctx.scale(pose.scale, pose.scale);
 
   drawTileCardBacking(ctx, cardSize, opts.isFloating);
@@ -436,17 +439,23 @@ export function drawDeskItemTile(
       art,
       item.itemType,
       0,
-      1,
+      0.5,
       cardSize * 0.82,
-      opts.isFloating ? 1 : 0.82,
+      opts.isFloating ? 1 : 0.72,
     );
   }
 
-  drawDirectionBadge(
+  if (!opts.isFloating) {
+    drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 14);
+    ctx.fillStyle = ANIME_PALETTE.blockedVeil;
+    ctx.fill();
+  }
+
+  drawTileHighlightRing(
     ctx,
-    item.direction,
     cardSize,
-    opts.isFloating,
+    opts.isHinted,
+    opts.isHighlightedBlocker,
     opts.nowMs,
     opts.reducedMotion,
   );
@@ -473,91 +482,5 @@ function drawStickyCoverOnCard(ctx: CanvasRenderingContext2D, cardSize: number):
     color: ANIME_PALETTE.inkSoft,
     haloWidth: 2,
   });
-  ctx.restore();
-}
-
-const BADGE_POSE: Readonly<
-  Record<SlideDirection, { readonly ax: number; readonly ay: number; readonly rot: number }>
-> = {
-  UP: { ax: 0, ay: -1, rot: -Math.PI / 2 },
-  DOWN: { ax: 0, ay: 1, rot: Math.PI / 2 },
-  LEFT: { ax: -1, ay: 0, rot: Math.PI },
-  RIGHT: { ax: 1, ay: 0, rot: 0 },
-};
-
-function drawDirectionBadge(
-  ctx: CanvasRenderingContext2D,
-  dir: SlideDirection,
-  cardSize: number,
-  isFloating: boolean,
-  nowMs: number,
-  reducedMotion: boolean,
-): void {
-  const nudge = isFloating && !reducedMotion ? Math.sin(nowMs * 0.006) * 1.4 : 0;
-  const dist = cardSize / 2 - 3 + nudge;
-  const spec = BADGE_POSE[dir];
-
-  ctx.save();
-  ctx.translate(spec.ax * dist, spec.ay * dist);
-  ctx.rotate(spec.rot);
-
-  ctx.beginPath();
-  ctx.arc(0, 0, isFloating ? 9.5 : 7, 0, Math.PI * 2);
-  ctx.fillStyle = isFloating ? ANIME_PALETTE.ctaCoral : "rgba(150, 123, 106, 0.55)";
-  ctx.fill();
-
-  if (isFloating) {
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = ANIME_PALETTE.creamLight;
-    ctx.stroke();
-  }
-
-  const a = isFloating ? 3.6 : 2.6;
-  ctx.beginPath();
-  ctx.moveTo(-a * 0.6, -a);
-  ctx.lineTo(a * 0.8, 0);
-  ctx.lineTo(-a * 0.6, a);
-  ctx.strokeStyle = ANIME_PALETTE.creamLight;
-  ctx.lineWidth = isFloating ? 2.2 : 1.6;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-export function drawBlockedRayOverlay(
-  ctx: CanvasRenderingContext2D,
-  layout: StageLayout,
-  bump: BlockedBumpTween | null,
-  startCol: number,
-  startRow: number,
-  nowMs: number,
-): void {
-  if (!bump || !bump.blockerCell) return;
-  const progress = (nowMs - bump.startMs) / bump.durationMs;
-  if (progress < 0 || progress >= 1) return;
-
-  const alpha = (1 - progress) * 0.85;
-  const from = getGridCellCenter(layout, startCol, startRow);
-  const to = getGridCellCenter(layout, bump.blockerCell.col, bump.blockerCell.row);
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.beginPath();
-  ctx.setLineDash([6, 5]);
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
-  ctx.strokeStyle = ANIME_PALETTE.ctaCoral;
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  ctx.stroke();
-
-  ctx.setLineDash([]);
-  const r = layout.deskCellSize * 0.44;
-  drawRoundedRect(ctx, to.x - r, to.y - r, r * 2, r * 2, 16);
-  ctx.strokeStyle = ANIME_PALETTE.ctaCoral;
-  ctx.lineWidth = 3;
-  ctx.stroke();
   ctx.restore();
 }

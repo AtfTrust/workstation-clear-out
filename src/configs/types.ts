@@ -1,5 +1,3 @@
-export type SlideDirection = "UP" | "DOWN" | "LEFT" | "RIGHT";
-
 export type ItemId =
   | "coffee_cup"
   | "rubber_duck"
@@ -33,7 +31,7 @@ export type CatPoseId = "paw" | "sleeping" | "curious" | "happy";
 
 export type ObstacleKind = "monitor" | "coaster" | "sleeping_cat";
 
-export type DayId = "mon" | "tue" | "daily";
+export type ChapterId = 0 | 1 | 2;
 
 export type TutorialMode = "first_match" | "blocker_lesson" | "tray_pressure" | "undo_intro";
 
@@ -45,14 +43,14 @@ export interface DifficultyBand {
 export interface AsciiLevelConfig {
   readonly id: string;
   readonly index: number;
-  readonly day: DayId;
-  readonly clock: string;
+  readonly chapter: ChapterId;
+  readonly stageNumber: number;
   readonly title: string;
   readonly adProtected: boolean;
   readonly tutorialMode?: TutorialMode;
   readonly cols: number;
   readonly rows: number;
-  readonly layout: readonly string[];
+  readonly layers: readonly (readonly string[])[];
   readonly legend: Readonly<Record<string, ItemId>>;
   readonly difficultyBand: DifficultyBand;
 }
@@ -60,9 +58,9 @@ export interface AsciiLevelConfig {
 export interface DeskItem {
   readonly id: string;
   readonly itemType: ItemId;
-  readonly col: number;
-  readonly row: number;
-  readonly direction: SlideDirection;
+  readonly hx: number;
+  readonly hy: number;
+  readonly layer: number;
   readonly stickyCovered: boolean;
   readonly jitterAngleDeg: number;
   readonly jitterX: number;
@@ -72,14 +70,16 @@ export interface DeskItem {
 export interface DeskObstacle {
   readonly id: string;
   readonly kind: ObstacleKind;
-  readonly col: number;
-  readonly row: number;
+  readonly hx: number;
+  readonly hy: number;
+  readonly layer: number;
   readonly remainingZzz: number;
 }
 
 export interface DeskState {
   readonly cols: number;
   readonly rows: number;
+  readonly maxLayer: number;
   readonly items: readonly DeskItem[];
   readonly obstacles: readonly DeskObstacle[];
 }
@@ -97,6 +97,9 @@ export type AudioCueId =
   | "cat_pat"
   | "cat_purr"
   | "box_warn"
+  | "shuffle_cards"
+  | "hint_sparkle"
+  | "undo_pop"
   | "clock_tick"
   | "clock_out";
 
@@ -124,17 +127,22 @@ export interface CopyCatalog {
   readonly gameTitle: string;
   readonly startWork: string;
   readonly dailyDesk: string;
+  readonly nextStage: string;
+  readonly stageClearTitle: string;
   readonly clockOutTitle: string;
   readonly pickTrinketPrompt: string;
   readonly boxFullTitle: string;
   readonly rewindThree: string;
   readonly restartNow: string;
   readonly undoLabel: string;
+  readonly shuffleLabel: string;
+  readonly hintLabel: string;
   readonly trayFullLessonHint: string;
   readonly pauseTitle: string;
   readonly resumeWork: string;
   readonly howToPlay: string;
   readonly backToDesk: string;
+  readonly bgmToggle: string;
   readonly soundToggle: string;
   readonly vibrationToggle: string;
   readonly reducedMotionToggle: string;
@@ -174,6 +182,7 @@ export interface SaveV2 {
   readonly lastFreeFallbackDate: string;
   readonly freeFallbackUsedCount: number;
   readonly cumulativeActiveMs: number;
+  readonly bgmEnabled: boolean;
   readonly soundEnabled: boolean;
   readonly vibrationEnabled: boolean;
   readonly reducedMotion: boolean;
