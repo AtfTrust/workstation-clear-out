@@ -1,7 +1,9 @@
+export type ItemSuiteId = "tea_break" | "paperwork" | "digital_gear" | "cozy_slack";
+
 export type ItemId =
   | "coffee_cup"
   | "rubber_duck"
-  | "keycap"
+  | "red_stamp"
   | "desk_cactus"
   | "earbuds"
   | "sticky_note"
@@ -10,12 +12,24 @@ export type ItemId =
   | "tape_roll"
   | "soda_can"
   | "clip_tin"
-  | "lucky_cat";
+  | "lucky_cat"
+  | "boba_tea"
+  | "egg_tart"
+  | "thermos_mug"
+  | "mint_candy"
+  | "urgent_contract"
+  | "id_badge"
+  | "usb_drive"
+  | "power_bank"
+  | "calculator"
+  | "eye_mask"
+  | "hand_cream"
+  | "cat_cushion";
 
 export const ALL_ITEM_IDS: readonly ItemId[] = [
   "coffee_cup",
   "rubber_duck",
-  "keycap",
+  "red_stamp",
   "desk_cactus",
   "earbuds",
   "sticky_note",
@@ -25,7 +39,64 @@ export const ALL_ITEM_IDS: readonly ItemId[] = [
   "soda_can",
   "clip_tin",
   "lucky_cat",
+  "boba_tea",
+  "egg_tart",
+  "thermos_mug",
+  "mint_candy",
+  "urgent_contract",
+  "id_badge",
+  "usb_drive",
+  "power_bank",
+  "calculator",
+  "eye_mask",
+  "hand_cream",
+  "cat_cushion",
 ];
+
+export const ITEM_SUITE_MAP: Readonly<Record<ItemId, ItemSuiteId>> = {
+  coffee_cup: "tea_break",
+  soda_can: "tea_break",
+  boba_tea: "tea_break",
+  egg_tart: "tea_break",
+  thermos_mug: "tea_break",
+  mint_candy: "tea_break",
+  red_stamp: "paperwork",
+  sticky_note: "paperwork",
+  stapler: "paperwork",
+  tape_roll: "paperwork",
+  clip_tin: "paperwork",
+  urgent_contract: "paperwork",
+  earbuds: "digital_gear",
+  wireless_mouse: "digital_gear",
+  id_badge: "digital_gear",
+  usb_drive: "digital_gear",
+  power_bank: "digital_gear",
+  calculator: "digital_gear",
+  rubber_duck: "cozy_slack",
+  desk_cactus: "cozy_slack",
+  lucky_cat: "cozy_slack",
+  eye_mask: "cozy_slack",
+  hand_cream: "cozy_slack",
+  cat_cushion: "cozy_slack",
+};
+
+export type PropKind = "undo" | "shuffle" | "magnet" | "expand";
+
+export interface PropInventory {
+  readonly undo: number;
+  readonly shuffle: number;
+  readonly magnet: number;
+  readonly expand: number;
+}
+
+export const PROP_PRICES: Readonly<Record<PropKind, number>> = {
+  undo: 120,
+  shuffle: 160,
+  magnet: 260,
+  expand: 300,
+};
+
+export type WorkstationTier = 1 | 2 | 3 | 4;
 
 export type CatPoseId = "paw" | "sleeping" | "curious" | "happy";
 
@@ -40,6 +111,11 @@ export interface DifficultyBand {
   readonly maxBotWinRate: number;
 }
 
+export interface AsciiWaveConfig {
+  readonly layers: readonly (readonly string[])[];
+  readonly legend: Readonly<Record<string, ItemId>>;
+}
+
 export interface AsciiLevelConfig {
   readonly id: string;
   readonly index: number;
@@ -47,11 +123,15 @@ export interface AsciiLevelConfig {
   readonly stageNumber: number;
   readonly title: string;
   readonly adProtected: boolean;
+  readonly isBoss?: boolean;
+  readonly parTimeSec?: number;
+  readonly shapeTag?: string;
   readonly tutorialMode?: TutorialMode;
   readonly cols: number;
   readonly rows: number;
   readonly layers: readonly (readonly string[])[];
   readonly legend: Readonly<Record<string, ItemId>>;
+  readonly extraWaves?: readonly AsciiWaveConfig[];
   readonly difficultyBand: DifficultyBand;
 }
 
@@ -62,6 +142,9 @@ export interface DeskItem {
   readonly hy: number;
   readonly layer: number;
   readonly stickyCovered: boolean;
+  readonly folderDepth?: number;
+  readonly folderTotal?: number;
+  readonly urgentSteps?: number | null;
   readonly jitterAngleDeg: number;
   readonly jitterX: number;
   readonly jitterY: number;
@@ -101,17 +184,18 @@ export type AudioCueId =
   | "hint_sparkle"
   | "undo_pop"
   | "clock_tick"
-  | "clock_out";
+  | "clock_out"
+  | "coin_chime"
+  | "urgent_stamp"
+  | "heartbeat_warn"
+  | "combo_cheer"
+  | "boss_wave";
 
-export interface AudioCueConfig {
-  readonly cueId: AudioCueId;
-  readonly baseFreqHz: number;
-  readonly durationMs: number;
-  readonly timbre: "ceramic" | "soft" | "click" | "tin" | "wood" | "chime";
-}
+export type BgmMood = "calm" | "rush" | "boss";
 
 export interface TrinketConfig {
   readonly id: ItemId;
+  readonly suite: ItemSuiteId;
   readonly name: string;
   readonly note: string;
   readonly atlasIndex: number;
@@ -127,6 +211,7 @@ export interface CopyCatalog {
   readonly gameTitle: string;
   readonly startWork: string;
   readonly stageSelect: string;
+  readonly upgradeDesk: string;
   readonly dailyDesk: string;
   readonly nextStage: string;
   readonly stageClearTitle: string;
@@ -137,6 +222,8 @@ export interface CopyCatalog {
   readonly restartNow: string;
   readonly undoLabel: string;
   readonly shuffleLabel: string;
+  readonly magnetLabel: string;
+  readonly expandLabel: string;
   readonly hintLabel: string;
   readonly trayFullLessonHint: string;
   readonly pauseTitle: string;
@@ -176,6 +263,10 @@ export interface SaveV2 {
   readonly schemaVersion: 2;
   readonly unlockedLevelIndex: number;
   readonly completedLevelIds: readonly string[];
+  readonly bestStarsByLevel: Readonly<Record<string, 1 | 2 | 3>>;
+  readonly coins: number;
+  readonly inventory: PropInventory;
+  readonly workstationTier: WorkstationTier;
   readonly tutorialCompleted: boolean;
   readonly placedTrinkets: readonly PlacedTrinket[];
   readonly pendingTrinketChoices: readonly ItemId[];

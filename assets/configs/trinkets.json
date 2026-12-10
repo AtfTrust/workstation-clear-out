@@ -1,71 +1,79 @@
 [
   {
     "id": "coffee_cup",
+    "suite": "tea_break",
     "name": "拿铁红杯",
     "note": "早上喝上第一口热的，人才算醒过来。",
     "atlasIndex": 0,
     "accentHex": "#D9534F",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.23, "yRatio": 0.65 }
+    "defaultPos": { "xRatio": 0.22, "yRatio": 0.65 }
   },
   {
     "id": "rubber_duck",
-    "name": "圆框黄鸭",
-    "note": "发呆走神的时候，总忍不住捏它两下。",
+    "suite": "cozy_slack",
+    "name": "捏捏黄鸭",
+    "note": "改稿卡壳的时候，总忍不住捏它两下。",
     "atlasIndex": 1,
     "accentHex": "#EAB63E",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.41, "yRatio": 0.63 }
+    "defaultPos": { "xRatio": 0.4, "yRatio": 0.63 }
   },
   {
-    "id": "keycap",
-    "name": "云朵按键",
-    "note": "按下去咔哒一声，烦心事都消了一半。",
+    "id": "red_stamp",
+    "suite": "paperwork",
+    "name": "朱红公章",
+    "note": "重重盖下去那一刻，这单终于落听。",
     "atlasIndex": 2,
-    "accentHex": "#5B9BD5",
+    "accentHex": "#E35342",
     "foleyCue": "land_click",
-    "defaultPos": { "xRatio": 0.32, "yRatio": 0.73 }
+    "defaultPos": { "xRatio": 0.31, "yRatio": 0.72 }
   },
   {
     "id": "desk_cactus",
+    "suite": "cozy_slack",
     "name": "小仙人球",
     "note": "忙起来好几周忘浇水，居然还开花了。",
     "atlasIndex": 3,
     "accentHex": "#5BA86B",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.79, "yRatio": 0.61 }
+    "defaultPos": { "xRatio": 0.8, "yRatio": 0.61 }
   },
   {
     "id": "earbuds",
-    "name": "头戴耳机",
-    "note": "往耳朵上一戴，周围吵闹都安静了。",
+    "suite": "digital_gear",
+    "name": "降噪耳机",
+    "note": "往耳朵上一戴，工位吵闹都安静了。",
     "atlasIndex": 4,
     "accentHex": "#9673C9",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.18, "yRatio": 0.74 }
+    "defaultPos": { "xRatio": 0.17, "yRatio": 0.73 }
   },
   {
     "id": "sticky_note",
-    "name": "备忘便签",
-    "note": "办完一件事撕掉一张，心里格外踏实。",
+    "suite": "paperwork",
+    "name": "待办便签",
+    "note": "办完一桩事撕掉一张，离下班又近一步。",
     "atlasIndex": 5,
     "accentHex": "#EB9C52",
     "foleyCue": "land_soft",
-    "defaultPos": { "xRatio": 0.52, "yRatio": 0.73 }
+    "defaultPos": { "xRatio": 0.51, "yRatio": 0.73 }
   },
   {
     "id": "wireless_mouse",
+    "suite": "digital_gear",
     "name": "薄荷鼠标",
     "note": "弧度刚好贴合手心，用顺手了不想换。",
     "atlasIndex": 6,
     "accentHex": "#64B6A4",
     "foleyCue": "land_click",
-    "defaultPos": { "xRatio": 0.65, "yRatio": 0.72 }
+    "defaultPos": { "xRatio": 0.64, "yRatio": 0.71 }
   },
   {
     "id": "stapler",
+    "suite": "paperwork",
     "name": "粉订书机",
-    "note": "咔嚓一下钉整齐，看着就让人舒坦。",
+    "note": "咔嚓一下把报销票钉齐，看着就舒坦。",
     "atlasIndex": 7,
     "accentHex": "#E38298",
     "foleyCue": "land_click",
@@ -73,8 +81,9 @@
   },
   {
     "id": "tape_roll",
-    "name": "和纸胶带",
-    "note": "花纹太好看，每次只舍得撕一小截。",
+    "suite": "paperwork",
+    "name": "封箱胶带",
+    "note": "贴紧最后一只文件箱，准点收工回家。",
     "atlasIndex": 8,
     "accentHex": "#D49653",
     "foleyCue": "land_tin",
@@ -82,29 +91,152 @@
   },
   {
     "id": "soda_can",
+    "suite": "tea_break",
     "name": "青柠汽水",
-    "note": "下午犯困的时候，拉开拉环冒一口气。",
+    "note": "下午三点犯困，拉开拉环先冒一口气。",
     "atlasIndex": 9,
     "accentHex": "#7BB84C",
     "foleyCue": "land_tin",
-    "defaultPos": { "xRatio": 0.15, "yRatio": 0.62 }
+    "defaultPos": { "xRatio": 0.15, "yRatio": 0.61 }
   },
   {
     "id": "clip_tin",
+    "suite": "paperwork",
     "name": "回形针盒",
-    "note": "摇一摇哗啦响，散乱纸张一夹就齐整。",
+    "note": "摇一摇哗啦响，散乱材料一夹就齐整。",
     "atlasIndex": 10,
     "accentHex": "#526996",
     "foleyCue": "land_tin",
-    "defaultPos": { "xRatio": 0.6, "yRatio": 0.62 }
+    "defaultPos": { "xRatio": 0.59, "yRatio": 0.62 }
   },
   {
     "id": "lucky_cat",
+    "suite": "cozy_slack",
     "name": "招财小猫",
-    "note": "笑眯眯摆在桌角，抬头就讨个好彩头。",
+    "note": "笑眯眯摆在桌角，盼着月底奖金翻倍。",
     "atlasIndex": 11,
     "accentHex": "#D65A47",
     "foleyCue": "land_ceramic",
-    "defaultPos": { "xRatio": 0.72, "yRatio": 0.66 }
+    "defaultPos": { "xRatio": 0.72, "yRatio": 0.65 }
+  },
+  {
+    "id": "boba_tea",
+    "suite": "tea_break",
+    "name": "珍珠奶茶",
+    "note": "部门拼单凑满减，吸一口珍珠满血复活。",
+    "atlasIndex": 12,
+    "accentHex": "#D99B66",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.28, "yRatio": 0.62 }
+  },
+  {
+    "id": "egg_tart",
+    "suite": "tea_break",
+    "name": "焦糖蛋挞",
+    "note": "茶水间刚烤热乎的，酥皮掉渣也舍不得剩。",
+    "atlasIndex": 13,
+    "accentHex": "#F0B449",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.36, "yRatio": 0.69 }
+  },
+  {
+    "id": "thermos_mug",
+    "suite": "tea_break",
+    "name": "保温焖杯",
+    "note": "泡上枸杞红枣茶，忙到傍晚还是暖的。",
+    "atlasIndex": 14,
+    "accentHex": "#F28C5E",
+    "foleyCue": "land_ceramic",
+    "defaultPos": { "xRatio": 0.53, "yRatio": 0.61 }
+  },
+  {
+    "id": "mint_candy",
+    "suite": "tea_break",
+    "name": "薄荷糖盒",
+    "note": "开长会前含一粒，脑门瞬间清凉清醒。",
+    "atlasIndex": 15,
+    "accentHex": "#66C7B4",
+    "foleyCue": "land_tin",
+    "defaultPos": { "xRatio": 0.44, "yRatio": 0.74 }
+  },
+  {
+    "id": "urgent_contract",
+    "suite": "paperwork",
+    "name": "加急合同",
+    "note": "赶在下班前签完寄走，今晚睡个安稳觉。",
+    "atlasIndex": 16,
+    "accentHex": "#E06653",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.57, "yRatio": 0.68 }
+  },
+  {
+    "id": "id_badge",
+    "suite": "digital_gear",
+    "name": "工牌挂绳",
+    "note": "滴一声刷开门禁下楼，是一天最好听的声。",
+    "atlasIndex": 17,
+    "accentHex": "#4F96D1",
+    "foleyCue": "land_click",
+    "defaultPos": { "xRatio": 0.24, "yRatio": 0.74 }
+  },
+  {
+    "id": "usb_drive",
+    "suite": "digital_gear",
+    "name": "闪存U盘",
+    "note": "终版方案拷进兜里，再也不怕忘存盘。",
+    "atlasIndex": 18,
+    "accentHex": "#4D7EC4",
+    "foleyCue": "land_click",
+    "defaultPos": { "xRatio": 0.68, "yRatio": 0.75 }
+  },
+  {
+    "id": "power_bank",
+    "suite": "digital_gear",
+    "name": "快充电源",
+    "note": "满格电量揣包里，下班约饭不怕关机。",
+    "atlasIndex": 19,
+    "accentHex": "#F07B58",
+    "foleyCue": "land_click",
+    "defaultPos": { "xRatio": 0.76, "yRatio": 0.74 }
+  },
+  {
+    "id": "calculator",
+    "suite": "digital_gear",
+    "name": "小计算器",
+    "note": "噼里啪啦核对完报销单，一分钱都不差。",
+    "atlasIndex": 20,
+    "accentHex": "#78A86F",
+    "foleyCue": "land_click",
+    "defaultPos": { "xRatio": 0.63, "yRatio": 0.65 }
+  },
+  {
+    "id": "eye_mask",
+    "suite": "cozy_slack",
+    "name": "蒸汽眼罩",
+    "note": "午休二十分钟敷上它，下午眼神都亮了。",
+    "atlasIndex": 21,
+    "accentHex": "#B596DC",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.35, "yRatio": 0.61 }
+  },
+  {
+    "id": "hand_cream",
+    "suite": "cozy_slack",
+    "name": "洋甘菊霜",
+    "note": "敲完一上午键盘抹一点，满桌淡淡花香。",
+    "atlasIndex": 22,
+    "accentHex": "#F29CA3",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.49, "yRatio": 0.63 }
+  },
+  {
+    "id": "cat_cushion",
+    "suite": "cozy_slack",
+    "name": "猫爪靠垫",
+    "note": "软乎乎垫在腰后头，久坐也没那么累了。",
+    "atlasIndex": 23,
+    "accentHex": "#F2949C",
+    "foleyCue": "land_soft",
+    "defaultPos": { "xRatio": 0.84, "yRatio": 0.66 }
   }
 ]

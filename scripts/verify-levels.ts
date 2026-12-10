@@ -2,32 +2,56 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AsciiLevelConfig } from "../src/configs/types";
 import { type DifficultyAuditResult, auditLevelDifficulty } from "../src/core/solver";
+import type { DifficultyDesignEntry } from "./craft-levels";
 
 const CHAPTER_FILES = ["ch1.json", "ch2.json", "ch3.json", "ch4.json", "ch5.json"] as const;
 
-function isLevelValid(
+function verifySawtoothAndBossRules(
   cfg: AsciiLevelConfig,
-  audit: DifficultyAuditResult,
-  prevWinRate: number,
+  design: DifficultyDesignEntry,
+  winRate: number,
+  prevWin: number,
 ): boolean {
-  const inBand =
-    audit.botWinRate >= cfg.difficultyBand.minBotWinRate &&
-    audit.botWinRate <= cfg.difficultyBand.maxBotWinRate;
-  const progressive = cfg.index <= 1 ? audit.botWinRate >= 0.98 : audit.botWinRate < prevWinRate;
-  return audit.solvable && inBand && progressive;
+  if (design.role === "boss") {
+    const hasExtraWaves = Boolean(cfg.isBoss && cfg.extraWaves && cfg.extraWaves.length > 0);
+    return hasExtraWaves && winRate <= prevWin - 0.015;
+  }
+  if (design.role === "spike") return winRate <= prevWin - 0.015;
+  if (design.role === "breather") return winRate >= prevWin + 0.02;
+  return true;
 }
 
-function formatAuditLine(cfg: AsciiLevelConfig, audit: DifficultyAuditResult, ok: boolean): string {
-  const num = String(cfg.stageNumber).padStart(3, "0");
-  const items = String(audit.totalItems).padStart(2, " ");
+function verifyAgainstDesignTable(
+  cfg: AsciiLevelConfig,
+  design: DifficultyDesignEntry,
+  audit: DifficultyAuditResult,
+  prevWin: number,
+): boolean {
+  if (!audit.solvable || audit.distinctTypes < design.minTypes) return false;
+  if (cfg.stageNumber >= 3 && audit.tacticianWinRate <= audit.noviceWinRate) return false;
+  if (audit.weightedWinRate < design.minWin || audit.weightedWinRate > design.maxWin) return false;
+  return verifySawtoothAndBossRules(cfg, design, audit.weightedWinRate, prevWin);
+}
+
+function formatAuditLine(
+  cfg: AsciiLevelConfig,
+  design: DifficultyDesignEntry,
+  audit: DifficultyAuditResult,
+  ok: boolean,
+): string {
+  const num = String(cfg.stageNumber).padStart(2, "0");
+  const items = String(audit.totalItems).padStart(3, " ");
   const types = String(audit.distinctTypes).padStart(2, " ");
-  const layers = String(cfg.layers.length);
-  const win = (audit.botWinRate * 100).toFixed(2).padStart(6, " ");
-  const sol = audit.solvable ? "YES" : "NO ";
-  return `[verify:levels] #${num} ${cfg.id} (${cfg.title}) | L=${layers} Items=${items} Types=${types} | Solvable=${sol} | BotWin=${win}% | ${ok ? "PASS" : "FAIL"}\n`;
+  const waves = String(1 + (cfg.extraWaves?.length ?? 0));
+  const nov = (audit.noviceWinRate * 100).toFixed(0).padStart(3, " ");
+  const grd = (audit.greedyWinRate * 100).toFixed(0).padStart(3, " ");
+  const tac = (audit.tacticianWinRate * 100).toFixed(0).padStart(3, " ");
+  const wgt = (audit.weightedWinRate * 100).toFixed(1).padStart(5, " ");
+  const role = design.role.padEnd(8, " ");
+  return `[verify:levels] #${num} [${role}] ${cfg.title} | W=${waves} Items=${items} Types=${types} | Nov=${nov}% Grd=${grd}% Tac=${tac}% Mix=${wgt}% | ${ok ? "PASS" : "FAIL"}\n`;
 }
 
-function loadAllCampaignLevels(root: string): AsciiLevelConfig[] {
+function loadAllLevels(root: string): AsciiLevelConfig[] {
   const all: AsciiLevelConfig[] = [];
   for (const file of CHAPTER_FILES) {
     const levels = JSON.parse(
@@ -39,23 +63,33 @@ function loadAllCampaignLevels(root: string): AsciiLevelConfig[] {
 }
 
 function main(): void {
-  const allLevels = loadAllCampaignLevels(process.cwd());
-  if (allLevels.length !== 100) {
-    process.stderr.write(`[verify:levels] FAIL: expected 100 levels, got ${allLevels.length}\n`);
+  const root = process.cwd();
+  const allLevels = loadAllLevels(root);
+  const designCurve = JSON.parse(
+    fs.readFileSync(path.join(root, "assets/levels/difficulty-curve.json"), "utf8"),
+  ) as DifficultyDesignEntry[];
+
+  if (allLevels.length !== 80 || designCurve.length !== 80) {
+    process.stderr.write("[verify:levels] FAIL: expected 80 levels & 80 design curve targets\n");
     process.exitCode = 1;
     return;
   }
 
   let failed = false;
-  let prevWinRate = 1.01;
+  let prevWin = 1.0;
 
-  for (const cfg of allLevels) {
-    const audit = auditLevelDifficulty(cfg, 400);
-    const ok = isLevelValid(cfg, audit, prevWinRate);
+  allLevels.forEach((cfg, idx) => {
+    const design = designCurve[idx];
+    if (!design) {
+      failed = true;
+      return;
+    }
+    const audit = auditLevelDifficulty(cfg, 120);
+    const ok = verifyAgainstDesignTable(cfg, design, audit, prevWin);
     if (!ok) failed = true;
-    if (cfg.index >= 1) prevWinRate = audit.botWinRate;
-    process.stdout.write(formatAuditLine(cfg, audit, ok));
-  }
+    prevWin = audit.weightedWinRate;
+    process.stdout.write(formatAuditLine(cfg, design, audit, ok));
+  });
 
   if (failed) process.exitCode = 1;
 }

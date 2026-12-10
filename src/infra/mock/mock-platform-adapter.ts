@@ -1,4 +1,4 @@
-import type { AudioCueId, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
   SAVE_SLOT_A_KEY,
@@ -33,6 +33,7 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   private currentSeq = 0;
   private audioUnlocked = false;
   private bgmActive = false;
+  private currentBgmMood: BgmMood = "calm";
   private readonly playedCues: AudioCueId[] = [];
   private readonly reportedEvents: string[] = [];
 
@@ -76,6 +77,10 @@ export class MockPlatformAdapter implements IPlatformAdapter {
 
   public isBgmRunning(): boolean {
     return this.bgmActive;
+  }
+
+  public getCurrentBgmMood(): BgmMood {
+    return this.currentBgmMood;
   }
 
   public loadSave(): SaveV2 {
@@ -135,7 +140,8 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     this.audioUnlocked = true;
   }
 
-  public pumpBgm(_ducked: boolean): void {
+  public pumpBgm(_ducked: boolean, mood: BgmMood = "calm"): void {
+    this.currentBgmMood = mood;
     this.bgmActive = this.audioUnlocked && this.loadSave().bgmEnabled;
   }
 

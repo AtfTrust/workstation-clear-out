@@ -1,13 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { AsciiLevelConfig, ChapterId } from "../src/configs/types";
-import { buildConstructiveLevel } from "../src/core/constructive-builder";
+import type { AsciiLevelConfig, ChapterId, ItemSuiteId } from "../src/configs/types";
+import {
+  type ShapeMaskId,
+  type WaveConstructiveSpec,
+  buildConstructiveLevel,
+} from "../src/core/constructive-builder";
 import { simulateBotWinStats, solveLevel } from "../src/core/solver";
 
-interface StageSpec {
-  readonly index: number;
+export interface DifficultyDesignEntry {
   readonly stageNumber: number;
   readonly chapter: ChapterId;
+  readonly role: "onboarding" | "normal" | "spike" | "breather" | "gauntlet" | "boss";
+  readonly targetWin: number;
+  readonly minWin: number;
+  readonly maxWin: number;
+  readonly minTypes: number;
+}
+
+interface StageBuildBlueprint {
+  readonly design: DifficultyDesignEntry;
   readonly id: string;
   readonly title: string;
   readonly cols: number;
@@ -15,362 +27,456 @@ interface StageSpec {
   readonly layerCount: number;
   readonly triplets: number;
   readonly baseTypes: number;
+  readonly preferredSuites: readonly ItemSuiteId[];
+  readonly shapeMask: ShapeMaskId;
   readonly obstacles: readonly string[];
   readonly stickyCount: number;
-  readonly baseInterleave: number;
-  readonly chainBias: number;
-  readonly targetWin: number;
+  readonly folderCount: number;
+  readonly urgentCount: number;
+  readonly parTimeSec: number;
+  readonly extraWaveTriplets: readonly number[];
 }
 
 const STAGE_TITLES: readonly string[] = [
-  // 第一章 · 晨光初理 (1-20)
-  "晨间热饮",
-  "叠放初探",
-  "纸盒归位",
-  "笔筒整理",
-  "阳光窗台",
-  "手账角落",
-  "便签排排",
-  "回形针盒",
-  "桌面绿意",
-  "小仙人掌",
-  "胶带滚滚",
-  "橡皮擦擦",
-  "书签夹页",
-  "水杯垫好",
-  "抽屉一角",
-  "午间微风",
-  "花茶飘香",
-  "笔记本叠",
-  "台灯暖光",
-  "整洁书桌",
-  // 第二章 · 抽屉寻宝 (21-40)
-  "神秘便签",
-  "抽屉深处",
-  "旧明信片",
-  "彩色夹子",
-  "零钱罐子",
-  "备用电池",
-  "耳机绕线",
-  "贴纸收集",
-  "迷你印章",
-  "钥匙挂扣",
-  "口袋记事",
-  "糖果铁盒",
-  "折纸小船",
-  "压花书页",
-  "木质笔架",
-  "眼镜绒盒",
-  "拍立得照",
-  "纪念票根",
-  "幸运硬币",
-  "抽屉焕新",
-  // 第三章 · 午后茶歇 (41-60)
-  "午睡橘猫",
-  "呼噜小憩",
-  "冰镇柠檬",
-  "曲奇饼干",
-  "焦糖拿铁",
-  "百叶窗影",
-  "懒腰时刻",
-  "猫爪肉垫",
-  "红茶方糖",
-  "小憩片刻",
-  "果干小碟",
-  "暖阳晒背",
-  "薄荷糖盒",
-  "奶泡绵绵",
-  "窗边麻雀",
-  "微风拂页",
-  "蜂蜜柚子",
-  "松软靠垫",
-  "茶香袅袅",
-  "元气满满",
-  // 第四章 · 杂物叠叠 (61-80)
-  "快递拆箱",
-  "层层纸盒",
-  "气泡膜响",
-  "杂志高摞",
-  "画册堆叠",
-  "收纳篮满",
-  "桌面迷宫",
-  "双层书立",
-  "礼品丝带",
-  "牛皮纸袋",
-  "卡片分类",
-  "夹层寻物",
-  "满满当当",
-  "错落有致",
-  "角落寻宝",
-  "叠高挑战",
-  "抽丝剥茧",
-  "步步腾空",
-  "柳暗花明",
-  "豁然开朗",
-  // 第五章 · 收纳大师 (81-100)
-  "百宝箱开",
-  "五层高塔",
-  "眼疾手快",
-  "丝滑连消",
-  "精打细算",
-  "全局统筹",
-  "层峦叠嶂",
-  "慧眼识珠",
-  "行云流水",
-  "游刃有余",
-  "寸土寸金",
-  "环环相扣",
-  "妙手回春",
-  "滴水不漏",
-  "一气呵成",
-  "炉火纯青",
-  "登峰造极",
-  "万象归整",
-  "尘埃落定",
-  "百关满贯",
+  "早八热美式",
+  "找不着工牌",
+  "便签贴满屏",
+  "晨会发资料",
+  "订书机卡钉",
+  "带教姐奶茶",
+  "复印机排队",
+  "回形针撒了",
+  "借个充电宝",
+  "桌面理顺了",
+  "新领的鼠标",
+  "午饭点外卖",
+  "快递到前台",
+  "周报憋不出",
+  "周五盼下班",
+  "部门晨会大清场",
+  "合同催盖章",
+  "U盘忘拔了",
+  "便签盖密件",
+  "三层档案夹",
+  "客户临时改",
+  "群里狂艾特",
+  "红章找不着",
+  "会议室被抢",
+  "冰美式续命",
+  "改回第一版",
+  "报销贴发票",
+  "蛋挞分一半",
+  "打印二十份",
+  "签字排长队",
+  "死线前交稿",
+  "甲方第八版方案",
+  "橘猫占键盘",
+  "茶水间拼单",
+  "珍珠吸不动",
+  "午睡敷眼罩",
+  "猫压着合同",
+  "微波炉叮饭",
+  "分装下午茶",
+  "薄荷糖提神",
+  "偷摸捏黄鸭",
+  "护手霜借用",
+  "保温杯泡茶",
+  "猫打呼噜声",
+  "零食藏抽屉",
+  "靠垫软乎乎",
+  "躲进楼梯间",
+  "全组拼单大派送",
+  "老板塞急件",
+  "发票差十块",
+  "算盘敲冒烟",
+  "快递拆满地",
+  "胶带封大箱",
+  "急单限步清",
+  "财务催报销",
+  "汽水喝两罐",
+  "电脑弹更新",
+  "电量剩一格",
+  "双线赶工期",
+  "满桌加急章",
+  "电梯等半天",
+  "搭把手救急",
+  "踩点冲打卡",
+  "月底封账冲刺夜",
+  "升职换大桌",
+  "落地窗阳光",
+  "四组全开工",
+  "跨部门救急",
+  "百份合同堆",
+  "双猫齐午睡",
+  "连环急件潮",
+  "茶歇犒劳局",
+  "档案高成山",
+  "谈妥大客户",
+  "全员发奖金",
+  "清完旧台账",
+  "打包搬新座",
+  "准点六点整",
+  "潇洒刷门禁",
+  "年终奖大满贯",
 ];
 
-function computeBoardGeometry(stageNumber: number): {
-  readonly cols: number;
-  readonly rows: number;
-  readonly layerCount: number;
-  readonly triplets: number;
-} {
-  if (stageNumber === 3) return { cols: 4, rows: 4, layerCount: 2, triplets: 8 };
-  if (stageNumber === 4) return { cols: 4, rows: 4, layerCount: 3, triplets: 9 };
-  if (stageNumber <= 10) {
-    return { cols: 4, rows: 4, layerCount: 3, triplets: 10 + Math.floor((stageNumber - 5) / 2) };
-  }
-  if (stageNumber <= 20) {
-    return { cols: 5, rows: 5, layerCount: 3, triplets: 13 + Math.floor((stageNumber - 11) / 4) };
-  }
-  if (stageNumber <= 40) {
-    return { cols: 5, rows: 5, layerCount: 4, triplets: 15 + Math.floor((stageNumber - 21) / 6) };
-  }
-  if (stageNumber <= 60) {
-    return { cols: 5, rows: 5, layerCount: 4, triplets: 18 + Math.floor((stageNumber - 41) / 6) };
-  }
-  if (stageNumber <= 80) {
-    return { cols: 5, rows: 6, layerCount: 5, triplets: 21 + Math.floor((stageNumber - 61) / 6) };
-  }
-  return { cols: 6, rows: 6, layerCount: 5, triplets: 24 + Math.floor((stageNumber - 81) / 5) };
+const CHAPTER_SUITES: Readonly<Record<1 | 2 | 3 | 4 | 5, readonly ItemSuiteId[]>> = {
+  1: ["tea_break", "paperwork"],
+  2: ["paperwork", "digital_gear", "tea_break"],
+  3: ["tea_break", "cozy_slack"],
+  4: ["paperwork", "digital_gear"],
+  5: ["tea_break", "paperwork", "digital_gear", "cozy_slack"],
+};
+
+const SHAPES_CYCLE: readonly ShapeMaskId[] = [
+  "standard",
+  "keyboard",
+  "coffee",
+  "twin_towers",
+  "courtyard",
+  "cat_face",
+];
+
+function resolveStageRole(
+  posInChapter: number,
+  stageNumber: number,
+): DifficultyDesignEntry["role"] {
+  if (stageNumber <= 2) return "onboarding";
+  if (posInChapter === 16) return "boss";
+  if (posInChapter === 5 || posInChapter === 11) return "spike";
+  if (posInChapter === 6 || posInChapter === 12) return "breather";
+  if (posInChapter === 15) return "gauntlet";
+  return "normal";
 }
 
-function computeObstacles(stageNumber: number): readonly string[] {
-  if (stageNumber < 41) return [];
-  if (stageNumber <= 50) return ["Z2"];
-  if (stageNumber <= 65) return ["Z3"];
-  if (stageNumber <= 80) return stageNumber % 2 === 0 ? ["Z2", "Z4"] : ["Z4"];
-  return stageNumber >= 91 ? ["Z3", "Z5"] : ["Z5"];
+const ROLE_WIN_OFFSET: Readonly<Record<DifficultyDesignEntry["role"], number>> = {
+  onboarding: 0,
+  normal: 0,
+  spike: -0.08,
+  breather: 0.085,
+  gauntlet: -0.055,
+  boss: -0.13,
+};
+
+function computeAuthoredTargetWin(
+  chapter: number,
+  posInChapter: number,
+  role: DifficultyDesignEntry["role"],
+): number {
+  if (chapter === 1 && posInChapter === 1) return 0.92;
+  if (chapter === 1 && posInChapter === 2) return 0.86;
+
+  const chBase = 0.78 - (chapter - 1) * 0.12;
+  const slope = ((posInChapter - 1) / 15) * 0.13;
+  const target = chBase - slope + ROLE_WIN_OFFSET[role];
+  return Math.max(0.06, Math.min(0.95, Math.round(target * 1000) / 1000));
 }
 
-function computeStickyCount(stageNumber: number): number {
-  if (stageNumber < 21) return 0;
-  if (stageNumber <= 40) return 2 + Math.floor((stageNumber - 21) / 6);
-  if (stageNumber <= 60) return 4 + Math.floor((stageNumber - 41) / 7);
-  if (stageNumber <= 80) return 5 + Math.floor((stageNumber - 61) / 7);
-  return 6 + Math.floor((stageNumber - 81) / 6);
-}
-
-function buildStageSpec(index: number): StageSpec {
+function buildDesignEntry(index: number): DifficultyDesignEntry {
   const stageNumber = index + 1;
-  const chapter = (Math.floor(index / 20) + 1) as ChapterId;
-  const id = `stage-${String(stageNumber).padStart(3, "0")}`;
-  const title = STAGE_TITLES[index] ?? `第${stageNumber}关`;
-  const geo = computeBoardGeometry(stageNumber);
-  const progress = (index - 2) / 97;
-  const targetWin = Math.round((0.985 - progress * 0.945) * 10000) / 10000;
-  const baseTypes = Math.min(12, Math.max(4, Math.round(4 + progress * 8)));
-  const baseInterleave = Math.min(5, Math.max(1, Math.round(1.4 + progress * 3.6)));
-  const chainBias = Math.min(0.97, Math.round((0.35 + progress * 0.62) * 100) / 100);
+  const chapter = (Math.floor(index / 16) + 1) as 1 | 2 | 3 | 4 | 5;
+  const pos = (index % 16) + 1;
+  const role = resolveStageRole(pos, stageNumber);
+  const targetWin = computeAuthoredTargetWin(chapter, pos, role);
+  const downMargin = role === "boss" ? 0.16 : 0.095;
+  const upMargin = role === "boss" ? 0.12 : 0.095;
+  const minTypes = stageNumber <= 2 ? 6 : chapter === 1 ? 8 : Math.min(16, 7 + chapter * 2);
 
   return {
-    index,
     stageNumber,
     chapter,
-    id,
-    title,
-    cols: geo.cols,
-    rows: geo.rows,
-    layerCount: geo.layerCount,
-    triplets: geo.triplets,
-    baseTypes,
-    obstacles: computeObstacles(stageNumber),
-    stickyCount: computeStickyCount(stageNumber),
-    baseInterleave,
-    chainBias,
+    role,
     targetWin,
+    minWin: Math.max(0.02, Math.round((targetWin - downMargin) * 1000) / 1000),
+    maxWin: Math.min(1.0, Math.round((targetWin + upMargin) * 1000) / 1000),
+    minTypes,
   };
 }
 
-function decorateCraftedConfig(
-  bestCfg: AsciiLevelConfig,
-  bestWin: number,
+function resolveChapterObstacles(
+  chapter: 1 | 2 | 3 | 4 | 5,
+  pos: number,
+  isBoss: boolean,
+): string[] {
+  if (chapter <= 2) return [];
+  if (chapter === 3) return [pos >= 9 ? "Z3" : "Z2"];
+  if (chapter === 4) return ["Z3"];
+  const primary = pos >= 8 || isBoss ? "Z4" : "Z3";
+  return isBoss ? [primary, "Z2"] : [primary];
+}
+
+function resolveChapterMechanics(
+  chapter: 1 | 2 | 3 | 4 | 5,
+  pos: number,
+  isBoss: boolean,
+): {
+  readonly obstacles: readonly string[];
+  readonly stickyCount: number;
+  readonly folderCount: number;
+  readonly urgentCount: number;
+} {
+  const bossExtra = isBoss ? 2 : 0;
+  const stickyCount = chapter >= 2 ? 3 + Math.floor(pos / 4) + bossExtra : 0;
+  const folderCount = chapter >= 2 ? 1 + Math.floor(pos / 6) + (isBoss ? 1 : 0) : 0;
+  const urgentCount = chapter >= 4 ? 2 + Math.floor(pos / 6) + bossExtra : 0;
+  return {
+    obstacles: resolveChapterObstacles(chapter, pos, isBoss),
+    stickyCount,
+    folderCount,
+    urgentCount,
+  };
+}
+
+function resolveGridDimensions(
   stageNumber: number,
-): AsciiLevelConfig {
-  const withBand: AsciiLevelConfig = {
-    ...bestCfg,
-    difficultyBand: {
-      minBotWinRate: Math.max(0.002, Math.round((bestWin - 0.04) * 10000) / 10000),
-      maxBotWinRate: Math.min(1, Math.round((bestWin + 0.04) * 10000) / 10000),
-    },
-  };
-  if (stageNumber === 3) return { ...withBand, tutorialMode: "tray_pressure" };
-  if (stageNumber === 4) return { ...withBand, tutorialMode: "undo_intro" };
-  return withBand;
+  ch: 1 | 2 | 3 | 4 | 5,
+  pos: number,
+): { readonly cols: number; readonly rows: number; readonly layerCount: number } {
+  if (stageNumber === 1) return { cols: 4, rows: 4, layerCount: 2 };
+  if (stageNumber === 2) return { cols: 5, rows: 4, layerCount: 3 };
+  if (ch === 1 && pos <= 6) return { cols: 5, rows: 5, layerCount: 4 };
+  return { cols: 6, rows: 6, layerCount: ch <= 3 ? 4 : 5 };
 }
 
-function deriveAttemptKnobs(
-  spec: StageSpec,
+function resolveWaveTriplets(
+  stageNumber: number,
+  ch: 1 | 2 | 3 | 4 | 5,
+  pos: number,
+  isBoss: boolean,
+): { readonly triplets: number; readonly extraWaveTriplets: readonly number[] } {
+  if (stageNumber === 1) return { triplets: 7, extraWaveTriplets: [] };
+  if (stageNumber === 2) return { triplets: 10, extraWaveTriplets: [] };
+
+  const base = Math.min(26, 13 + (ch - 1) * 3 + Math.floor(pos / 4));
+  if (!isBoss) return { triplets: base, extraWaveTriplets: [] };
+
+  const extra =
+    ch <= 3 ? [Math.max(12, base - 4)] : [Math.max(13, base - 5), Math.max(12, base - 7)];
+  return { triplets: Math.max(14, base - 3), extraWaveTriplets: extra };
+}
+
+function buildBlueprint(index: number): StageBuildBlueprint {
+  const design = buildDesignEntry(index);
+  const ch = design.chapter as 1 | 2 | 3 | 4 | 5;
+  const pos = (index % 16) + 1;
+  const isBoss = design.role === "boss";
+  const mech = resolveChapterMechanics(ch, pos, isBoss);
+  const dims = resolveGridDimensions(design.stageNumber, ch, pos);
+  const waves = resolveWaveTriplets(design.stageNumber, ch, pos, isBoss);
+  const totalTriplets = waves.triplets + waves.extraWaveTriplets.reduce((a, b) => a + b, 0);
+  const parTimeSec = Math.min(320, Math.max(65, Math.round(42 + totalTriplets * 3.8)));
+  const shapeMask: ShapeMaskId =
+    design.stageNumber <= 2
+      ? "standard"
+      : (SHAPES_CYCLE[(index + ch) % SHAPES_CYCLE.length] ?? "standard");
+
+  return {
+    design,
+    id: `stage-${String(design.stageNumber).padStart(3, "0")}`,
+    title: STAGE_TITLES[index] ?? `第${design.stageNumber}关`,
+    cols: dims.cols,
+    rows: dims.rows,
+    layerCount: dims.layerCount,
+    triplets: waves.triplets,
+    baseTypes: Math.min(20, design.minTypes + Math.floor(pos / 4)),
+    preferredSuites: CHAPTER_SUITES[ch],
+    shapeMask,
+    obstacles: mech.obstacles,
+    stickyCount: mech.stickyCount,
+    folderCount: mech.folderCount,
+    urgentCount: mech.urgentCount,
+    parTimeSec,
+    extraWaveTriplets: waves.extraWaveTriplets,
+  };
+}
+
+function deriveWaveKnobs(
+  bp: StageBuildBlueprint,
   attempt: number,
+  waveSalt: number,
 ): {
   readonly typeCount: number;
   readonly interleaveWidth: number;
   readonly mixRatio: number;
   readonly chainBias: number;
 } {
-  const typeShift = (attempt % 9) - 4;
-  const widthShift = (Math.floor(attempt / 9) % 5) - 2;
-  const mixStep = ((attempt * 37) % 10) / 10;
-  const typeCount = Math.max(4, Math.min(12, Math.min(spec.triplets, spec.baseTypes + typeShift)));
-  const interleaveWidth = Math.max(1, Math.min(5, spec.baseInterleave + widthShift));
-  const mixRatio = Math.max(0.08, Math.min(1.0, 0.1 + mixStep * 0.9));
-  const biasShift = ((attempt % 5) - 2) * 0.11;
-  const chainBias = Math.max(0.1, Math.min(0.99, spec.chainBias + biasShift));
+  const a = attempt + waveSalt * 13;
+  const typeShift = (a % 9) - 3;
+  const typeCount = Math.max(
+    bp.design.minTypes,
+    Math.min(22, Math.min(bp.triplets, bp.baseTypes + typeShift)),
+  );
+  const isBoss = bp.design.role === "boss";
+  const effectiveTarget = isBoss
+    ? bp.design.targetWin ** (1 / (1 + bp.extraWaveTriplets.length))
+    : bp.design.targetWin;
+  const targetHardness = Math.max(0, 1 - effectiveTarget);
+  const centerWidth = 1 + Math.round(targetHardness * 4);
+  const widthShift = (Math.floor(a / 9) % 5) - 2;
+  const interleaveWidth = Math.max(1, Math.min(5, centerWidth + widthShift));
+  const mixRatio = Math.max(0.08, Math.min(1.0, 0.12 + ((a * 37) % 11) * 0.085));
+  const chainBias = Math.max(
+    0.12,
+    Math.min(0.98, 0.25 + targetHardness * 0.58 + ((a % 5) - 2) * 0.08),
+  );
   return { typeCount, interleaveWidth, mixRatio, chainBias };
 }
 
-function trySingleCraftAttempt(
-  spec: StageSpec,
+function buildExtraWavesForAttempt(
+  bp: StageBuildBlueprint,
   attempt: number,
-  prevWinRate: number,
+): readonly WaveConstructiveSpec[] {
+  return bp.extraWaveTriplets.map((wTriplets, wIdx) => {
+    const knobs = deriveWaveKnobs(bp, attempt, wIdx + 1);
+    return {
+      cols: bp.cols,
+      rows: bp.rows,
+      layerCount: Math.max(3, bp.layerCount - 1),
+      triplets: wTriplets,
+      typeCount: Math.min(wTriplets, knobs.typeCount),
+      preferredSuites: bp.preferredSuites,
+      shapeMask: SHAPES_CYCLE[(wIdx + 2) % SHAPES_CYCLE.length] ?? "standard",
+      obstacles: wIdx === 0 && bp.obstacles.length > 0 ? [bp.obstacles[0] ?? "Z2"] : [],
+      stickyCount: Math.max(0, bp.stickyCount - 2),
+      folderCount: bp.folderCount > 0 ? 1 : 0,
+      urgentCount: bp.urgentCount > 0 ? 1 : 0,
+      interleaveWidth: knobs.interleaveWidth,
+      mixRatio: knobs.mixRatio,
+      chainDepthBias: knobs.chainBias,
+      seed: (bp.design.stageNumber * 131071 + attempt * 7919 + (wIdx + 1) * 9973) >>> 0,
+    };
+  });
+}
+
+function checkSawtoothRelation(
+  role: DifficultyDesignEntry["role"],
+  winRate: number,
+  prevWin: number,
+): boolean {
+  if (role === "spike" || role === "boss") return winRate <= prevWin - 0.02;
+  if (role === "breather") return winRate >= prevWin + 0.025;
+  return true;
+}
+
+function tryCraftAttempt(
+  bp: StageBuildBlueprint,
+  attempt: number,
+  prevWin: number,
   bestDist: number,
-  desired: number,
 ): { readonly cfg: AsciiLevelConfig; readonly winRate: number } | null {
-  const knobs = deriveAttemptKnobs(spec, attempt);
+  const knobs = deriveWaveKnobs(bp, attempt, 0);
+  const extraWaveSpecs = buildExtraWavesForAttempt(bp, attempt);
   const raw = buildConstructiveLevel({
-    id: spec.id,
-    index: spec.index,
-    chapter: spec.chapter,
-    stageNumber: spec.stageNumber,
-    title: spec.title,
-    adProtected: spec.index <= 3,
-    cols: spec.cols,
-    rows: spec.rows,
-    layerCount: spec.layerCount,
-    triplets: spec.triplets,
+    id: bp.id,
+    index: bp.design.stageNumber - 1,
+    chapter: bp.design.chapter,
+    stageNumber: bp.design.stageNumber,
+    title: bp.title,
+    adProtected: bp.design.stageNumber <= 3,
+    isBoss: bp.design.role === "boss",
+    parTimeSec: bp.parTimeSec,
+    shapeMask: attempt > 220 ? "standard" : bp.shapeMask,
+    cols: bp.cols,
+    rows: bp.rows,
+    layerCount: bp.layerCount,
+    triplets: bp.triplets,
     typeCount: knobs.typeCount,
-    obstacles: spec.obstacles,
-    stickyCount: spec.stickyCount,
+    preferredSuites: bp.preferredSuites,
+    obstacles: bp.obstacles,
+    stickyCount: bp.stickyCount,
+    folderCount: bp.folderCount,
+    urgentCount: bp.urgentCount,
     interleaveWidth: knobs.interleaveWidth,
     mixRatio: knobs.mixRatio,
     chainDepthBias: knobs.chainBias,
-    seed: ((spec.index + 1) * 104729 + attempt * 7919) >>> 0,
+    seed: (bp.design.stageNumber * 104729 + attempt * 6151) >>> 0,
+    extraWaveSpecs,
   });
   if (!raw) return null;
 
-  const stats = simulateBotWinStats(raw, 400);
-  const maxAllowed = prevWinRate - 0.0024;
-  const floorRemain = (99 - spec.index) * 0.0026 + 0.008;
-  if (stats.botWinRate > maxAllowed || stats.botWinRate < floorRemain) return null;
-  if (Math.abs(stats.botWinRate - desired) >= bestDist) return null;
-  if (!solveLevel(raw).solvable) return null;
+  const stats = simulateBotWinStats(raw, 120);
+  if (stats.distinctTypes < bp.design.minTypes) return null;
+  if (bp.design.stageNumber >= 3 && stats.tacticianWinRate <= stats.noviceWinRate) return null;
+  if (stats.weightedWinRate < bp.design.minWin || stats.weightedWinRate > bp.design.maxWin) {
+    return null;
+  }
+  if (!checkSawtoothRelation(bp.design.role, stats.weightedWinRate, prevWin)) return null;
 
-  return { cfg: raw, winRate: stats.botWinRate };
+  const dist = Math.abs(stats.weightedWinRate - bp.design.targetWin);
+  if (dist >= bestDist || !solveLevel(raw).solvable) return null;
+  return { cfg: raw, winRate: stats.weightedWinRate };
 }
 
-function findCraftedLevel(
-  spec: StageSpec,
-  prevWinRate: number,
-): {
-  readonly cfg: AsciiLevelConfig;
-  readonly winRate: number;
-} {
-  const desired = Math.min(spec.targetWin, prevWinRate - 0.005);
+function decorateStage(bp: StageBuildBlueprint, cfg: AsciiLevelConfig): AsciiLevelConfig {
+  const withBand: AsciiLevelConfig = {
+    ...cfg,
+    difficultyBand: {
+      minBotWinRate: bp.design.minWin,
+      maxBotWinRate: bp.design.maxWin,
+    },
+  };
+  if (bp.design.stageNumber === 1) return { ...withBand, tutorialMode: "first_match" };
+  if (bp.design.stageNumber === 2) return { ...withBand, tutorialMode: "blocker_lesson" };
+  if (bp.design.stageNumber === 3) return { ...withBand, tutorialMode: "tray_pressure" };
+  if (bp.design.stageNumber === 4) return { ...withBand, tutorialMode: "undo_intro" };
+  return withBand;
+}
+
+function craftSingleStage(
+  bp: StageBuildBlueprint,
+  prevWin: number,
+): { readonly cfg: AsciiLevelConfig; readonly winRate: number } {
   let bestCfg: AsciiLevelConfig | null = null;
   let bestWin = 0;
   let bestDist = Number.POSITIVE_INFINITY;
 
-  for (let attempt = 1; attempt <= 420; attempt += 1) {
-    const candidate = trySingleCraftAttempt(spec, attempt, prevWinRate, bestDist, desired);
-    if (!candidate) continue;
-
-    bestDist = Math.abs(candidate.winRate - desired);
-    bestCfg = candidate.cfg;
-    bestWin = candidate.winRate;
-    if (bestDist <= 0.006) break;
+  for (let attempt = 1; attempt <= 380; attempt += 1) {
+    const res = tryCraftAttempt(bp, attempt, prevWin, bestDist);
+    if (!res) continue;
+    bestCfg = res.cfg;
+    bestWin = res.winRate;
+    bestDist = Math.abs(res.winRate - bp.design.targetWin);
+    if (bestDist <= 0.015) break;
   }
 
   if (!bestCfg) {
     throw new Error(
-      `Failed to craft ${spec.id} below ${(prevWinRate * 100).toFixed(2)}% (target ${(desired * 100).toFixed(2)}%)`,
+      `Failed to craft ${bp.id} (${bp.design.role}) in [${bp.design.minWin}, ${bp.design.maxWin}] (prev=${prevWin.toFixed(2)})`,
     );
   }
-  return { cfg: decorateCraftedConfig(bestCfg, bestWin, spec.stageNumber), winRate: bestWin };
-}
-
-function buildHandcraftedOnboarding(): readonly [AsciiLevelConfig, AsciiLevelConfig] {
-  const stage001: AsciiLevelConfig = {
-    id: "stage-001",
-    index: 0,
-    chapter: 1,
-    stageNumber: 1,
-    title: STAGE_TITLES[0] ?? "晨间热饮",
-    adProtected: true,
-    tutorialMode: "first_match",
-    cols: 4,
-    rows: 3,
-    layers: [
-      ["A B A B", ". C C C", "B A B A"],
-      ["A B .", ". A B"],
-    ],
-    legend: { A: "coffee_cup", B: "rubber_duck", C: "sticky_note" },
-    difficultyBand: { minBotWinRate: 0.99, maxBotWinRate: 1.0 },
-  };
-
-  const stage002: AsciiLevelConfig = {
-    id: "stage-002",
-    index: 1,
-    chapter: 1,
-    stageNumber: 2,
-    title: STAGE_TITLES[1] ?? "叠放初探",
-    adProtected: true,
-    tutorialMode: "blocker_lesson",
-    cols: 4,
-    rows: 4,
-    layers: [
-      ["A . A .", "C C . C", "B . B .", ". C . A"],
-      ["B A B", "A C A", "B C B"],
-    ],
-    legend: { A: "coffee_cup", B: "wireless_mouse", C: "desk_cactus" },
-    difficultyBand: { minBotWinRate: 0.99, maxBotWinRate: 1.0 },
-  };
-  return [stage001, stage002];
+  return { cfg: decorateStage(bp, bestCfg), winRate: bestWin };
 }
 
 function main(): void {
-  const [s1, s2] = buildHandcraftedOnboarding();
-  const allLevels: AsciiLevelConfig[] = [s1, s2];
-  let prevWinRate = 1.0;
+  const blueprints = Array.from({ length: 80 }, (_, idx) => buildBlueprint(idx));
+  const outDir = path.resolve(process.cwd(), "assets/levels");
+  fs.mkdirSync(outDir, { recursive: true });
 
-  for (let idx = 2; idx < 100; idx += 1) {
-    const spec = buildStageSpec(idx);
-    const res = findCraftedLevel(spec, prevWinRate);
-    prevWinRate = res.winRate;
+  fs.writeFileSync(
+    path.join(outDir, "difficulty-curve.json"),
+    `${JSON.stringify(
+      blueprints.map((b) => b.design),
+      null,
+      2,
+    )}\n`,
+  );
+
+  const allLevels: AsciiLevelConfig[] = [];
+  let prevWin = 1.0;
+
+  for (const bp of blueprints) {
+    const res = craftSingleStage(bp, prevWin);
+    prevWin = res.winRate;
     allLevels.push(res.cfg);
+    const waves = 1 + (res.cfg.extraWaves?.length ?? 0);
     process.stdout.write(
-      `[craft] #${String(res.cfg.stageNumber).padStart(3, "0")} Ch${res.cfg.chapter} ${res.cfg.id} (${res.cfg.title}) | ${res.cfg.cols}x${res.cfg.rows}xL${res.cfg.layers.length} Items=${spec.triplets * 3} | BotWin=${(res.winRate * 100).toFixed(2)}%\n`,
+      `[craft] #${String(res.cfg.stageNumber).padStart(2, "0")} Ch${res.cfg.chapter} [${bp.design.role.padEnd(10, " ")}] ${res.cfg.title} | Waves=${waves} Target=${(bp.design.targetWin * 100).toFixed(1)}% Actual=${(res.winRate * 100).toFixed(1)}%\n`,
     );
   }
 
-  const outDir = path.resolve(process.cwd(), "assets/levels");
-  fs.mkdirSync(outDir, { recursive: true });
   for (const ch of [1, 2, 3, 4, 5] as const) {
-    const chapterLevels = allLevels.filter((l) => l.chapter === ch);
-    fs.writeFileSync(
-      path.join(outDir, `ch${ch}.json`),
-      `${JSON.stringify(chapterLevels, null, 2)}\n`,
-    );
+    const chLevels = allLevels.filter((l) => l.chapter === ch);
+    fs.writeFileSync(path.join(outDir, `ch${ch}.json`), `${JSON.stringify(chLevels, null, 2)}\n`);
   }
 }
 

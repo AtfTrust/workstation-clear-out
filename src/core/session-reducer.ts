@@ -1,29 +1,44 @@
-import type {
-  AsciiLevelConfig,
-  DeskItem,
-  DeskState,
-  ItemId,
-  SessionTelemetrySnapshot,
+import {
+  type AsciiLevelConfig,
+  type DeskItem,
+  type DeskState,
+  ITEM_SUITE_MAP,
+  type ItemId,
+  type ItemSuiteId,
+  type SessionTelemetrySnapshot,
 } from "../configs/types";
-import { parseAsciiLevel } from "./level-parser";
+import { countAllWaveItems, parseAsciiLevel } from "./level-parser";
 import {
   type PickEvaluation,
   decrementSleepingCats,
   evaluateItemPick,
+  extractMagnetTriplet,
   listFloatingItemIds,
   revealFloatingStickyNotes,
   shuffleDeskItems,
+  updateUrgentDeskItems,
 } from "./rules";
-import { type TraySlot, insertIntoTray } from "./tray/tray-machine";
+import {
+  EXPANDED_TRAY_CAPACITY,
+  TRAY_CAPACITY,
+  type TraySlot,
+  insertIntoTray,
+} from "./tray/tray-machine";
 
 export type SessionPhase = "PLAYING" | "BOX_FULL" | "CLEARED";
 
 export interface CoreHistoryEntry {
   readonly desk: DeskState;
   readonly tray: readonly TraySlot[];
+  readonly waveIndex: number;
   readonly clearedTriplets: number;
   readonly stepCount: number;
   readonly comboStreak: number;
+  readonly lastClearedSuite: ItemSuiteId | null;
+  readonly suiteStreak: number;
+  readonly earnedCoins: number;
+  readonly sealedSlots: number;
+  readonly sealStepsRemaining: number;
 }
 
 export type SessionEvent =
@@ -43,19 +58,44 @@ export type SessionEvent =
       readonly clearedItemIds: readonly string[];
       readonly clearedSlotIndex: number;
       readonly comboStreak: number;
+      readonly coinsEarned: number;
+    }
+  | {
+      readonly type: "SUITE_COMBO_BONUS";
+      readonly suite: ItemSuiteId;
+      readonly streak: number;
+      readonly bonusCoins: number;
+    }
+  | { readonly type: "URGENT_ACTIVATED"; readonly itemIds: readonly string[] }
+  | { readonly type: "URGENT_RESOLVED"; readonly itemId: string; readonly bonusCoins: number }
+  | { readonly type: "TRAY_SEALED"; readonly sealSteps: number }
+  | { readonly type: "CLUTCH_RESCUE"; readonly bonusCoins: number }
+  | {
+      readonly type: "BOSS_WAVE_ARRIVED";
+      readonly waveNumber: number;
+      readonly totalWaves: number;
+      readonly bonusCoins: number;
     }
   | { readonly type: "STICKY_PEELED"; readonly itemIds: readonly string[] }
   | { readonly type: "CAT_WOKE"; readonly catIds: readonly string[] }
   | { readonly type: "UNDO_APPLIED"; readonly restoredItem: DeskItem | null }
   | { readonly type: "SHUFFLE_APPLIED" }
+  | {
+      readonly type: "MAGNET_APPLIED";
+      readonly itemType: ItemId;
+      readonly removedItems: readonly DeskItem[];
+    }
+  | { readonly type: "EXPAND_APPLIED"; readonly newCapacity: number }
   | { readonly type: "REWIND_APPLIED"; readonly restoredItems: readonly DeskItem[] }
   | { readonly type: "BOX_FULL" }
   | { readonly type: "DESK_CLEARED" };
 
 export type SessionAction =
   | { readonly type: "TAP_ITEM"; readonly itemId: string }
-  | { readonly type: "UNDO"; readonly useFreeQuota: boolean }
-  | { readonly type: "SHUFFLE"; readonly useFreeQuota: boolean }
+  | { readonly type: "UNDO"; readonly useFreeQuota?: boolean }
+  | { readonly type: "SHUFFLE"; readonly useFreeQuota?: boolean }
+  | { readonly type: "MAGNET" }
+  | { readonly type: "EXPAND" }
   | { readonly type: "GRANT_AD_UNDOS"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
   | { readonly type: "GRANT_AD_SHUFFLE"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
   | { readonly type: "REWIND_THREE"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
@@ -67,12 +107,22 @@ export interface SessionState {
   readonly desk: DeskState;
   readonly floatingIds: ReadonlySet<string>;
   readonly tray: readonly TraySlot[];
+  readonly trayCapacity: number;
+  readonly sealedSlots: number;
+  readonly sealStepsRemaining: number;
+  readonly waveIndex: number;
+  readonly totalWaves: number;
   readonly phase: SessionPhase;
   readonly totalItems: number;
   readonly clearedTriplets: number;
   readonly stepCount: number;
   readonly comboStreak: number;
   readonly maxComboStreak: number;
+  readonly lastClearStep: number;
+  readonly lastClearedSuite: ItemSuiteId | null;
+  readonly suiteStreak: number;
+  readonly earnedCoins: number;
+  readonly revivesUsed: number;
   readonly freeUndosRemaining: number;
   readonly freeShufflesRemaining: number;
   readonly shuffleCount: number;
@@ -89,31 +139,59 @@ export interface ReduceOutcome {
   readonly events: readonly SessionEvent[];
 }
 
-const INITIAL_FREE_UNDOS = 2;
-const INITIAL_FREE_SHUFFLES = 1;
 const THREE_MIN_MS = 180_000;
+const COMBO_MAX_STEP_GAP = 3;
+
+export function getEffectiveTrayCapacity(
+  state: Pick<SessionState, "trayCapacity" | "sealedSlots">,
+): number {
+  return Math.max(5, state.trayCapacity - state.sealedSlots);
+}
+
+function prepareWaveDesk(
+  config: AsciiLevelConfig,
+  waveIndex: number,
+): {
+  readonly desk: DeskState;
+  readonly floatingIds: ReadonlySet<string>;
+} {
+  const parsed = parseAsciiLevel(config, waveIndex);
+  const revealed = revealFloatingStickyNotes(parsed);
+  const floatSet = new Set(listFloatingItemIds(revealed.desk));
+  const urg = updateUrgentDeskItems(revealed.desk, floatSet, false);
+  return { desk: urg.desk, floatingIds: floatSet };
+}
 
 export function createInitialSession(
   config: AsciiLevelConfig,
   priorCumulativeMs = 0,
 ): SessionState {
-  const parsed = parseAsciiLevel(config);
-  const revealed = revealFloatingStickyNotes(parsed);
-  const floatingIds = new Set(listFloatingItemIds(revealed.desk));
+  const wave0 = prepareWaveDesk(config, 0);
+  const totalWaves = 1 + (config.extraWaves?.length ?? 0);
 
   return {
     config,
-    desk: revealed.desk,
-    floatingIds,
+    desk: wave0.desk,
+    floatingIds: wave0.floatingIds,
     tray: [],
+    trayCapacity: TRAY_CAPACITY,
+    sealedSlots: 0,
+    sealStepsRemaining: 0,
+    waveIndex: 0,
+    totalWaves,
     phase: "PLAYING",
-    totalItems: revealed.desk.items.length,
+    totalItems: countAllWaveItems(config),
     clearedTriplets: 0,
     stepCount: 0,
     comboStreak: 0,
     maxComboStreak: 0,
-    freeUndosRemaining: INITIAL_FREE_UNDOS,
-    freeShufflesRemaining: INITIAL_FREE_SHUFFLES,
+    lastClearStep: -99,
+    lastClearedSuite: null,
+    suiteStreak: 0,
+    earnedCoins: 0,
+    revivesUsed: 0,
+    freeUndosRemaining: 2,
+    freeShufflesRemaining: 1,
     shuffleCount: 0,
     elapsedMs: 0,
     priorCumulativeMs,
@@ -124,155 +202,308 @@ export function createInitialSession(
   };
 }
 
-function findNewlyRestoredItems(beforeDesk: DeskState, afterDesk: DeskState): DeskItem[] {
-  const beforeIds = new Set(beforeDesk.items.map((item) => item.id));
-  return afterDesk.items.filter((item) => !beforeIds.has(item.id));
-}
-
-function handleTapItem(state: SessionState, itemId: string): ReduceOutcome {
-  if (state.phase !== "PLAYING") {
-    return { state, events: [] };
-  }
-  const item = state.desk.items.find((entry) => entry.id === itemId);
-  if (!item) {
-    return { state, events: [] };
-  }
-
-  const evaluation = evaluateItemPick(state.desk, itemId);
-  if (!evaluation.canPick) {
-    return {
-      state,
-      events: [{ type: "ITEM_BLOCKED", item, evaluation }],
-    };
-  }
-
-  return commitValidPick(state, item);
-}
-
-function resolveNextPhase(
-  remainingDeskCount: number,
-  trayCount: number,
-  isFullDeadlock: boolean,
-  events: SessionEvent[],
-): SessionPhase {
-  if (remainingDeskCount === 0 && trayCount === 0) {
-    events.push({ type: "DESK_CLEARED" });
-    return "CLEARED";
-  }
-  if (isFullDeadlock) {
-    events.push({ type: "BOX_FULL" });
-    return "BOX_FULL";
-  }
-  return "PLAYING";
-}
-
-function applyPostPickBoardUpdates(
-  deskAfterRemove: DeskState,
-  hadTripletClear: boolean,
-  events: SessionEvent[],
-): DeskState {
-  let nextDesk = deskAfterRemove;
-  if (hadTripletClear) {
-    const catUpdate = decrementSleepingCats(nextDesk);
-    nextDesk = catUpdate.desk;
-    if (catUpdate.wokenCatIds.length > 0) {
-      events.push({ type: "CAT_WOKE", catIds: catUpdate.wokenCatIds });
-    }
-  }
-  const stickyUpdate = revealFloatingStickyNotes(nextDesk);
-  if (stickyUpdate.peeledItemIds.length > 0) {
-    events.push({ type: "STICKY_PEELED", itemIds: stickyUpdate.peeledItemIds });
-  }
-  return stickyUpdate.desk;
-}
-
-function commitValidPick(state: SessionState, item: DeskItem): ReduceOutcome {
-  const snapshot: CoreHistoryEntry = {
+function buildSnapshot(state: SessionState): CoreHistoryEntry {
+  return {
     desk: state.desk,
     tray: state.tray,
+    waveIndex: state.waveIndex,
     clearedTriplets: state.clearedTriplets,
     stepCount: state.stepCount,
     comboStreak: state.comboStreak,
+    lastClearedSuite: state.lastClearedSuite,
+    suiteStreak: state.suiteStreak,
+    earnedCoins: state.earnedCoins,
+    sealedSlots: state.sealedSlots,
+    sealStepsRemaining: state.sealStepsRemaining,
   };
+}
 
-  const events: SessionEvent[] = [];
-  const removedDesk: DeskState = {
-    ...state.desk,
-    items: state.desk.items.filter((entry) => entry.id !== item.id),
-  };
-  const trayRes = insertIntoTray(state.tray, {
-    itemId: item.id,
-    itemType: item.itemType,
-  });
+interface ComboProgressUpdate {
+  readonly comboStreak: number;
+  readonly maxComboStreak: number;
+  readonly lastClearStep: number;
+  readonly lastClearedSuite: ItemSuiteId | null;
+  readonly suiteStreak: number;
+  readonly coinsDelta: number;
+}
+
+function computeTripletClearRewards(
+  prevState: SessionState,
+  clearedType: ItemId | null,
+  nextStep: number,
+  wasDangerClutch: boolean,
+  events: SessionEvent[],
+  clearedIds: readonly string[],
+  clearedSlotIdx: number,
+): ComboProgressUpdate {
+  if (!clearedType) {
+    return {
+      comboStreak: prevState.comboStreak,
+      maxComboStreak: prevState.maxComboStreak,
+      lastClearStep: prevState.lastClearStep,
+      lastClearedSuite: prevState.lastClearedSuite,
+      suiteStreak: prevState.suiteStreak,
+      coinsDelta: 0,
+    };
+  }
+  const withinWindow = nextStep - prevState.lastClearStep <= COMBO_MAX_STEP_GAP;
+  const comboStreak = withinWindow ? prevState.comboStreak + 1 : 1;
+  const maxComboStreak = Math.max(prevState.maxComboStreak, comboStreak);
+  const baseCoins = 6 + comboStreak * 4;
+  let coinsDelta = baseCoins;
 
   events.push({
-    type: "ITEM_SLID",
-    item,
-    targetSlotIndex: trayRes.insertedAtIndex,
+    type: "TRIPLET_CLEARED",
+    itemType: clearedType,
+    clearedItemIds: clearedIds,
+    clearedSlotIndex: clearedSlotIdx,
+    comboStreak,
+    coinsEarned: baseCoins,
   });
 
-  const hadMatch = trayRes.clearedItemType !== null;
-  const nextCleared = hadMatch ? state.clearedTriplets + 1 : state.clearedTriplets;
-  const nextCombo = hadMatch ? state.comboStreak + 1 : 0;
-  const nextMaxCombo = Math.max(state.maxComboStreak, nextCombo);
-
-  if (trayRes.clearedItemType !== null) {
+  const suite = ITEM_SUITE_MAP[clearedType];
+  const suiteStreak = prevState.lastClearedSuite === suite ? prevState.suiteStreak + 1 : 1;
+  if (suiteStreak >= 2) {
+    const suiteBonus = 30 + Math.min(30, (suiteStreak - 2) * 10);
+    coinsDelta += suiteBonus;
     events.push({
-      type: "TRIPLET_CLEARED",
-      itemType: trayRes.clearedItemType,
-      clearedItemIds: trayRes.clearedItemIds,
-      clearedSlotIndex: Math.max(0, trayRes.insertedAtIndex - 1),
-      comboStreak: nextCombo,
+      type: "SUITE_COMBO_BONUS",
+      suite,
+      streak: suiteStreak,
+      bonusCoins: suiteBonus,
     });
   }
 
-  const nextDesk = applyPostPickBoardUpdates(removedDesk, hadMatch, events);
-  const progressRatio = (nextCleared * 3) / Math.max(1, state.totalItems);
-  const firstCrisisRatio =
-    state.firstCrisisRatio === null && trayRes.isDangerZone
-      ? progressRatio
-      : state.firstCrisisRatio;
+  if (wasDangerClutch) {
+    coinsDelta += 30;
+    events.push({ type: "CLUTCH_RESCUE", bonusCoins: 30 });
+  }
 
-  const nextPhase = resolveNextPhase(
-    nextDesk.items.length,
-    trayRes.slots.length,
-    trayRes.isFullDeadlock,
+  return {
+    comboStreak,
+    maxComboStreak,
+    lastClearStep: nextStep,
+    lastClearedSuite: suite,
+    suiteStreak,
+    coinsDelta,
+  };
+}
+
+function refreshBoardAfterRemoval(
+  desk: DeskState,
+  didClearTriplet: boolean,
+  tickUrgent: boolean,
+  events: SessionEvent[],
+): {
+  readonly desk: DeskState;
+  readonly floatingIds: ReadonlySet<string>;
+  readonly urgentExpired: boolean;
+} {
+  let nextDesk = desk;
+  if (didClearTriplet) {
+    const catOut = decrementSleepingCats(nextDesk);
+    nextDesk = catOut.desk;
+    if (catOut.wokenCatIds.length > 0) {
+      events.push({ type: "CAT_WOKE", catIds: catOut.wokenCatIds });
+    }
+  }
+
+  const peeled = revealFloatingStickyNotes(nextDesk);
+  nextDesk = peeled.desk;
+  if (peeled.peeledItemIds.length > 0) {
+    events.push({ type: "STICKY_PEELED", itemIds: peeled.peeledItemIds });
+  }
+
+  const floatingIds = new Set(listFloatingItemIds(nextDesk));
+  const urg = updateUrgentDeskItems(nextDesk, floatingIds, tickUrgent);
+  if (urg.activatedIds.length > 0) {
+    events.push({ type: "URGENT_ACTIVATED", itemIds: urg.activatedIds });
+  }
+  return {
+    desk: urg.desk,
+    floatingIds,
+    urgentExpired: urg.expiredIds.length > 0,
+  };
+}
+
+function advanceSealState(
+  prevSealed: number,
+  prevRemain: number,
+  didClearTriplet: boolean,
+  urgentExpired: boolean,
+  events: SessionEvent[],
+): { readonly sealedSlots: number; readonly sealStepsRemaining: number } {
+  if (urgentExpired) {
+    events.push({ type: "TRAY_SEALED", sealSteps: 4 });
+    return { sealedSlots: 1, sealStepsRemaining: 4 };
+  }
+  if (didClearTriplet || prevSealed === 0) {
+    return { sealedSlots: 0, sealStepsRemaining: 0 };
+  }
+  const nextRem = prevRemain - 1;
+  return nextRem <= 0
+    ? { sealedSlots: 0, sealStepsRemaining: 0 }
+    : { sealedSlots: prevSealed, sealStepsRemaining: nextRem };
+}
+
+function checkWaveOrClearTransition(
+  state: SessionState,
+  desk: DeskState,
+  floatingIds: ReadonlySet<string>,
+  tray: readonly TraySlot[],
+  isDeadlock: boolean,
+  events: SessionEvent[],
+): {
+  readonly desk: DeskState;
+  readonly floatingIds: ReadonlySet<string>;
+  readonly waveIndex: number;
+  readonly phase: SessionPhase;
+  readonly waveBonus: number;
+} {
+  if (desk.items.length === 0 && state.waveIndex + 1 < state.totalWaves) {
+    const nextWaveIdx = state.waveIndex + 1;
+    const nextWave = prepareWaveDesk(state.config, nextWaveIdx);
+    events.push({
+      type: "BOSS_WAVE_ARRIVED",
+      waveNumber: nextWaveIdx + 1,
+      totalWaves: state.totalWaves,
+      bonusCoins: 60,
+    });
+    return {
+      desk: nextWave.desk,
+      floatingIds: nextWave.floatingIds,
+      waveIndex: nextWaveIdx,
+      phase: "PLAYING",
+      waveBonus: 60,
+    };
+  }
+
+  if (desk.items.length === 0 && tray.length === 0) {
+    events.push({ type: "DESK_CLEARED" });
+    return { desk, floatingIds, waveIndex: state.waveIndex, phase: "CLEARED", waveBonus: 0 };
+  }
+
+  if (isDeadlock) {
+    events.push({ type: "BOX_FULL" });
+    return { desk, floatingIds, waveIndex: state.waveIndex, phase: "BOX_FULL", waveBonus: 0 };
+  }
+
+  return { desk, floatingIds, waveIndex: state.waveIndex, phase: "PLAYING", waveBonus: 0 };
+}
+
+function resolveUrgentPickBonus(target: DeskItem, events: SessionEvent[]): number {
+  if ((target.urgentSteps ?? 0) <= 0) return 0;
+  events.push({ type: "URGENT_RESOLVED", itemId: target.id, bonusCoins: 45 });
+  return 45;
+}
+
+function resolveFirstCrisisRatio(
+  state: SessionState,
+  nextClearedTriplets: number,
+  isDangerZone: boolean,
+): number | null {
+  if (state.firstCrisisRatio !== null || !isDangerZone) return state.firstCrisisRatio;
+  return (nextClearedTriplets * 3) / Math.max(1, state.totalItems);
+}
+
+function handleTapItem(state: SessionState, itemId: string): ReduceOutcome {
+  if (state.phase !== "PLAYING") return { state, events: [] };
+  const target = state.desk.items.find((i) => i.id === itemId);
+  if (!target) return { state, events: [] };
+
+  const evalRes = evaluateItemPick(state.desk, itemId);
+  if (!evalRes.canPick) {
+    return { state, events: [{ type: "ITEM_BLOCKED", item: target, evaluation: evalRes }] };
+  }
+
+  const events: SessionEvent[] = [];
+  const urgBonus = resolveUrgentPickBonus(target, events);
+  const effCap = getEffectiveTrayCapacity(state);
+  const trayOut = insertIntoTray(
+    state.tray,
+    { itemId: target.id, itemType: target.itemType },
+    effCap,
+  );
+  events.push({ type: "ITEM_SLID", item: target, targetSlotIndex: trayOut.insertedAtIndex });
+
+  const nextStep = state.stepCount + 1;
+  const removedDesk: DeskState = {
+    ...state.desk,
+    items: state.desk.items.filter((i) => i.id !== itemId),
+  };
+  const didClear = trayOut.clearedItemType !== null;
+  const rew = computeTripletClearRewards(
+    state,
+    trayOut.clearedItemType,
+    nextStep,
+    state.tray.length >= effCap - 1,
+    events,
+    trayOut.clearedItemIds,
+    trayOut.insertedAtIndex,
+  );
+
+  const board = refreshBoardAfterRemoval(removedDesk, didClear, true, events);
+  const seal = advanceSealState(
+    state.sealedSlots,
+    state.sealStepsRemaining,
+    didClear,
+    board.urgentExpired,
     events,
   );
+  const nextCap = Math.max(5, state.trayCapacity - seal.sealedSlots);
+  const isDeadlock = trayOut.isFullDeadlock || (!didClear && trayOut.slots.length >= nextCap);
+  const waveCheck = checkWaveOrClearTransition(
+    state,
+    board.desk,
+    board.floatingIds,
+    trayOut.slots,
+    isDeadlock,
+    events,
+  );
+  const nextCleared = state.clearedTriplets + (didClear ? 1 : 0);
 
   return {
     state: {
       ...state,
-      desk: nextDesk,
-      floatingIds: new Set(listFloatingItemIds(nextDesk)),
-      tray: trayRes.slots,
-      phase: nextPhase,
+      desk: waveCheck.desk,
+      floatingIds: waveCheck.floatingIds,
+      tray: trayOut.slots,
+      sealedSlots: seal.sealedSlots,
+      sealStepsRemaining: seal.sealStepsRemaining,
+      waveIndex: waveCheck.waveIndex,
+      phase: waveCheck.phase,
       clearedTriplets: nextCleared,
-      stepCount: state.stepCount + 1,
-      comboStreak: nextCombo,
-      maxComboStreak: nextMaxCombo,
-      firstCrisisRatio,
-      history: [...state.history, snapshot],
-      actionLog: [...state.actionLog, `TAP:${item.id}`],
+      stepCount: nextStep,
+      comboStreak: rew.comboStreak,
+      maxComboStreak: rew.maxComboStreak,
+      lastClearStep: rew.lastClearStep,
+      lastClearedSuite: rew.lastClearedSuite,
+      suiteStreak: rew.suiteStreak,
+      earnedCoins: state.earnedCoins + urgBonus + rew.coinsDelta + waveCheck.waveBonus,
+      firstCrisisRatio: resolveFirstCrisisRatio(state, nextCleared, trayOut.isDangerZone),
+      history: [...state.history.slice(-14), buildSnapshot(state)],
+      actionLog: [...state.actionLog, `TAP:${itemId}`],
     },
     events,
   };
 }
 
-function handleUndo(state: SessionState, useFreeQuota: boolean): ReduceOutcome {
+function findNewlyRestoredItems(beforeDesk: DeskState, afterDesk: DeskState): DeskItem[] {
+  const beforeIds = new Set(beforeDesk.items.map((item) => item.id));
+  return afterDesk.items.filter((item) => !beforeIds.has(item.id));
+}
+
+function handleUndo(state: SessionState, useFreeQuota = false): ReduceOutcome {
   if (state.phase !== "PLAYING" || state.history.length === 0) {
     return { state, events: [] };
   }
   if (useFreeQuota && !state.config.adProtected && state.freeUndosRemaining <= 0) {
     return { state, events: [] };
   }
+  const prev = state.history[state.history.length - 1];
+  if (!prev) return { state, events: [] };
 
-  const targetSnap = state.history[state.history.length - 1];
-  if (!targetSnap) {
-    return { state, events: [] };
-  }
-
-  const restored = findNewlyRestoredItems(state.desk, targetSnap.desk);
+  const restored = findNewlyRestoredItems(state.desk, prev.desk);
   const nextFree =
     useFreeQuota && !state.config.adProtected
       ? Math.max(0, state.freeUndosRemaining - 1)
@@ -281,12 +512,18 @@ function handleUndo(state: SessionState, useFreeQuota: boolean): ReduceOutcome {
   return {
     state: {
       ...state,
-      desk: targetSnap.desk,
-      floatingIds: new Set(listFloatingItemIds(targetSnap.desk)),
-      tray: targetSnap.tray,
-      clearedTriplets: targetSnap.clearedTriplets,
-      stepCount: targetSnap.stepCount,
-      comboStreak: targetSnap.comboStreak,
+      desk: prev.desk,
+      floatingIds: new Set(listFloatingItemIds(prev.desk)),
+      tray: prev.tray,
+      waveIndex: prev.waveIndex,
+      clearedTriplets: prev.clearedTriplets,
+      stepCount: prev.stepCount,
+      comboStreak: prev.comboStreak,
+      lastClearedSuite: prev.lastClearedSuite,
+      suiteStreak: prev.suiteStreak,
+      earnedCoins: prev.earnedCoins,
+      sealedSlots: prev.sealedSlots,
+      sealStepsRemaining: prev.sealStepsRemaining,
       freeUndosRemaining: nextFree,
       history: state.history.slice(0, -1),
       actionLog: [...state.actionLog, "UNDO"],
@@ -295,42 +532,109 @@ function handleUndo(state: SessionState, useFreeQuota: boolean): ReduceOutcome {
   };
 }
 
-function handleShuffle(state: SessionState, useFreeQuota: boolean): ReduceOutcome {
+function handleShuffle(state: SessionState, useFreeQuota = false): ReduceOutcome {
   if (state.phase !== "PLAYING" || state.desk.items.length <= 1) {
     return { state, events: [] };
   }
   if (useFreeQuota && !state.config.adProtected && state.freeShufflesRemaining <= 0) {
     return { state, events: [] };
   }
-
   const nextShuffleCount = state.shuffleCount + 1;
   const seed =
-    ((state.config.index + 19) * 7919 + state.stepCount * 131 + nextShuffleCount * 104729) >>> 0;
+    ((state.config.index + 19) * 7919 + nextShuffleCount * 104729 + state.stepCount * 31) >>> 0;
   const shuffledDesk = shuffleDeskItems(state.desk, seed);
   const nextFree =
     useFreeQuota && !state.config.adProtected
       ? Math.max(0, state.freeShufflesRemaining - 1)
       : state.freeShufflesRemaining;
 
-  const snapshot: CoreHistoryEntry = {
-    desk: state.desk,
-    tray: state.tray,
-    clearedTriplets: state.clearedTriplets,
-    stepCount: state.stepCount,
-    comboStreak: state.comboStreak,
-  };
-
   return {
     state: {
       ...state,
       desk: shuffledDesk,
       floatingIds: new Set(listFloatingItemIds(shuffledDesk)),
-      freeShufflesRemaining: nextFree,
       shuffleCount: nextShuffleCount,
-      history: [...state.history, snapshot],
+      freeShufflesRemaining: nextFree,
       actionLog: [...state.actionLog, "SHUFFLE"],
     },
     events: [{ type: "SHUFFLE_APPLIED" }],
+  };
+}
+
+function handleMagnet(state: SessionState): ReduceOutcome {
+  if (state.phase !== "PLAYING" || state.desk.items.length === 0) {
+    return { state, events: [] };
+  }
+  const extracted = extractMagnetTriplet(state.desk, state.tray, state.floatingIds);
+  if (!extracted) return { state, events: [] };
+
+  const events: SessionEvent[] = [
+    {
+      type: "MAGNET_APPLIED",
+      itemType: extracted.itemType,
+      removedItems: extracted.removedDeskItems,
+    },
+  ];
+  const nextStep = state.stepCount + 1;
+  const rew = computeTripletClearRewards(
+    state,
+    extracted.itemType,
+    nextStep,
+    state.tray.length >= getEffectiveTrayCapacity(state) - 1,
+    events,
+    extracted.removedDeskItems.map((i) => i.id),
+    Math.max(0, extracted.nextTray.length),
+  );
+  const board = refreshBoardAfterRemoval(extracted.nextDesk, true, false, events);
+  const waveCheck = checkWaveOrClearTransition(
+    state,
+    board.desk,
+    board.floatingIds,
+    extracted.nextTray,
+    false,
+    events,
+  );
+
+  return {
+    state: {
+      ...state,
+      desk: waveCheck.desk,
+      floatingIds: waveCheck.floatingIds,
+      tray: extracted.nextTray,
+      sealedSlots: 0,
+      sealStepsRemaining: 0,
+      waveIndex: waveCheck.waveIndex,
+      phase: waveCheck.phase,
+      clearedTriplets: state.clearedTriplets + 1,
+      stepCount: nextStep,
+      comboStreak: rew.comboStreak,
+      maxComboStreak: rew.maxComboStreak,
+      lastClearStep: nextStep,
+      lastClearedSuite: rew.lastClearedSuite,
+      suiteStreak: rew.suiteStreak,
+      earnedCoins: state.earnedCoins + rew.coinsDelta + waveCheck.waveBonus,
+      history: [...state.history.slice(-14), buildSnapshot(state)],
+      actionLog: [...state.actionLog, "MAGNET"],
+    },
+    events,
+  };
+}
+
+function handleExpandTray(state: SessionState): ReduceOutcome {
+  if (state.trayCapacity >= EXPANDED_TRAY_CAPACITY) {
+    return { state, events: [] };
+  }
+  const nextPhase: SessionPhase = state.phase === "BOX_FULL" ? "PLAYING" : state.phase;
+  return {
+    state: {
+      ...state,
+      trayCapacity: EXPANDED_TRAY_CAPACITY,
+      sealedSlots: 0,
+      sealStepsRemaining: 0,
+      phase: nextPhase,
+      actionLog: [...state.actionLog, "EXPAND"],
+    },
+    events: [{ type: "EXPAND_APPLIED", newCapacity: EXPANDED_TRAY_CAPACITY }],
   };
 }
 
@@ -338,32 +642,33 @@ function handleRewindThree(
   state: SessionState,
   source: "COMPLETED" | "NO_FILL_FREE_FALLBACK",
 ): ReduceOutcome {
-  if (state.history.length === 0) {
-    return { state, events: [] };
-  }
-  const rewindSteps = Math.min(3, state.history.length);
-  const targetIndex = state.history.length - rewindSteps;
-  const targetSnap = state.history[targetIndex];
-  if (!targetSnap) {
-    return { state, events: [] };
-  }
+  if (state.history.length === 0) return { state, events: [] };
+  const targetIdx = Math.max(0, state.history.length - 3);
+  const snap = state.history[targetIdx];
+  if (!snap) return { state, events: [] };
 
-  const restoredItems = findNewlyRestoredItems(state.desk, targetSnap.desk);
+  const restored = findNewlyRestoredItems(state.desk, snap.desk);
   return {
     state: {
       ...state,
-      desk: targetSnap.desk,
-      floatingIds: new Set(listFloatingItemIds(targetSnap.desk)),
-      tray: targetSnap.tray,
+      desk: snap.desk,
+      floatingIds: new Set(listFloatingItemIds(snap.desk)),
+      tray: snap.tray,
+      waveIndex: snap.waveIndex,
       phase: "PLAYING",
-      clearedTriplets: targetSnap.clearedTriplets,
-      stepCount: targetSnap.stepCount,
-      comboStreak: targetSnap.comboStreak,
+      clearedTriplets: snap.clearedTriplets,
+      stepCount: snap.stepCount,
+      comboStreak: 0,
+      lastClearedSuite: snap.lastClearedSuite,
+      suiteStreak: snap.suiteStreak,
+      sealedSlots: 0,
+      sealStepsRemaining: 0,
+      revivesUsed: state.revivesUsed + 1,
       rewardedAdStatus: source,
-      history: state.history.slice(0, targetIndex),
-      actionLog: [...state.actionLog, "REWIND3"],
+      history: state.history.slice(0, targetIdx),
+      actionLog: [...state.actionLog, "REWIND_THREE"],
     },
-    events: [{ type: "REWIND_APPLIED", restoredItems }],
+    events: [{ type: "REWIND_APPLIED", restoredItems: restored }],
   };
 }
 
@@ -372,9 +677,13 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
     case "TAP_ITEM":
       return handleTapItem(state, action.itemId);
     case "UNDO":
-      return handleUndo(state, action.useFreeQuota);
+      return handleUndo(state, action.useFreeQuota ?? false);
     case "SHUFFLE":
-      return handleShuffle(state, action.useFreeQuota);
+      return handleShuffle(state, action.useFreeQuota ?? false);
+    case "MAGNET":
+      return handleMagnet(state);
+    case "EXPAND":
+      return handleExpandTray(state);
     case "GRANT_AD_UNDOS":
       return {
         state: {
@@ -399,37 +708,38 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
       return handleRewindThree(state, action.source);
     case "TICK_ELAPSED":
       return {
-        state: {
-          ...state,
-          elapsedMs: state.elapsedMs + Math.max(0, action.deltaMs),
-        },
+        state:
+          state.phase === "PLAYING"
+            ? { ...state, elapsedMs: state.elapsedMs + Math.max(0, action.deltaMs) }
+            : state,
         events: [],
       };
     case "RESTART":
-      return {
-        state: createInitialSession(state.config, state.priorCumulativeMs + state.elapsedMs),
-        events: [],
-      };
+      return { state: createInitialSession(state.config, state.priorCumulativeMs), events: [] };
   }
 }
 
-function applyReplayEntry(state: SessionState, entry: string): SessionState {
-  if (entry.startsWith("TAP:")) {
-    return reduceSession(state, { type: "TAP_ITEM", itemId: entry.slice(4) }).state;
+function replaySingleToken(session: SessionState, token: string): SessionState {
+  if (token.startsWith("TAP:")) {
+    return reduceSession(session, { type: "TAP_ITEM", itemId: token.slice(4) }).state;
   }
-  switch (entry) {
+  switch (token) {
     case "UNDO":
-      return reduceSession(state, { type: "UNDO", useFreeQuota: true }).state;
+      return reduceSession(session, { type: "UNDO", useFreeQuota: false }).state;
     case "SHUFFLE":
-      return reduceSession(state, { type: "SHUFFLE", useFreeQuota: true }).state;
+      return reduceSession(session, { type: "SHUFFLE", useFreeQuota: false }).state;
+    case "MAGNET":
+      return reduceSession(session, { type: "MAGNET" }).state;
+    case "EXPAND":
+      return reduceSession(session, { type: "EXPAND" }).state;
     case "AD_UNDO":
-      return reduceSession(state, { type: "GRANT_AD_UNDOS", source: "COMPLETED" }).state;
+      return reduceSession(session, { type: "GRANT_AD_UNDOS", source: "COMPLETED" }).state;
     case "AD_SHUFFLE":
-      return reduceSession(state, { type: "GRANT_AD_SHUFFLE", source: "COMPLETED" }).state;
-    case "REWIND3":
-      return reduceSession(state, { type: "REWIND_THREE", source: "COMPLETED" }).state;
+      return reduceSession(session, { type: "GRANT_AD_SHUFFLE", source: "COMPLETED" }).state;
+    case "REWIND_THREE":
+      return reduceSession(session, { type: "REWIND_THREE", source: "COMPLETED" }).state;
     default:
-      return state;
+      return session;
   }
 }
 
@@ -438,19 +748,20 @@ export function replayActionLog(
   actionLog: readonly string[],
   priorCumulativeMs = 0,
 ): SessionState {
-  let state = createInitialSession(config, priorCumulativeMs);
-  for (const entry of actionLog) {
-    state = applyReplayEntry(state, entry);
+  let session = createInitialSession(config, priorCumulativeMs);
+  for (const token of actionLog) {
+    session = replaySingleToken(session, token);
   }
-  return state;
+  return session;
 }
 
 export function exportSessionTelemetry(state: SessionState): SessionTelemetrySnapshot {
+  const totalActive = state.priorCumulativeMs + state.elapsedMs;
   return {
     levelId: state.config.id,
     elapsedMs: state.elapsedMs,
     stepCount: state.stepCount,
-    threeMinActiveReached: state.priorCumulativeMs + state.elapsedMs >= THREE_MIN_MS,
+    threeMinActiveReached: totalActive >= THREE_MIN_MS,
     firstCrisisProgressRatio: state.firstCrisisRatio,
     rewardedAdStatus: state.rewardedAdStatus,
   };

@@ -8,6 +8,7 @@ import ch5LevelsJson from "../../assets/levels/ch5.json";
 import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
 import { WeChatPlatformAdapter } from "../infra/wechat/wechat-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
+import { setRuntimeFontFamily } from "../render/typography";
 import { GameApp } from "./game-app";
 
 interface WxTouchPoint {
@@ -20,6 +21,7 @@ interface WxTouchPoint {
 interface WxRuntime {
   createCanvas(): HTMLCanvasElement;
   createImage(): ImageLike;
+  loadFont?(path: string): string | null;
   onTouchStart(cb: (e: { readonly touches: readonly WxTouchPoint[] }) => void): void;
   onTouchMove(cb: (e: { readonly touches: readonly WxTouchPoint[] }) => void): void;
   onTouchEnd(cb: (e: { readonly changedTouches: readonly WxTouchPoint[] }) => void): void;
@@ -40,9 +42,21 @@ function extractPt(pt: WxTouchPoint | undefined): { x: number; y: number } | nul
   return typeof x === "number" && typeof y === "number" ? { x, y } : null;
 }
 
+function tryLoadBundledWeChatFont(runtime: WxRuntime): void {
+  try {
+    const family = runtime.loadFont?.("fonts/wco-rounded.ttf") ?? null;
+    if (family) {
+      setRuntimeFontFamily(family);
+    }
+  } catch {
+    // Fallback to system rounded font stack if device blocks custom TTF
+  }
+}
+
 function bootWeChatGame(): void {
   if (typeof wx === "undefined") return;
 
+  tryLoadBundledWeChatFont(wx);
   const canvas = wx.createCanvas();
   const ctx = canvas.getContext("2d");
   if (!ctx) return;

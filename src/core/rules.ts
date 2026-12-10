@@ -1,5 +1,6 @@
 import type { DeskItem, DeskObstacle, DeskState, ItemId } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
+import type { TraySlot } from "./tray/tray-machine";
 
 export interface PickEvaluation {
   readonly canPick: boolean;
@@ -18,6 +19,19 @@ export function isObstacleBlocking(obstacle: DeskObstacle): boolean {
   return true;
 }
 
+function isOtherItemCoveringTarget(other: DeskItem, target: DeskItem): boolean {
+  if (other.id === target.id) return false;
+  if (other.layer > target.layer && doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)) {
+    return true;
+  }
+  return (
+    other.layer === target.layer &&
+    other.hx === target.hx &&
+    other.hy === target.hy &&
+    (other.folderDepth ?? 0) > (target.folderDepth ?? 0)
+  );
+}
+
 export function evaluateItemPick(desk: DeskState, itemId: string): PickEvaluation {
   const target = desk.items.find((item) => item.id === itemId);
   if (!target) {
@@ -26,10 +40,7 @@ export function evaluateItemPick(desk: DeskState, itemId: string): PickEvaluatio
 
   const blockerItemIds: string[] = [];
   for (const other of desk.items) {
-    if (
-      other.layer > target.layer &&
-      doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)
-    ) {
+    if (isOtherItemCoveringTarget(other, target)) {
       blockerItemIds.push(other.id);
     }
   }
@@ -89,6 +100,63 @@ export function revealFloatingStickyNotes(desk: DeskState): {
   };
 }
 
+function advanceSingleItemUrgency(
+  item: DeskItem,
+  isFloating: boolean,
+  tickCountdown: boolean,
+  activatedIds: string[],
+  expiredIds: string[],
+): DeskItem {
+  const cur = item.urgentSteps;
+  if (cur === undefined || cur === null) return item;
+
+  if (cur < 0) {
+    if (!isFloating) return item;
+    activatedIds.push(item.id);
+    return { ...item, urgentSteps: Math.abs(cur) };
+  }
+
+  if (!tickCountdown) return item;
+  const next = cur - 1;
+  if (next <= 0) {
+    expiredIds.push(item.id);
+    return { ...item, urgentSteps: null };
+  }
+  return { ...item, urgentSteps: next };
+}
+
+export function updateUrgentDeskItems(
+  desk: DeskState,
+  floatingIds: ReadonlySet<string>,
+  tickCountdown: boolean,
+): {
+  readonly desk: DeskState;
+  readonly activatedIds: readonly string[];
+  readonly expiredIds: readonly string[];
+} {
+  const activatedIds: string[] = [];
+  const expiredIds: string[] = [];
+  let changed = false;
+
+  const nextItems = desk.items.map((item) => {
+    const updated = advanceSingleItemUrgency(
+      item,
+      floatingIds.has(item.id),
+      tickCountdown,
+      activatedIds,
+      expiredIds,
+    );
+    if (updated !== item) changed = true;
+    return updated;
+  });
+
+  return {
+    desk: changed ? { ...desk, items: nextItems } : desk,
+    activatedIds,
+    expiredIds,
+  };
+}
+
 export function decrementSleepingCats(desk: DeskState): {
   readonly desk: DeskState;
   readonly wokenCatIds: readonly string[];
@@ -128,6 +196,82 @@ export function shuffleDeskItems(desk: DeskState, seed: number): DeskState {
     itemType: shuffledTypes[idx] ?? item.itemType,
   }));
   return { ...desk, items: nextItems };
+}
+
+function findTrayMatchedMagnetTarget(
+  tray: readonly TraySlot[],
+  trayCounts: ReadonlyMap<ItemId, number>,
+  deskCounts: ReadonlyMap<ItemId, number>,
+  wantTray: 1 | 2,
+): { readonly itemType: ItemId; readonly neededFromDesk: number } | null {
+  const need = 3 - wantTray;
+  const hit = tray.find(
+    (s) =>
+      (trayCounts.get(s.itemType) ?? 0) === wantTray && (deskCounts.get(s.itemType) ?? 0) >= need,
+  );
+  return hit ? { itemType: hit.itemType, neededFromDesk: need } : null;
+}
+
+function selectMagnetTargetType(
+  desk: DeskState,
+  tray: readonly TraySlot[],
+): { readonly itemType: ItemId; readonly neededFromDesk: number } | null {
+  const deskCounts = countTrayByType(desk.items.map((i) => i.itemType));
+  const trayCounts = countTrayByType(tray.map((s) => s.itemType));
+
+  const pairHit = findTrayMatchedMagnetTarget(tray, trayCounts, deskCounts, 2);
+  if (pairHit) return pairHit;
+  const singleHit = findTrayMatchedMagnetTarget(tray, trayCounts, deskCounts, 1);
+  if (singleHit) return singleHit;
+
+  for (const [itemType, count] of deskCounts.entries()) {
+    if (count >= 3) return { itemType, neededFromDesk: 3 };
+  }
+  return null;
+}
+
+function scoreMagnetCandidate(item: DeskItem, floatingIds: ReadonlySet<string>): number {
+  const urgScore = (item.urgentSteps ?? 0) > 0 ? 1000 : 0;
+  const floatScore = floatingIds.has(item.id) ? 100 : 0;
+  return urgScore + floatScore + item.layer;
+}
+
+export function extractMagnetTriplet(
+  desk: DeskState,
+  tray: readonly TraySlot[],
+  floatingIds: ReadonlySet<string>,
+): {
+  readonly itemType: ItemId;
+  readonly nextDesk: DeskState;
+  readonly nextTray: readonly TraySlot[];
+  readonly removedDeskItems: readonly DeskItem[];
+} | null {
+  const chosen = selectMagnetTargetType(desk, tray);
+  if (!chosen) return null;
+
+  const candidates = desk.items
+    .filter((i) => i.itemType === chosen.itemType)
+    .sort((a, b) => scoreMagnetCandidate(b, floatingIds) - scoreMagnetCandidate(a, floatingIds));
+
+  const picked = candidates.slice(0, chosen.neededFromDesk);
+  if (picked.length < chosen.neededFromDesk) return null;
+
+  const pickedSet = new Set(picked.map((i) => i.id));
+  let trayRemoveLeft = 3 - chosen.neededFromDesk;
+  const nextTray = tray.filter((slot) => {
+    if (slot.itemType === chosen.itemType && trayRemoveLeft > 0) {
+      trayRemoveLeft -= 1;
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    itemType: chosen.itemType,
+    nextDesk: { ...desk, items: desk.items.filter((i) => !pickedSet.has(i.id)) },
+    nextTray,
+    removedDeskItems: picked,
+  };
 }
 
 function groupUncoveredByType(

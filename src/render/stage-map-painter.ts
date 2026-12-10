@@ -1,7 +1,7 @@
 import type { AsciiLevelConfig, ChapterId } from "../configs/types";
 import { CHAPTER_TITLES } from "../core/meta";
 import { drawTopIconChip } from "./desk-painter";
-import { drawCloseCrossIcon, drawLockIcon, drawPlumpStarIcon } from "./icons";
+import { drawCloseCrossIcon, drawCrownBadgeIcon, drawLockIcon, drawPlumpStarIcon } from "./icons";
 import type { HitRegion, StageLayout } from "./layout";
 import { drawWarmPaperBackdrop } from "./overlay-painter";
 import {
@@ -18,14 +18,15 @@ export interface StageMapViewState {
   readonly activeChapter: ChapterId;
   readonly unlockedLevelIndex: number;
   readonly selectedStageIndex: number;
+  readonly bestStarsByLevel: Readonly<Record<string, 1 | 2 | 3>>;
 }
 
 const CHAPTER_SHORT_LABELS: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
-  1: "一章",
-  2: "二章",
-  3: "三章",
-  4: "四章",
-  5: "五章",
+  1: "实习",
+  2: "项目",
+  3: "摸鱼",
+  4: "冲刺",
+  5: "景观",
 };
 
 function drawChapterTabRow(
@@ -64,6 +65,17 @@ function drawChapterTabRow(
   }
 }
 
+function drawThreeMiniStars(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  stars: 1 | 2 | 3,
+): void {
+  drawPlumpStarIcon(ctx, cx - 13, cy, 5.2, stars >= 1);
+  drawPlumpStarIcon(ctx, cx, cy - 1, 5.6, stars >= 2);
+  drawPlumpStarIcon(ctx, cx + 13, cy, 5.2, stars >= 3);
+}
+
 function drawClearedStageCell(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -71,28 +83,29 @@ function drawClearedStageCell(
   w: number,
   h: number,
   stageNum: number,
+  stars: 1 | 2 | 3,
+  isBoss: boolean,
 ): void {
-  drawRoundedRect(ctx, x, y + 3, w, h, 12);
-  ctx.fillStyle = "#8BB87E";
+  drawRoundedRect(ctx, x, y + 2.5, w, h, 12);
+  ctx.fillStyle = "#8EB782";
   ctx.fill();
 
   drawRoundedRect(ctx, x, y, w, h, 12);
-  const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, "#F8FFF2");
-  grad.addColorStop(1, "#DFF2D4");
-  ctx.fillStyle = grad;
+  ctx.fillStyle = isBoss ? "#FFF4D2" : "#F3FBE9";
   ctx.fill();
   ctx.lineWidth = 1.8;
-  ctx.strokeStyle = "#48783E";
+  ctx.strokeStyle = isBoss ? ANIME_PALETTE.goldDeep : "#4A7840";
   ctx.stroke();
 
-  drawSoftText(ctx, String(stageNum), x + w / 2, y + h * 0.42, {
+  if (isBoss) {
+    drawCrownBadgeIcon(ctx, x + w - 12, y + 11, 11);
+  }
+  drawSoftText(ctx, String(stageNum), x + w / 2, y + h * 0.38, {
     size: 16,
     weight: "900",
-    displayFont: true,
-    color: "#2C5925",
+    color: "#2B5724",
   });
-  drawPlumpStarIcon(ctx, x + w / 2, y + h * 0.76, 6.5);
+  drawThreeMiniStars(ctx, x + w / 2, y + h * 0.76, stars);
 }
 
 function drawFrontierStageCell(
@@ -102,17 +115,18 @@ function drawFrontierStageCell(
   w: number,
   h: number,
   stageNum: number,
+  isBoss: boolean,
 ): void {
-  drawPaperButton(ctx, x, y, w, h, "", "green", false, 16);
-  drawGameTitleText(ctx, String(stageNum), x + w / 2, y + h * 0.42, {
+  drawPaperButton(ctx, x, y, w, h, "", isBoss ? "coral" : "green", false, 16);
+  if (isBoss) {
+    drawCrownBadgeIcon(ctx, x + w - 12, y + 11, 11);
+  }
+  drawSoftText(ctx, String(stageNum), x + w / 2, y + h * 0.38, {
     size: 17,
-    topColor: "#FFFFFF",
-    bottomColor: "#FFF3C4",
-    strokeColor: "#214F25",
-    strokeWidth: 3.4,
-    extrudeY: 1.5,
+    weight: "900",
+    color: "#FFFDF8",
   });
-  drawSoftText(ctx, "当前", x + w / 2, y + h * 0.76, {
+  drawSoftText(ctx, isBoss ? "晋升战" : "当前", x + w / 2, y + h * 0.75, {
     size: 10.5,
     weight: "800",
     color: "#FFFDF6",
@@ -126,6 +140,7 @@ function drawLockedStageCell(
   w: number,
   h: number,
   stageNum: number,
+  isBoss: boolean,
 ): void {
   drawRoundedRect(ctx, x, y, w, h, 12);
   ctx.fillStyle = "#E8DAC6";
@@ -134,12 +149,41 @@ function drawLockedStageCell(
   ctx.strokeStyle = "#BCA58C";
   ctx.stroke();
 
-  drawSoftText(ctx, String(stageNum), x + w / 2, y + h * 0.38, {
+  if (isBoss) {
+    drawCrownBadgeIcon(ctx, x + w - 12, y + 11, 10);
+  }
+  drawSoftText(ctx, String(stageNum), x + w / 2, y + h * 0.36, {
     size: 14,
     weight: "700",
     color: ANIME_PALETTE.inkMuted,
   });
-  drawLockIcon(ctx, x + w / 2, y + h * 0.72, 13, "#9E846E");
+  drawLockIcon(ctx, x + w / 2, y + h * 0.72, 12, "#9E846E");
+}
+
+function drawSingleMapStageSlot(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  cellW: number,
+  cellH: number,
+  stageIdx: number,
+  view: StageMapViewState,
+  hitRegions: HitRegion[],
+): void {
+  const lvl = view.levels[stageIdx];
+  const stageNum = lvl?.stageNumber ?? stageIdx + 1;
+  const isBoss = lvl?.isBoss === true || stageNum % 16 === 0;
+
+  if (stageIdx < view.unlockedLevelIndex) {
+    const stars = (lvl ? view.bestStarsByLevel[lvl.id] : undefined) ?? 1;
+    drawClearedStageCell(ctx, cx, cy, cellW, cellH, stageNum, stars, isBoss);
+    hitRegions.push({ id: `PICK_STAGE_${stageIdx}`, x: cx, y: cy, w: cellW, h: cellH });
+  } else if (stageIdx === view.unlockedLevelIndex) {
+    drawFrontierStageCell(ctx, cx, cy, cellW, cellH, stageNum, isBoss);
+    hitRegions.push({ id: `PICK_STAGE_${stageIdx}`, x: cx, y: cy, w: cellW, h: cellH });
+  } else {
+    drawLockedStageCell(ctx, cx, cy, cellW, cellH, stageNum, isBoss);
+  }
 }
 
 function drawChapterStageGrid(
@@ -152,31 +196,15 @@ function drawChapterStageGrid(
   hitRegions: HitRegion[],
 ): void {
   const cols = 4;
-  const rows = 5;
-  const gapX = 10;
-  const gapY = 10;
-  const cellW = Math.floor((w - gapX * (cols - 1)) / cols);
-  const cellH = 50;
-  const baseIdx = (chapter - 1) * 20;
+  const gap = 10;
+  const cellW = Math.floor((w - gap * (cols - 1)) / cols);
+  const cellH = 54;
+  const baseIdx = (chapter - 1) * 16;
 
-  for (let i = 0; i < 20; i += 1) {
-    const stageIdx = baseIdx + i;
-    const stageNum = stageIdx + 1;
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    if (row >= rows) continue;
-    const cx = x + col * (cellW + gapX);
-    const cy = y + row * (cellH + gapY);
-
-    if (stageIdx < view.unlockedLevelIndex) {
-      drawClearedStageCell(ctx, cx, cy, cellW, cellH, stageNum);
-      hitRegions.push({ id: `PICK_STAGE_${stageIdx}`, x: cx, y: cy, w: cellW, h: cellH });
-    } else if (stageIdx === view.unlockedLevelIndex) {
-      drawFrontierStageCell(ctx, cx, cy, cellW, cellH, stageNum);
-      hitRegions.push({ id: `PICK_STAGE_${stageIdx}`, x: cx, y: cy, w: cellW, h: cellH });
-    } else {
-      drawLockedStageCell(ctx, cx, cy, cellW, cellH, stageNum);
-    }
+  for (let i = 0; i < 16; i += 1) {
+    const cx = x + (i % cols) * (cellW + gap);
+    const cy = y + Math.floor(i / cols) * (cellH + gap);
+    drawSingleMapStageSlot(ctx, cx, cy, cellW, cellH, baseIdx + i, view, hitRegions);
   }
 }
 
@@ -187,15 +215,14 @@ export function drawStageMapOverlay(
   hitRegions: HitRegion[],
 ): void {
   const ch = Math.max(1, Math.min(5, view.activeChapter || 1)) as 1 | 2 | 3 | 4 | 5;
-  const cardH = 472;
-  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
+  const cardH = 426;
+  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH, "职场晋升路线");
 
-  drawGameTitleText(ctx, "百关选关地图", cardX + cardW / 2, cardY + 34, {
-    size: FONT_SIZES.title + 1,
-    topColor: "#FFFDF7",
-    bottomColor: "#FFE28A",
-    strokeColor: ANIME_PALETTE.woodDark,
-    strokeWidth: 4.5,
+  drawGameTitleText(ctx, "八十关晋升地图", cardX + cardW / 2, cardY + 34, {
+    size: FONT_SIZES.title,
+    topColor: ANIME_PALETTE.inkDark,
+    strokeColor: "#FFFDF7",
+    strokeWidth: 3.5,
   });
 
   const closeS = 34;
@@ -213,27 +240,33 @@ export function drawStageMapOverlay(
 
   const padX = cardX + 18;
   const innerW = cardW - 36;
-  drawChapterTabRow(ctx, padX, cardY + 64, innerW, ch, hitRegions);
+  drawChapterTabRow(ctx, padX, cardY + 62, innerW, ch, hitRegions);
 
-  const chStart = (ch - 1) * 20;
-  const chCleared = Math.max(0, Math.min(20, view.unlockedLevelIndex - chStart));
-  const bannerY = cardY + 110;
-  drawRoundedRect(ctx, padX, bannerY, innerW, 30, 10);
+  const chStart = (ch - 1) * 16;
+  const chCleared = Math.max(0, Math.min(16, view.unlockedLevelIndex - chStart));
+  let chStars = 0;
+  for (let i = 0; i < chCleared; i += 1) {
+    const lvl = view.levels[chStart + i];
+    if (lvl) chStars += view.bestStarsByLevel[lvl.id] ?? 1;
+  }
+
+  const bannerY = cardY + 108;
+  drawRoundedRect(ctx, padX, bannerY, innerW, 28, 10);
   ctx.fillStyle = "rgba(184, 142, 96, 0.18)";
   ctx.fill();
 
-  drawSoftText(ctx, CHAPTER_TITLES[ch], padX + 12, bannerY + 15.5, {
-    size: 13.5,
+  drawSoftText(ctx, CHAPTER_TITLES[ch], padX + 10, bannerY + 14.5, {
+    size: 13,
     weight: "800",
     color: ANIME_PALETTE.inkDark,
     align: "left",
   });
-  drawSoftText(ctx, `已通 ${chCleared}/20`, padX + innerW - 12, bannerY + 15.5, {
-    size: 12.5,
+  drawSoftText(ctx, `已通 ${chCleared}/16 · ★${chStars}/48`, padX + innerW - 10, bannerY + 14.5, {
+    size: 12,
     weight: "800",
     color: ANIME_PALETTE.ctaGreenStroke,
     align: "right",
   });
 
-  drawChapterStageGrid(ctx, padX, cardY + 152, innerW, ch, view, hitRegions);
+  drawChapterStageGrid(ctx, padX, cardY + 148, innerW, ch, view, hitRegions);
 }

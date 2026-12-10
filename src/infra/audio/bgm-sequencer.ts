@@ -1,3 +1,4 @@
+import type { BgmMood } from "../../configs/types";
 import {
   type MinimalAudioContext,
   type MinimalAudioNode,
@@ -11,97 +12,165 @@ interface BarHarmony {
   readonly bassHz: number;
   readonly fifthHz: number;
   readonly chordHz: readonly [number, number, number];
-  readonly melody: readonly (number | null)[];
+  readonly melodyA: readonly (number | null)[];
+  readonly melodyB: readonly (number | null)[];
 }
 
-// 8-bar cozy sunny cafe progression in F Major (88 BPM, 8 eighth-notes per bar = 64 steps)
-// Voiced in C4-F5 register so small phone speakers reproduce chords & melody loud and clear!
-const COZY_PROGRESSION: readonly BarHarmony[] = [
+const HARMONIC_CYCLE: readonly BarHarmony[] = [
   {
     bassHz: 174.61,
     fifthHz: 261.63,
     chordHz: [261.63, 349.23, 440.0],
-    melody: [523.25, null, 659.25, 587.33, 523.25, null, 440.0, 523.25],
+    melodyA: [523.25, null, 659.25, 587.33, 523.25, null, 440.0, 523.25],
+    melodyB: [698.46, null, 659.25, 587.33, 659.25, 523.25, null, 440.0],
   },
   {
     bassHz: 164.81,
     fifthHz: 246.94,
     chordHz: [246.94, 329.63, 392.0],
-    melody: [587.33, null, 659.25, null, 523.25, 493.88, 392.0, null],
+    melodyA: [587.33, null, 659.25, null, 523.25, 493.88, 392.0, null],
+    melodyB: [659.25, 587.33, null, 523.25, 493.88, null, 523.25, 587.33],
   },
   {
     bassHz: 146.83,
     fifthHz: 220.0,
     chordHz: [261.63, 293.66, 440.0],
-    melody: [440.0, 523.25, 587.33, null, 659.25, 587.33, 523.25, null],
+    melodyA: [440.0, 523.25, 587.33, null, 659.25, 587.33, 523.25, null],
+    melodyB: [587.33, null, 698.46, 659.25, 587.33, 523.25, 440.0, null],
   },
   {
     bassHz: 130.81,
     fifthHz: 196.0,
     chordHz: [261.63, 329.63, 392.0],
-    melody: [392.0, 440.0, 523.25, null, 587.33, 523.25, 440.0, null],
+    melodyA: [392.0, 440.0, 523.25, null, 587.33, 523.25, 440.0, null],
+    melodyB: [523.25, null, 587.33, 659.25, null, 523.25, 392.0, null],
   },
   {
     bassHz: 233.08,
     fifthHz: 174.61,
     chordHz: [293.66, 349.23, 466.16],
-    melody: [587.33, null, 698.46, 659.25, 587.33, null, 523.25, 440.0],
+    melodyA: [587.33, null, 698.46, 659.25, 587.33, null, 523.25, 440.0],
+    melodyB: [698.46, 783.99, null, 698.46, 659.25, 587.33, 523.25, null],
   },
   {
     bassHz: 220.0,
     fifthHz: 164.81,
     chordHz: [261.63, 329.63, 440.0],
-    melody: [523.25, null, 440.0, 523.25, 659.25, null, 523.25, null],
+    melodyA: [523.25, null, 440.0, 523.25, 659.25, null, 523.25, null],
+    melodyB: [659.25, null, 587.33, 523.25, 440.0, 523.25, 659.25, null],
   },
   {
     bassHz: 196.0,
     fifthHz: 293.66,
     chordHz: [293.66, 349.23, 466.16],
-    melody: [440.0, 523.25, 587.33, 659.25, null, 587.33, 523.25, null],
+    melodyA: [440.0, 523.25, 587.33, 659.25, null, 587.33, 523.25, null],
+    melodyB: [587.33, 659.25, 698.46, null, 659.25, 587.33, 466.16, null],
   },
   {
     bassHz: 196.0,
     fifthHz: 261.63,
     chordHz: [261.63, 349.23, 392.0],
-    melody: [587.33, null, 523.25, 440.0, 523.25, null, 392.0, null],
+    melodyA: [587.33, null, 523.25, 440.0, 523.25, null, 392.0, null],
+    melodyB: [659.25, 587.33, 523.25, null, 587.33, 523.25, 523.25, null],
   },
 ];
 
-const EIGHTH_SEC = 60 / 88 / 2;
-const SCHEDULE_AHEAD_SEC = 0.45;
-const NORMAL_MASTER_GAIN = 0.46;
-const DUCKED_MASTER_GAIN = 0.18;
+const TOTAL_BARS = 32;
+const TOTAL_STEPS = TOTAL_BARS * 8;
+const SCHEDULE_AHEAD_SEC = 0.42;
+const NORMAL_MASTER_GAIN = 0.34;
+const DUCKED_MASTER_GAIN = 0.14;
+
+function resolveEighthSec(mood: BgmMood): number {
+  if (mood === "rush") return 60 / 114 / 2;
+  if (mood === "boss") return 60 / 104 / 2;
+  return 60 / 90 / 2;
+}
 
 function scheduleRhodesChord(
   ctx: MinimalAudioContext,
   bus: MinimalAudioNode,
   chordHz: readonly [number, number, number],
   when: number,
+  durSec: number,
+  peak: number,
 ): void {
-  const dur = EIGHTH_SEC * 7.2;
   for (const hz of chordHz) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "triangle";
     osc.frequency.setValueAtTime(hz, when);
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(0.15, when + 0.035);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    gain.gain.exponentialRampToValueAtTime(peak, when + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + durSec);
     osc.connect(gain);
     gain.connect(bus);
     osc.start(when);
-    osc.stop(when + dur + 0.02);
+    osc.stop(when + durSec + 0.02);
   }
 }
 
-function scheduleKalimbaNote(
+function scheduleMelodyVoice(
   ctx: MinimalAudioContext,
   bus: MinimalAudioNode,
   hz: number,
   when: number,
+  mood: BgmMood,
+  addOctaveSparkle: boolean,
 ): void {
-  playToneGlide(ctx, hz, hz * 0.998, when, 0.36, 0.36, "sine", bus);
-  playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.09, 0.13, "triangle", bus);
+  const bright = mood === "rush" ? 1.0 : 0.88;
+  playToneGlide(ctx, hz, hz * 0.998, when, 0.3, 0.24 * bright, "sine", bus);
+  playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.08, 0.09 * bright, "triangle", bus);
+  if (addOctaveSparkle) {
+    playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.14, 0.08, "sine", bus);
+  }
+}
+
+function scheduleShakerPulse(
+  ctx: MinimalAudioContext,
+  bus: MinimalAudioNode,
+  sub: number,
+  when: number,
+  mood: BgmMood,
+): void {
+  if (mood === "rush") {
+    playFilteredNoise(ctx, when, 0.024, sub % 2 === 0 ? 4200 : 2900, 0.055, bus);
+  } else if (sub % 2 === 1) {
+    playFilteredNoise(ctx, when, 0.032, 3200, 0.045, bus);
+  }
+}
+
+function scheduleRhythmAndBass(
+  ctx: MinimalAudioContext,
+  bus: MinimalAudioNode,
+  bar: BarHarmony,
+  sub: number,
+  eighthSec: number,
+  when: number,
+  mood: BgmMood,
+): void {
+  if (sub === 0) {
+    const dur = mood === "calm" ? eighthSec * 6.8 : eighthSec * 3.4;
+    scheduleRhodesChord(ctx, bus, bar.chordHz, when, dur, 0.11);
+    playToneGlide(ctx, bar.bassHz, bar.bassHz * 0.99, when, eighthSec * 3.2, 0.21, "triangle", bus);
+  } else if (sub === 4) {
+    if (mood !== "calm") {
+      scheduleRhodesChord(ctx, bus, bar.chordHz, when, eighthSec * 3.0, 0.09);
+    }
+    playToneGlide(
+      ctx,
+      bar.fifthHz,
+      bar.fifthHz * 0.99,
+      when,
+      eighthSec * 2.5,
+      0.17,
+      "triangle",
+      bus,
+    );
+  } else if (mood === "boss" && (sub === 2 || sub === 6)) {
+    playToneGlide(ctx, bar.bassHz * 2, bar.bassHz * 1.98, when, eighthSec * 1.2, 0.13, "sine", bus);
+  }
+  scheduleShakerPulse(ctx, bus, sub, when, mood);
 }
 
 function scheduleStepVoices(
@@ -109,43 +178,21 @@ function scheduleStepVoices(
   bus: MinimalAudioNode,
   stepIndex: number,
   when: number,
+  mood: BgmMood,
 ): void {
-  const bar = COZY_PROGRESSION[Math.floor(stepIndex / 8) % COZY_PROGRESSION.length];
+  const barIdx = Math.floor(stepIndex / 8) % TOTAL_BARS;
+  const section = Math.floor(barIdx / 8);
+  const bar = HARMONIC_CYCLE[barIdx % HARMONIC_CYCLE.length];
   if (!bar) return;
+
   const sub = stepIndex % 8;
+  scheduleRhythmAndBass(ctx, bus, bar, sub, resolveEighthSec(mood), when, mood);
 
-  if (sub === 0) {
-    scheduleRhodesChord(ctx, bus, bar.chordHz, when);
-    playToneGlide(
-      ctx,
-      bar.bassHz,
-      bar.bassHz * 0.99,
-      when,
-      EIGHTH_SEC * 3.5,
-      0.26,
-      "triangle",
-      bus,
-    );
-  } else if (sub === 4) {
-    playToneGlide(
-      ctx,
-      bar.fifthHz,
-      bar.fifthHz * 0.99,
-      when,
-      EIGHTH_SEC * 2.6,
-      0.2,
-      "triangle",
-      bus,
-    );
-  }
-
-  if (sub % 2 === 1) {
-    playFilteredNoise(ctx, when, 0.035, 3200, 0.06, bus);
-  }
-
-  const melodyHz = bar.melody[sub];
-  if (melodyHz !== null && melodyHz !== undefined) {
-    scheduleKalimbaNote(ctx, bus, melodyHz, when);
+  if (section === 2 && mood === "calm" && sub % 2 === 1) return;
+  const line = section % 2 === 0 ? bar.melodyA : bar.melodyB;
+  const rawHz = line[sub];
+  if (rawHz !== null && rawHz !== undefined) {
+    scheduleMelodyVoice(ctx, bus, rawHz, when, mood, section === 3 && sub === 0);
   }
 }
 
@@ -178,22 +225,29 @@ export class CozyBgmSequencer {
     ctx: MinimalAudioContext,
     bus: MinimalAudioNode,
     now: number,
+    mood: BgmMood,
   ): void {
     if (!this.wasEnabled || this.nextNoteTime < now - 0.35 || this.nextNoteTime > now + 2.5) {
       this.nextNoteTime = now + 0.025;
     }
     this.wasEnabled = true;
 
+    const eighthSec = resolveEighthSec(mood);
     let guard = 0;
     while (this.nextNoteTime < now + SCHEDULE_AHEAD_SEC && guard < 8) {
-      scheduleStepVoices(ctx, bus, this.stepCursor, this.nextNoteTime);
-      this.nextNoteTime += EIGHTH_SEC;
-      this.stepCursor = (this.stepCursor + 1) % (COZY_PROGRESSION.length * 8);
+      scheduleStepVoices(ctx, bus, this.stepCursor, this.nextNoteTime, mood);
+      this.nextNoteTime += eighthSec;
+      this.stepCursor = (this.stepCursor + 1) % TOTAL_STEPS;
       guard += 1;
     }
   }
 
-  public pump(ctx: MinimalAudioContext | null, enabled: boolean, ducked: boolean): void {
+  public pump(
+    ctx: MinimalAudioContext | null,
+    enabled: boolean,
+    ducked: boolean,
+    mood: BgmMood = "calm",
+  ): void {
     if (!ctx || ctx.state === "closed") return;
     if (!enabled) {
       if (this.wasEnabled) this.silence(ctx);
@@ -206,6 +260,6 @@ export class CozyBgmSequencer {
     const bus = this.ensureMasterBus(ctx);
     const now = ctx.currentTime;
     bus.gain.setValueAtTime(ducked ? DUCKED_MASTER_GAIN : NORMAL_MASTER_GAIN, now);
-    this.scheduleLookaheadWindow(ctx, bus, now);
+    this.scheduleLookaheadWindow(ctx, bus, now, mood);
   }
 }

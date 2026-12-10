@@ -8,13 +8,19 @@ import ch5LevelsJson from "../../assets/levels/ch5.json";
 import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
 import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
+import { setRuntimeFontFamily } from "../render/typography";
 import { GameApp } from "./game-app";
 
 interface PreventableEventLike {
   preventDefault?(): void;
 }
 
+interface FontFaceInstanceLike {
+  load(): Promise<FontFaceInstanceLike>;
+}
+
 interface FontSetLike {
+  add?(face: FontFaceInstanceLike): void;
   load?(fontSpec: string, sampleText?: string): Promise<unknown>;
 }
 
@@ -30,6 +36,8 @@ interface DomGlobalLike {
     addEventListener(type: string, cb: (ev: PreventableEventLike) => void, opts?: unknown): void;
   };
   readonly Image?: new () => ImageLike;
+  readonly FontFace?: new (family: string, source: string) => FontFaceInstanceLike;
+  readonly __WCO_INLINE_FONT_URI__?: string;
   getSelection?(): SelectionLike | null;
   addEventListener?(type: string, cb: () => void, opts?: unknown): void;
   requestAnimationFrame?(cb: () => void): number;
@@ -45,11 +53,27 @@ function attachGlobalAudioUnlock(g: DomGlobalLike, platform: WebPlatformAdapter)
   }
 }
 
-function preloadGameWebFonts(g: DomGlobalLike): void {
+function preloadBundledGameFont(g: DomGlobalLike): void {
   const fonts = g.document?.fonts;
-  if (!fonts?.load) return;
-  void fonts.load('900 26px "ZCOOL KuaiLe"', "工位清个空开始闯关选关每日挑战游戏设置继续连击三消");
-  void fonts.load('800 18px "M PLUS Rounded 1c"', "第1234567890关已通摆件撤回洗牌提示重来回桌面");
+  if (!fonts) return;
+  const fontUrl = g.__WCO_INLINE_FONT_URI__ ?? "./fonts/wco-rounded.ttf";
+
+  if (g.FontFace && fonts.add) {
+    try {
+      const face = new g.FontFace("WcoRounded", `url(${fontUrl})`);
+      void face
+        .load()
+        .then((loaded) => {
+          fonts.add?.(loaded);
+          setRuntimeFontFamily("WcoRounded");
+        })
+        .catch(() => {});
+      return;
+    } catch {
+      // Fallback to document.fonts.load
+    }
+  }
+  void fonts.load?.('900 24px "WcoRounded"', "工位清个空开工闯关准点下班薪水撤回洗牌凑三扩格");
 }
 
 function installLongPressSelectionGuards(
@@ -127,7 +151,7 @@ function bootWebPreview(): void {
 
   const platform = new WebPlatformAdapter();
   attachGlobalAudioUnlock(g, platform);
-  preloadGameWebFonts(g);
+  preloadBundledGameFont(g);
   installLongPressSelectionGuards(g, canvas, platform);
 
   const ImageCtor = g.Image;

@@ -1,991 +1,1071 @@
 [
   {
+    "id": "stage-017",
+    "index": 16,
+    "chapter": 2,
+    "stageNumber": 17,
+    "title": "合同催盖章",
+    "adProtected": false,
+    "cols": 6,
+    "rows": 6,
+    "layers": [
+      [
+        "D . G C C .",
+        "A G? . L . D",
+        "G . . G? I+I+L .",
+        ". . M L . .",
+        ". K L? . I .",
+        ". . H J D ."
+      ],
+      [
+        ". . . . .",
+        ". B . . .",
+        "M H H E E",
+        ". F J . J",
+        "F G . A I"
+      ],
+      [
+        ". . . . . .",
+        ". . G . . I",
+        ". B B . . .",
+        "C . . M E .",
+        ". . . . . .",
+        ". . . . . ."
+      ],
+      [
+        ". . . . .",
+        ". . . . .",
+        "A K L K L",
+        ". . I . .",
+        ". . F . ."
+      ]
+    ],
+    "legend": {
+      "A": "usb_drive",
+      "B": "red_stamp",
+      "C": "tape_roll",
+      "D": "calculator",
+      "E": "power_bank",
+      "F": "soda_can",
+      "G": "urgent_contract",
+      "H": "coffee_cup",
+      "I": "sticky_note",
+      "J": "egg_tart",
+      "K": "stapler",
+      "L": "thermos_mug",
+      "M": "clip_tin"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.565,
+      "maxBotWinRate": 0.755
+    },
+    "parTimeSec": 103
+  },
+  {
+    "id": "stage-018",
+    "index": 17,
+    "chapter": 2,
+    "stageNumber": 18,
+    "title": "U盘忘拔了",
+    "adProtected": false,
+    "cols": 6,
+    "rows": 6,
+    "layers": [
+      [
+        ". . K A . .",
+        "F . . B? . F",
+        "M H H H B? E",
+        "B . E K B? N",
+        ". I D+I+K C G .",
+        ". H . M C ."
+      ],
+      [
+        "H . A . .",
+        ". N G E .",
+        "B D I G .",
+        ". N . . .",
+        ". . . . ."
+      ],
+      [
+        ". . . . . .",
+        ". . J . . .",
+        ". . L D J .",
+        ". . A L . .",
+        ". . . . F .",
+        ". . . . . ."
+      ],
+      [
+        ". . . . .",
+        ". . L J .",
+        ". . H . .",
+        ". C M . .",
+        ". . B . ."
+      ]
+    ],
+    "legend": {
+      "A": "power_bank",
+      "B": "stapler",
+      "C": "wireless_mouse",
+      "D": "mint_candy",
+      "E": "red_stamp",
+      "F": "egg_tart",
+      "G": "urgent_contract",
+      "H": "coffee_cup",
+      "I": "tape_roll",
+      "J": "calculator",
+      "K": "usb_drive",
+      "L": "earbuds",
+      "M": "thermos_mug",
+      "N": "clip_tin"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.556,
+      "maxBotWinRate": 0.746
+    },
+    "parTimeSec": 103,
+    "shapeTag": "keyboard"
+  },
+  {
+    "id": "stage-019",
+    "index": 18,
+    "chapter": 2,
+    "stageNumber": 19,
+    "title": "便签盖密件",
+    "adProtected": false,
+    "cols": 6,
+    "rows": 6,
+    "layers": [
+      [
+        ". . . J . .",
+        ". . G? . D .",
+        "C+C+K F G? J . .",
+        ". L J K . .",
+        ". E . K J H",
+        "F . . H G? ."
+      ],
+      [
+        ". F . . G",
+        ". D . . D",
+        "A . F F L",
+        ". B I I A",
+        ". . C L ."
+      ],
+      [
+        ". . . . . .",
+        ". . . E . .",
+        ". J I H E .",
+        ". . B G G .",
+        ". K . A . .",
+        ". . . . . ."
+      ],
+      [
+        ". . . . .",
+        ". . B K .",
+        ". J . F .",
+        ". . . K .",
+        ". . . . ."
+      ]
+    ],
+    "legend": {
+      "A": "coffee_cup",
+      "B": "id_badge",
+      "C": "sticky_note",
+      "D": "boba_tea",
+      "E": "calculator",
+      "F": "urgent_contract",
+      "G": "usb_drive",
+      "H": "soda_can",
+      "I": "thermos_mug",
+      "J": "stapler",
+      "K": "tape_roll",
+      "L": "mint_candy"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.548,
+      "maxBotWinRate": 0.738
+    },
+    "parTimeSec": 103,
+    "shapeTag": "coffee"
+  },
+  {
+    "id": "stage-020",
+    "index": 19,
+    "chapter": 2,
+    "stageNumber": 20,
+    "title": "三层档案夹",
+    "adProtected": false,
+    "cols": 6,
+    "rows": 6,
+    "layers": [
+      [
+        ". . P+G+A N H M",
+        "K . . . . .",
+        ". . . . G? C",
+        "P J . . A? A?",
+        "E H . . N .",
+        ". . . . N A"
+      ],
+      [
+        "C F P I .",
+        ". E . . .",
+        "I F . G? .",
+        ". F . . B",
+        "L . . B ."
+      ],
+      [
+        ". . . . . .",
+        ". . D I E .",
+        ". O C K . .",
+        ". O D K B .",
+        ". . O H J .",
+        ". . . . . ."
+      ],
+      [
+        ". A . . .",
+        ". . A D .",
+        ". . M L .",
+        ". L . M J",
+        ". . . . ."
+      ]
+    ],
+    "legend": {
+      "A": "power_bank",
+      "B": "id_badge",
+      "C": "stapler",
+      "D": "soda_can",
+      "E": "tape_roll",
+      "F": "urgent_contract",
+      "G": "clip_tin",
+      "H": "sticky_note",
+      "I": "boba_tea",
+      "J": "calculator",
+      "K": "earbuds",
+      "L": "coffee_cup",
+      "M": "mint_candy",
+      "N": "thermos_mug",
+      "O": "wireless_mouse",
+      "P": "egg_tart"
+    },
+    "difficultyBand": {
+      "minBotWinRate": 0.539,
+      "maxBotWinRate": 0.729
+    },
+    "parTimeSec": 107,
+    "shapeTag": "twin_towers"
+  },
+  {
     "id": "stage-021",
     "index": 20,
     "chapter": 2,
     "stageNumber": 21,
-    "title": "神秘便签",
+    "title": "客户临时改",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        "D D . A .",
-        "B . E B? E",
-        "F B? B E .",
-        ". . C F F",
-        "A A . A ."
+        ". K . . . G",
+        "A? . L A . K",
+        ". J . . . .",
+        ". G . . J+G+A .",
+        "B H? H K K? C",
+        ". . K? H D ."
       ],
       [
-        "A B E C",
-        ". D C D",
-        ". . C F",
-        "C A D ."
+        ". A F H .",
+        "H J L L .",
+        ". G . D .",
+        ". . . E .",
+        "B B . I F"
       ],
       [
-        ". . . A .",
-        ". B . . .",
-        ". E C B .",
-        ". . . D .",
-        "F . E . ."
+        ". . . . . .",
+        ". L . A H .",
+        ". . C D E .",
+        ". . K E I .",
+        ". C G F . .",
+        ". . . . . ."
       ],
       [
-        "D B . .",
-        ". . B D",
-        ". F A D",
-        ". . A ."
+        ". . . . .",
+        ". L . A .",
+        ". G L I .",
+        ". . . . .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "soda_can",
-      "B": "desk_cactus",
+      "A": "earbuds",
+      "B": "coffee_cup",
       "C": "clip_tin",
-      "D": "keycap",
-      "E": "coffee_cup",
-      "F": "sticky_note"
+      "D": "thermos_mug",
+      "E": "mint_candy",
+      "F": "calculator",
+      "G": "id_badge",
+      "H": "egg_tart",
+      "I": "urgent_contract",
+      "J": "boba_tea",
+      "K": "tape_roll",
+      "L": "wireless_mouse"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7725,
-      "maxBotWinRate": 0.8525
-    }
+      "minBotWinRate": 0.45,
+      "maxBotWinRate": 0.64
+    },
+    "parTimeSec": 107,
+    "shapeTag": "courtyard"
   },
   {
     "id": "stage-022",
     "index": 21,
     "chapter": 2,
     "stageNumber": 22,
-    "title": "抽屉深处",
+    "title": "群里狂艾特",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        "D . A E D",
-        ". E A . .",
-        ". B B? A .",
-        ". . A C .",
-        "C D B? . B"
+        "M . O . . .",
+        "I? . J? H+H+J . .",
+        "A P P H . .",
+        ". N N B+I+J I? .",
+        ". . O B . P?",
+        "C . . B K F"
       ],
       [
-        ". E E E",
-        "C C A A",
-        "B E A D",
-        ". D B D"
+        "J . D C .",
+        ". E E A K",
+        "M . . A .",
+        ". . D O N",
+        ". . D . ."
+      ],
+      [
+        ". . . G . .",
+        ". . C G . .",
+        ". . E . . .",
+        ". L . M F .",
+        ". . L . . .",
+        ". . . . . ."
       ],
       [
         ". . . . .",
-        "B . C E .",
-        "D B D C .",
-        "E . E . .",
-        ". C . . D"
-      ],
-      [
-        ". . . .",
-        "A C . .",
-        ". B C .",
-        ". A . ."
+        ". . L . .",
+        ". G J F .",
+        ". K J . .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "earbuds",
-      "B": "sticky_note",
-      "C": "lucky_cat",
-      "D": "stapler",
-      "E": "wireless_mouse"
+      "A": "stapler",
+      "B": "mint_candy",
+      "C": "power_bank",
+      "D": "calculator",
+      "E": "red_stamp",
+      "F": "coffee_cup",
+      "G": "egg_tart",
+      "H": "thermos_mug",
+      "I": "soda_can",
+      "J": "urgent_contract",
+      "K": "wireless_mouse",
+      "L": "sticky_note",
+      "M": "boba_tea",
+      "N": "usb_drive",
+      "O": "clip_tin",
+      "P": "earbuds"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7625,
-      "maxBotWinRate": 0.8425
-    }
+      "minBotWinRate": 0.607,
+      "maxBotWinRate": 0.797
+    },
+    "parTimeSec": 107
   },
   {
     "id": "stage-023",
     "index": 22,
     "chapter": 2,
     "stageNumber": 23,
-    "title": "旧明信片",
+    "title": "红章找不着",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        "B K . A .",
-        ". B? A D .",
-        ". A B G G",
-        ". G . B? E",
-        "H E E K B"
+        ". J . J . K",
+        "C H+B+M G? G? . .",
+        ". L+B+C C? . K H",
+        ". M K P G? H",
+        ". M B E . .",
+        ". . E D . D"
       ],
       [
-        "G J K .",
-        "D C J C",
-        ". C D D",
-        ". F F A"
+        ". . G . .",
+        ". E . L I",
+        ". L . . P",
+        ". P F . .",
+        ". O . . ."
       ],
       [
-        ". . . . .",
-        ". . F B .",
-        ". A J . .",
-        "G A H . .",
-        ". . . D ."
+        ". . . . . .",
+        ". . . . . .",
+        ". . F J D .",
+        ". . O . F .",
+        ". . A A . .",
+        ". . . G N ."
       ],
       [
-        ". . . K",
-        "D K G K",
-        ". . H .",
-        ". . . ."
+        ". O . . .",
+        ". . N . .",
+        ". . A G .",
+        ". . I I N",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "soda_can",
-      "B": "keycap",
-      "C": "desk_cactus",
-      "D": "sticky_note",
-      "E": "lucky_cat",
-      "F": "earbuds",
-      "G": "stapler",
-      "H": "wireless_mouse",
-      "J": "rubber_duck",
-      "K": "coffee_cup"
+      "A": "clip_tin",
+      "B": "mint_candy",
+      "C": "stapler",
+      "D": "id_badge",
+      "E": "wireless_mouse",
+      "F": "thermos_mug",
+      "G": "red_stamp",
+      "H": "boba_tea",
+      "I": "tape_roll",
+      "J": "soda_can",
+      "K": "coffee_cup",
+      "L": "calculator",
+      "M": "power_bank",
+      "N": "sticky_note",
+      "O": "urgent_contract",
+      "P": "usb_drive"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7475,
-      "maxBotWinRate": 0.8275
-    }
+      "minBotWinRate": 0.513,
+      "maxBotWinRate": 0.703
+    },
+    "parTimeSec": 107
   },
   {
     "id": "stage-024",
     "index": 23,
     "chapter": 2,
     "stageNumber": 24,
-    "title": "彩色夹子",
+    "title": "会议室被抢",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". . C . A",
-        ". B E A D",
-        "E D D? . D?",
-        "A C D D .",
-        "B C E B A"
+        ". . . N I C",
+        ". L B? D H? .",
+        "D . M+M+B . M K+E+D",
+        "L L H? B? . .",
+        ". H? J . E B",
+        ". F . . . ."
       ],
       [
-        "E . C .",
-        "B . A C",
-        "C E . .",
-        ". B E B"
+        ". K E G .",
+        ". J N . C",
+        ". J G K .",
+        "I A N F .",
+        ". O . . ."
       ],
       [
-        ". A C . .",
-        ". C . D .",
-        ". B E A .",
-        ". D . . A",
-        ". B A . ."
+        ". . . F . .",
+        ". . B . . .",
+        ". I G . . .",
+        ". A . C H .",
+        ". H . . . .",
+        ". . . . . ."
       ],
       [
-        ". . . .",
-        ". E C E",
-        ". B D .",
-        ". . . ."
+        ". . B . .",
+        ". D D O .",
+        "A H O D .",
+        ". . . . .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "sticky_note",
-      "B": "soda_can",
-      "C": "stapler",
-      "D": "lucky_cat",
-      "E": "rubber_duck"
+      "A": "id_badge",
+      "B": "clip_tin",
+      "C": "thermos_mug",
+      "D": "power_bank",
+      "E": "mint_candy",
+      "F": "stapler",
+      "G": "urgent_contract",
+      "H": "egg_tart",
+      "I": "tape_roll",
+      "J": "wireless_mouse",
+      "K": "soda_can",
+      "L": "red_stamp",
+      "M": "earbuds",
+      "N": "usb_drive",
+      "O": "boba_tea"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7425,
-      "maxBotWinRate": 0.8225
-    }
+      "minBotWinRate": 0.504,
+      "maxBotWinRate": 0.694
+    },
+    "parTimeSec": 110,
+    "shapeTag": "keyboard"
   },
   {
     "id": "stage-025",
     "index": 24,
     "chapter": 2,
     "stageNumber": 25,
-    "title": "零钱罐子",
+    "title": "冰美式续命",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". C B? B? B",
-        ". C C B .",
-        "A . D A D",
-        ". D . B C",
-        ". B A . ."
+        ". A E G B F",
+        "C H E . . .",
+        "C? E+F+A K D . J",
+        "A? C? A? C? E+F+F .",
+        ". . G D . .",
+        ". E . . I ."
       ],
       [
-        "A B B A",
-        "C D B A",
-        ". D C D",
-        "B C C ."
+        "A . . . D",
+        ". . . K .",
+        "G H H B .",
+        ". D I B .",
+        "G . . D ."
       ],
       [
-        ". . . C .",
-        "D . D C .",
-        ". A A B .",
-        ". . A C .",
+        ". . . . . .",
+        ". . . . . .",
+        ". E F F C .",
+        ". J . I . C",
+        ". K . . . .",
+        ". . . . K ."
+      ],
+      [
+        ". . . . .",
+        ". K G . A",
+        ". G K D .",
+        ". J . . .",
         ". . . . ."
-      ],
-      [
-        ". . . .",
-        ". A C B",
-        ". D . .",
-        ". A A ."
       ]
     ],
     "legend": {
-      "A": "earbuds",
-      "B": "soda_can",
-      "C": "sticky_note",
-      "D": "stapler"
+      "A": "sticky_note",
+      "B": "calculator",
+      "C": "earbuds",
+      "D": "boba_tea",
+      "E": "coffee_cup",
+      "F": "egg_tart",
+      "G": "id_badge",
+      "H": "thermos_mug",
+      "I": "clip_tin",
+      "J": "urgent_contract",
+      "K": "wireless_mouse"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7275,
-      "maxBotWinRate": 0.8075
-    }
+      "minBotWinRate": 0.496,
+      "maxBotWinRate": 0.686
+    },
+    "parTimeSec": 110,
+    "shapeTag": "coffee"
   },
   {
     "id": "stage-026",
     "index": 25,
     "chapter": 2,
     "stageNumber": 26,
-    "title": "备用电池",
+    "title": "改回第一版",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        "D . A . B?",
-        "C A C . .",
-        "E B A A? D",
-        "C B E E B",
-        ". . B . ."
+        "C . O F+A+H A .",
+        ". M . . M A",
+        ". B . . E? .",
+        ". B? . . E? H",
+        "M . . . E? .",
+        "H F . . H+C+D ."
       ],
       [
-        ". E . .",
-        "C D C A",
-        "C E D .",
-        "B D A ."
+        "G . . F O",
+        "G . . . K",
+        "N C . B? H",
+        "J D . . N",
+        ". J . . ."
       ],
       [
-        ". . . . B",
-        "B . D . .",
-        ". D B . C",
-        ". A E D .",
-        ". C . A E"
+        ". . . I . .",
+        ". . . K . .",
+        "I . E J . .",
+        ". B . D N L",
+        ". . K O L .",
+        ". . I . . ."
       ],
       [
-        ". C . .",
-        ". . A E",
-        ". D E .",
-        ". . . ."
+        ". . E . .",
+        ". . H . L",
+        ". . B G .",
+        ". B E . .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "desk_cactus",
-      "B": "clip_tin",
-      "C": "sticky_note",
-      "D": "soda_can",
-      "E": "stapler"
+      "A": "egg_tart",
+      "B": "boba_tea",
+      "C": "soda_can",
+      "D": "earbuds",
+      "E": "power_bank",
+      "F": "calculator",
+      "G": "tape_roll",
+      "H": "sticky_note",
+      "I": "mint_candy",
+      "J": "wireless_mouse",
+      "K": "stapler",
+      "L": "thermos_mug",
+      "M": "red_stamp",
+      "N": "usb_drive",
+      "O": "id_badge"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.7175,
-      "maxBotWinRate": 0.7975
-    }
+      "minBotWinRate": 0.487,
+      "maxBotWinRate": 0.677
+    },
+    "parTimeSec": 110,
+    "shapeTag": "twin_towers"
   },
   {
     "id": "stage-027",
     "index": 26,
     "chapter": 2,
     "stageNumber": 27,
-    "title": "耳机绕线",
+    "title": "报销贴发票",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". A A E C",
-        "C D? B E B",
-        ". A D? D C",
-        ". D? B C D",
-        "E D E A ."
+        "A . G L? F E",
+        "E L? . M? F C",
+        "H M? . . L? N",
+        "O G . . F M+K+M",
+        ". . H . . I+I+H",
+        ". . G O . ."
       ],
       [
-        ". . . E",
-        "A B E .",
-        "A A A .",
-        ". C . B"
+        ". . D N .",
+        ". . I J .",
+        "K . . N .",
+        "C . J O .",
+        ". L C K J"
       ],
       [
-        ". . C . .",
-        ". B . D D",
-        ". C B B .",
-        ". C D . .",
+        ". . . . . .",
+        ". P . D B .",
+        ". A . B A .",
+        ". . D P P .",
+        ". . . . E .",
+        ". . . . . ."
+      ],
+      [
+        ". . . . .",
+        ". . . M .",
+        ". . L L .",
+        ". . M B .",
         ". . . . ."
-      ],
-      [
-        ". . A E",
-        ". B D C",
-        ". D . E",
-        ". E D ."
       ]
     ],
     "legend": {
-      "A": "soda_can",
-      "B": "desk_cactus",
-      "C": "rubber_duck",
-      "D": "clip_tin",
-      "E": "coffee_cup"
+      "A": "id_badge",
+      "B": "soda_can",
+      "C": "usb_drive",
+      "D": "boba_tea",
+      "E": "egg_tart",
+      "F": "clip_tin",
+      "G": "earbuds",
+      "H": "tape_roll",
+      "I": "urgent_contract",
+      "J": "wireless_mouse",
+      "K": "power_bank",
+      "L": "calculator",
+      "M": "stapler",
+      "N": "sticky_note",
+      "O": "thermos_mug",
+      "P": "mint_candy"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.71,
-      "maxBotWinRate": 0.79
-    }
+      "minBotWinRate": 0.398,
+      "maxBotWinRate": 0.588
+    },
+    "parTimeSec": 110,
+    "shapeTag": "courtyard"
   },
   {
     "id": "stage-028",
     "index": 27,
     "chapter": 2,
     "stageNumber": 28,
-    "title": "贴纸收集",
+    "title": "蛋挞分一半",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". B C B A",
-        "A B A D? D",
-        ". D C B D?",
-        "C C D? A .",
-        ". B . D D"
+        ". I+I+K H G . .",
+        "G F H K . .",
+        "C F L? M+L+E F .",
+        "C . C B B+D+D .",
+        ". L? C? E? . B",
+        "M . . E? . ."
       ],
       [
-        ". A . .",
-        "B C D .",
-        "A D A A",
-        ". . . ."
+        ". J E . .",
+        ". I J . K",
+        ". . M G M",
+        ". M B . .",
+        ". . C? D ."
       ],
       [
-        ". . . B .",
-        ". D C C C",
-        "A A D B .",
-        ". . . . A",
-        ". C . C ."
+        ". . . . . .",
+        "M . . . J .",
+        ". L E . . .",
+        ". B A . . .",
+        ". . . A C .",
+        ". . H . . ."
       ],
       [
-        "C . A .",
-        ". D B B",
-        ". C B .",
-        ". . B ."
+        ". E . D .",
+        ". D . L .",
+        ". . B D .",
+        ". . A . .",
+        ". . L . ."
       ]
     ],
     "legend": {
-      "A": "coffee_cup",
-      "B": "sticky_note",
-      "C": "clip_tin",
-      "D": "lucky_cat"
+      "A": "usb_drive",
+      "B": "calculator",
+      "C": "id_badge",
+      "D": "power_bank",
+      "E": "mint_candy",
+      "F": "boba_tea",
+      "G": "stapler",
+      "H": "thermos_mug",
+      "I": "sticky_note",
+      "J": "tape_roll",
+      "K": "earbuds",
+      "L": "egg_tart",
+      "M": "red_stamp"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.6975,
-      "maxBotWinRate": 0.7775
-    }
+      "minBotWinRate": 0.555,
+      "maxBotWinRate": 0.745
+    },
+    "parTimeSec": 114
   },
   {
     "id": "stage-029",
     "index": 28,
     "chapter": 2,
     "stageNumber": 29,
-    "title": "迷你印章",
+    "title": "打印二十份",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        "C . E? C .",
-        "C B D C A",
-        ". E? D . D",
-        "E C B . E",
-        ". E? . B B"
+        ". P . D . .",
+        ". C+A+A I . . .",
+        ". . . H? . .",
+        ". . K? H? H? N+F+K",
+        ". E F? G F O",
+        "N . H N+M+M . L"
       ],
       [
-        "D . A D",
-        ". A A .",
-        ". D E B",
-        ". . C ."
+        "K . H . .",
+        ". . C E B",
+        "E . M K? B",
+        "B I G G .",
+        "L . . Q ."
       ],
       [
-        ". . D . .",
-        ". B A . D",
-        ". E A E E",
-        "C . D . .",
-        ". C . . B"
+        ". . . . . .",
+        ". . . . . .",
+        ". . D D L .",
+        "P O O Q . .",
+        ". J C Q A .",
+        ". . . . . ."
       ],
       [
-        ". E . .",
-        "B E C .",
-        "B A A E",
-        ". . A ."
+        ". . . . .",
+        ". K K J .",
+        ". P H . .",
+        ". J . I .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "coffee_cup",
-      "B": "keycap",
-      "C": "earbuds",
-      "D": "soda_can",
-      "E": "stapler"
+      "A": "red_stamp",
+      "B": "id_badge",
+      "C": "sticky_note",
+      "D": "power_bank",
+      "E": "clip_tin",
+      "F": "urgent_contract",
+      "G": "thermos_mug",
+      "H": "earbuds",
+      "I": "tape_roll",
+      "J": "egg_tart",
+      "K": "wireless_mouse",
+      "L": "boba_tea",
+      "M": "soda_can",
+      "N": "coffee_cup",
+      "O": "calculator",
+      "P": "mint_candy",
+      "Q": "usb_drive"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.69,
-      "maxBotWinRate": 0.77
-    }
+      "minBotWinRate": 0.461,
+      "maxBotWinRate": 0.651
+    },
+    "parTimeSec": 114
   },
   {
     "id": "stage-030",
     "index": 29,
     "chapter": 2,
     "stageNumber": 30,
-    "title": "钥匙挂扣",
+    "title": "签字排长队",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". G D F .",
-        "E C C E .",
-        ". C E A? H",
-        ". A? A? F H",
-        "B F F . ."
+        ". B . . H? A+I+F",
+        ". . E? E+E+H . D",
+        ". B? B? L K .",
+        "H M H? . L+F+K C",
+        ". D L B? F .",
+        ". C . . K ."
       ],
       [
-        "G E G H",
-        "D B B .",
-        ". B G A",
-        ". . A ."
+        ". . . M A",
+        "J C . . .",
+        ". M G G .",
+        "E . I . A",
+        ". . G . ."
       ],
       [
-        ". . . . .",
-        ". D . G B",
-        "B D G F .",
-        ". A E C C",
+        ". . . . . .",
+        ". . C K . .",
+        ". B J I . .",
+        ". E H D B .",
+        ". E . M . .",
+        ". . C . . ."
+      ],
+      [
+        ". . K . .",
+        ". C J . .",
+        ". . H . K",
+        "M . . M .",
         ". . . . ."
-      ],
-      [
-        ". . . .",
-        ". D D .",
-        "H E H H",
-        "F . C ."
       ]
     ],
     "legend": {
-      "A": "coffee_cup",
-      "B": "keycap",
-      "C": "tape_roll",
-      "D": "wireless_mouse",
-      "E": "desk_cactus",
-      "F": "rubber_duck",
-      "G": "stapler",
-      "H": "soda_can"
+      "A": "calculator",
+      "B": "earbuds",
+      "C": "clip_tin",
+      "D": "power_bank",
+      "E": "mint_candy",
+      "F": "tape_roll",
+      "G": "urgent_contract",
+      "H": "boba_tea",
+      "I": "red_stamp",
+      "J": "egg_tart",
+      "K": "usb_drive",
+      "L": "thermos_mug",
+      "M": "wireless_mouse"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.6775,
-      "maxBotWinRate": 0.7575
-    }
+      "minBotWinRate": 0.452,
+      "maxBotWinRate": 0.642
+    },
+    "parTimeSec": 114,
+    "shapeTag": "keyboard"
   },
   {
     "id": "stage-031",
     "index": 30,
     "chapter": 2,
     "stageNumber": 31,
-    "title": "口袋记事",
+    "title": "死线前交稿",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". . A? . A",
-        "C A? E F A",
-        "B B E E C?",
-        "F B D F C",
-        ". F D A ."
+        ". H . F . .",
+        "I? E+H+I J? G . H",
+        ". F? G F? E .",
+        "H . K I? . F",
+        ". . K F K C",
+        "J? L+L+A H+B+J . . ."
       ],
       [
-        ". A . .",
-        "C D F E",
-        "C . E A",
-        "D B E ."
+        "D G E . .",
+        "C . D G .",
+        ". J D A K",
+        ". . H E .",
+        "J . . . I"
       ],
       [
-        ". A . . .",
-        ". . D . .",
-        "D C F C .",
-        ". B . . .",
-        "A E C . ."
+        ". . . G . .",
+        ". . . . . .",
+        ". F I B . .",
+        ". I . L . .",
+        "E . . B . .",
+        ". . . A . ."
       ],
       [
-        ". . . .",
-        "B F E .",
-        ". F F E",
-        ". . C ."
+        ". . . . .",
+        ". . E C .",
+        ". K G K .",
+        ". . J . .",
+        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "sticky_note",
-      "B": "stapler",
-      "C": "tape_roll",
-      "D": "clip_tin",
-      "E": "rubber_duck",
-      "F": "coffee_cup"
+      "A": "egg_tart",
+      "B": "earbuds",
+      "C": "power_bank",
+      "D": "urgent_contract",
+      "E": "usb_drive",
+      "F": "coffee_cup",
+      "G": "soda_can",
+      "H": "stapler",
+      "I": "thermos_mug",
+      "J": "calculator",
+      "K": "wireless_mouse",
+      "L": "clip_tin"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.6675,
-      "maxBotWinRate": 0.7475
-    }
+      "minBotWinRate": 0.389,
+      "maxBotWinRate": 0.579
+    },
+    "parTimeSec": 114,
+    "shapeTag": "coffee"
   },
   {
     "id": "stage-032",
     "index": 31,
     "chapter": 2,
     "stageNumber": 32,
-    "title": "糖果铁盒",
+    "title": "甲方第八版方案",
     "adProtected": false,
-    "cols": 5,
-    "rows": 5,
+    "cols": 6,
+    "rows": 6,
     "layers": [
       [
-        ". E E? A .",
-        ". D . E? A",
-        ". C D D C",
-        "E C? A B A",
-        ". . C . B"
+        "M D? D? I . .",
+        ". H? . . L? E",
+        "A+M+G L? . . L? A+O+E",
+        ". D? . . P .",
+        ". I+G+H . . P .",
+        ". . . . F+F+H ."
       ],
       [
-        ". . B A",
-        "B A . E",
-        "B C D B",
-        "E D . ."
+        "O N N . .",
+        ". I? . M .",
+        ". G? . Q .",
+        ". Q . P O",
+        "B . . E ."
       ],
       [
-        ". D . . .",
-        ". . C C .",
-        ". E D A .",
-        "C . D E .",
-        ". E . . ."
+        ". . . . . .",
+        ". . J . . .",
+        ". F Q . . .",
+        ". . N J B .",
+        ". . . . . .",
+        ". . . . A ."
       ],
       [
-        ". C C .",
-        "B B . C",
-        "C A B .",
-        ". A D ."
-      ]
-    ],
-    "legend": {
-      "A": "wireless_mouse",
-      "B": "desk_cactus",
-      "C": "rubber_duck",
-      "D": "sticky_note",
-      "E": "clip_tin"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.6575,
-      "maxBotWinRate": 0.7375
-    }
-  },
-  {
-    "id": "stage-033",
-    "index": 32,
-    "chapter": 2,
-    "stageNumber": 33,
-    "title": "折纸小船",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        ". D A D C",
-        ". C C? E? E",
-        "A E? B? B B",
-        "B C A . E",
-        "D E D . B"
-      ],
-      [
-        ". B . .",
-        ". D C B",
-        "E D C B",
-        "E . . C"
-      ],
-      [
-        ". . . . .",
-        ". . B A .",
-        "A E A C A",
-        ". B E A .",
-        ". . . C ."
-      ],
-      [
-        "D . . .",
-        "B A E D",
-        "E D B .",
-        ". . E ."
-      ]
-    ],
-    "legend": {
-      "A": "wireless_mouse",
-      "B": "clip_tin",
-      "C": "tape_roll",
-      "D": "lucky_cat",
-      "E": "coffee_cup"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.6475,
-      "maxBotWinRate": 0.7275
-    }
-  },
-  {
-    "id": "stage-034",
-    "index": 33,
-    "chapter": 2,
-    "stageNumber": 34,
-    "title": "压花书页",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        "E A? E B? .",
-        "C A D B C",
-        ". E B? B E",
-        "A? A D D .",
-        ". . . C C"
-      ],
-      [
-        ". B B E",
-        "C A . A",
-        ". D C C",
-        "C C . ."
-      ],
-      [
-        ". . . E .",
-        "B A E B B",
-        "A A A D .",
-        ". A . . E",
-        ". . B D ."
-      ],
-      [
-        "B D . .",
-        "D A B E",
-        ". D . .",
-        ". . . ."
-      ]
-    ],
-    "legend": {
-      "A": "lucky_cat",
-      "B": "stapler",
-      "C": "wireless_mouse",
-      "D": "rubber_duck",
-      "E": "desk_cactus"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.645,
-      "maxBotWinRate": 0.725
-    }
-  },
-  {
-    "id": "stage-035",
-    "index": 34,
-    "chapter": 2,
-    "stageNumber": 35,
-    "title": "木质笔架",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        "C B C A .",
-        "E A D A? D",
-        "B A A E? D",
-        "D E E D E",
-        "E? . C B E?"
-      ],
-      [
-        ". . . .",
-        ". D A E",
-        "A C C D",
-        "E A B ."
-      ],
-      [
-        ". . C D .",
-        ". . C B .",
-        ". B B B C",
-        ". C . D .",
-        ". . . . B"
-      ],
-      [
-        "A A . .",
-        ". A E .",
-        ". E . E",
-        ". A . ."
-      ]
-    ],
-    "legend": {
-      "A": "keycap",
-      "B": "soda_can",
-      "C": "tape_roll",
-      "D": "clip_tin",
-      "E": "lucky_cat"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.63,
-      "maxBotWinRate": 0.71
-    }
-  },
-  {
-    "id": "stage-036",
-    "index": 35,
-    "chapter": 2,
-    "stageNumber": 36,
-    "title": "眼镜绒盒",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        ". A? A E F",
-        ". E . E .",
-        ". D D D .",
-        "C B B . .",
-        "C A? E A? B?"
-      ],
-      [
-        "E A . F",
-        "B F A .",
-        "B C B A",
-        "E D F ."
-      ],
-      [
-        ". . F C .",
-        ". D B B .",
-        ". D E . .",
-        ". . F . A",
-        ". . . . E"
-      ],
-      [
-        ". E D .",
-        "C F D F",
-        "D C A F",
-        ". B . ."
-      ]
-    ],
-    "legend": {
-      "A": "keycap",
-      "B": "earbuds",
-      "C": "lucky_cat",
-      "D": "soda_can",
-      "E": "coffee_cup",
-      "F": "desk_cactus"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.615,
-      "maxBotWinRate": 0.695
-    }
-  },
-  {
-    "id": "stage-037",
-    "index": 36,
-    "chapter": 2,
-    "stageNumber": 37,
-    "title": "拍立得照",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        ". E A? D B",
-        "D . B E A?",
-        ". E B C .",
-        "D E A C? C",
-        "A C? D A ."
-      ],
-      [
-        ". . C E",
-        "A D A .",
-        "B D E .",
-        "C E C ."
-      ],
-      [
-        "C . C . .",
-        ". . B D .",
-        "C B E B B",
-        ". . A C .",
-        ". . A . ."
-      ],
-      [
-        ". B . .",
-        ". D C A",
-        ". A . A",
-        ". . E D"
-      ]
-    ],
-    "legend": {
-      "A": "earbuds",
-      "B": "stapler",
-      "C": "wireless_mouse",
-      "D": "desk_cactus",
-      "E": "soda_can"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.595,
-      "maxBotWinRate": 0.675
-    }
-  },
-  {
-    "id": "stage-038",
-    "index": 37,
-    "chapter": 2,
-    "stageNumber": 38,
-    "title": "纪念票根",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        "D . A D D",
-        "A D? B A E",
-        "D C? E B C?",
-        "B B A C? .",
-        ". D . . A"
-      ],
-      [
-        ". . E .",
-        "C C B C",
-        ". . A E",
-        "B . E B"
-      ],
-      [
-        "C . . E .",
-        ". . A B D",
-        ". D E C B",
-        "C C D A .",
-        ". . C . E"
-      ],
-      [
-        ". . . .",
-        "E C A D",
-        ". D D .",
-        ". . . ."
-      ]
-    ],
-    "legend": {
-      "A": "soda_can",
-      "B": "clip_tin",
-      "C": "coffee_cup",
-      "D": "earbuds",
-      "E": "lucky_cat"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.5925,
-      "maxBotWinRate": 0.6725
-    }
-  },
-  {
-    "id": "stage-039",
-    "index": 38,
-    "chapter": 2,
-    "stageNumber": 39,
-    "title": "幸运硬币",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        "A . A? . .",
-        ". B? B? E D",
-        "A D C D B",
-        ". A? E D .",
-        "D B C A ."
-      ],
-      [
-        ". B? A E",
-        "D C E C",
-        ". E C A",
-        ". D . A"
-      ],
-      [
-        ". C . C .",
-        ". . A . .",
-        ". B B B .",
-        "B E E D .",
-        ". A . . B"
-      ],
-      [
-        ". . A D",
-        ". D D D",
-        "C A E B",
-        ". C E B"
-      ]
-    ],
-    "legend": {
-      "A": "sticky_note",
-      "B": "wireless_mouse",
-      "C": "rubber_duck",
-      "D": "stapler",
-      "E": "coffee_cup"
-    },
-    "difficultyBand": {
-      "minBotWinRate": 0.585,
-      "maxBotWinRate": 0.665
-    }
-  },
-  {
-    "id": "stage-040",
-    "index": 39,
-    "chapter": 2,
-    "stageNumber": 40,
-    "title": "抽屉焕新",
-    "adProtected": false,
-    "cols": 5,
-    "rows": 5,
-    "layers": [
-      [
-        "D . . A D?",
-        "E B A E? .",
-        "E? D? D? B .",
-        "B A D C E",
-        ". E B . E"
-      ],
-      [
-        ". A D C",
-        "C E A .",
-        "D D A .",
-        ". . D A"
-      ],
-      [
-        ". C . . E",
-        "C B B . .",
-        ". . E C .",
-        "A . B B .",
-        ". . E . ."
-      ],
-      [
-        "C D A .",
-        "D A D A",
-        ". C A C",
-        "E B E ."
+        ". . K . .",
+        ". K C K .",
+        ". J B . .",
+        "C . . C .",
+        ". . . . ."
       ]
     ],
     "legend": {
       "A": "clip_tin",
-      "B": "lucky_cat",
-      "C": "desk_cactus",
-      "D": "tape_roll",
-      "E": "soda_can"
+      "B": "earbuds",
+      "C": "stapler",
+      "D": "usb_drive",
+      "E": "boba_tea",
+      "F": "id_badge",
+      "G": "power_bank",
+      "H": "egg_tart",
+      "I": "thermos_mug",
+      "J": "soda_can",
+      "K": "urgent_contract",
+      "L": "calculator",
+      "M": "mint_candy",
+      "N": "wireless_mouse",
+      "O": "tape_roll",
+      "P": "red_stamp",
+      "Q": "coffee_cup"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.5775,
-      "maxBotWinRate": 0.6575
-    }
+      "minBotWinRate": 0.24,
+      "maxBotWinRate": 0.52
+    },
+    "isBoss": true,
+    "parTimeSec": 167,
+    "shapeTag": "twin_towers",
+    "extraWaves": [
+      {
+        "layers": [
+          [
+            "I . A . K? K?",
+            ". I D K? D N",
+            "G F? G? F F I+D+G",
+            ". . N B B? A",
+            ". K C A . .",
+            ". . M B? . ."
+          ],
+          [
+            "E . . E J",
+            ". L . M E",
+            ". L L M C",
+            ". . K J N",
+            ". . . C ."
+          ],
+          [
+            ". . . H . .",
+            "H B . . . .",
+            ". K J H B .",
+            "B . . . . .",
+            ". . . . . .",
+            ". . . . . ."
+          ]
+        ],
+        "legend": {
+          "A": "clip_tin",
+          "B": "mint_candy",
+          "C": "tape_roll",
+          "D": "urgent_contract",
+          "E": "usb_drive",
+          "F": "red_stamp",
+          "G": "wireless_mouse",
+          "H": "soda_can",
+          "I": "calculator",
+          "J": "thermos_mug",
+          "K": "id_badge",
+          "L": "boba_tea",
+          "M": "stapler",
+          "N": "earbuds"
+        }
+      }
+    ]
   }
 ]

@@ -1,4 +1,11 @@
-import { ALL_ITEM_IDS, type ItemId, type PlacedTrinket, type SaveV2 } from "../configs/types";
+import {
+  ALL_ITEM_IDS,
+  type ItemId,
+  type PlacedTrinket,
+  type PropInventory,
+  type SaveV2,
+  type WorkstationTier,
+} from "../configs/types";
 
 export interface DualSlotEnvelope {
   readonly seq: number;
@@ -9,7 +16,15 @@ export interface DualSlotEnvelope {
 export const SAVE_SLOT_A_KEY = "wco_save_v2_a";
 export const SAVE_SLOT_B_KEY = "wco_save_v2_b";
 export const LEGACY_V1_SAVE_KEY = "wco_save_v1";
-export const MAX_CAMPAIGN_STAGES = 100;
+export const MAX_CAMPAIGN_STAGES = 80;
+export const STARTER_COINS = 260;
+
+export const STARTER_INVENTORY: PropInventory = {
+  undo: 3,
+  shuffle: 2,
+  magnet: 1,
+  expand: 1,
+};
 
 const VALID_ITEM_SET: ReadonlySet<string> = new Set(ALL_ITEM_IDS);
 
@@ -18,8 +33,12 @@ export function createDefaultSaveV2(): SaveV2 {
     schemaVersion: 2,
     unlockedLevelIndex: 0,
     completedLevelIds: [],
+    bestStarsByLevel: {},
+    coins: STARTER_COINS,
+    inventory: { ...STARTER_INVENTORY },
+    workstationTier: 1,
     tutorialCompleted: false,
-    placedTrinkets: [{ id: "coffee_cup", xRatio: 0.23, yRatio: 0.65 }],
+    placedTrinkets: [{ id: "coffee_cup", xRatio: 0.22, yRatio: 0.65 }],
     pendingTrinketChoices: [],
     dailyBestStepsByDate: {},
     lastFreeFallbackDate: "",
@@ -52,27 +71,30 @@ export function wrapSaveEnvelope(save: SaveV2, seq: number): string {
   return JSON.stringify(envelope);
 }
 
+function normalizeLegacyItemId(rawId: unknown): ItemId | null {
+  if (rawId === "keycap") return "red_stamp";
+  if (typeof rawId === "string" && VALID_ITEM_SET.has(rawId)) {
+    return rawId as ItemId;
+  }
+  return null;
+}
+
+function sanitizeSingleTrinket(item: unknown): PlacedTrinket | null {
+  if (typeof item !== "object" || item === null) return null;
+  const rec = item as Record<string, unknown>;
+  const id = normalizeLegacyItemId(rec.id);
+  if (!id || typeof rec.xRatio !== "number" || typeof rec.yRatio !== "number") {
+    return null;
+  }
+  return { id, xRatio: rec.xRatio, yRatio: rec.yRatio };
+}
+
 function sanitizePlacedTrinkets(raw: unknown): readonly PlacedTrinket[] {
   if (!Array.isArray(raw)) {
     return createDefaultSaveV2().placedTrinkets;
   }
-  const clean: PlacedTrinket[] = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const rec = item as Record<string, unknown>;
-    const id = rec.id;
-    const xRatio = rec.xRatio;
-    const yRatio = rec.yRatio;
-    if (
-      typeof id === "string" &&
-      VALID_ITEM_SET.has(id) &&
-      typeof xRatio === "number" &&
-      typeof yRatio === "number"
-    ) {
-      clean.push({ id: id as ItemId, xRatio, yRatio });
-    }
-  }
-  return clean;
+  const clean = raw.map(sanitizeSingleTrinket).filter((x): x is PlacedTrinket => x !== null);
+  return clean.length > 0 ? clean : createDefaultSaveV2().placedTrinkets;
 }
 
 function parseBoundedIndex(raw: unknown, fallback: number): number {
@@ -90,25 +112,73 @@ function parseNonNegNumber(raw: unknown): number {
   return typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, raw) : 0;
 }
 
+function sanitizeInventory(raw: unknown): PropInventory {
+  if (typeof raw !== "object" || raw === null) {
+    return { ...STARTER_INVENTORY };
+  }
+  const rec = raw as Record<string, unknown>;
+  return {
+    undo: Math.trunc(parseNonNegNumber(rec.undo ?? STARTER_INVENTORY.undo)),
+    shuffle: Math.trunc(parseNonNegNumber(rec.shuffle ?? STARTER_INVENTORY.shuffle)),
+    magnet: Math.trunc(parseNonNegNumber(rec.magnet ?? STARTER_INVENTORY.magnet)),
+    expand: Math.trunc(parseNonNegNumber(rec.expand ?? STARTER_INVENTORY.expand)),
+  };
+}
+
+function sanitizeStarsRecord(
+  raw: unknown,
+  completedIds: readonly string[],
+): Readonly<Record<string, 1 | 2 | 3>> {
+  const out: Record<string, 1 | 2 | 3> = {};
+  for (const id of completedIds) {
+    out[id] = 2;
+  }
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v === 1 || v === 2 || v === 3) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function sanitizeTier(raw: unknown): WorkstationTier {
+  return raw === 2 || raw === 3 || raw === 4 ? raw : 1;
+}
+
+function sanitizePendingChoices(raw: unknown): readonly ItemId[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ItemId[] = [];
+  for (const entry of raw) {
+    const id = normalizeLegacyItemId(entry);
+    if (id) out.push(id);
+  }
+  return out;
+}
+
 function sanitizeSaveObject(parsed: Record<string, unknown>): SaveV2 {
   const base = createDefaultSaveV2();
   const unlocked = parseBoundedIndex(parsed.unlockedLevelIndex, base.unlockedLevelIndex);
   const completed = Array.isArray(parsed.completedLevelIds)
     ? parsed.completedLevelIds.filter((x): x is string => typeof x === "string")
     : base.completedLevelIds;
-  const pending = Array.isArray(parsed.pendingTrinketChoices)
-    ? parsed.pendingTrinketChoices.filter(
-        (x): x is ItemId => typeof x === "string" && VALID_ITEM_SET.has(x),
-      )
-    : [];
+  const fallbackCoins = STARTER_COINS + unlocked * 55;
+  const coins =
+    typeof parsed.coins === "number" && Number.isFinite(parsed.coins)
+      ? Math.max(0, Math.trunc(parsed.coins))
+      : fallbackCoins;
 
   return {
     schemaVersion: 2,
     unlockedLevelIndex: unlocked,
     completedLevelIds: completed,
-    tutorialCompleted: parseBoolOr(parsed.tutorialCompleted, unlocked >= 4),
+    bestStarsByLevel: sanitizeStarsRecord(parsed.bestStarsByLevel, completed),
+    coins,
+    inventory: sanitizeInventory(parsed.inventory),
+    workstationTier: sanitizeTier(parsed.workstationTier),
+    tutorialCompleted: parseBoolOr(parsed.tutorialCompleted, unlocked >= 3),
     placedTrinkets: sanitizePlacedTrinkets(parsed.placedTrinkets),
-    pendingTrinketChoices: pending,
+    pendingTrinketChoices: sanitizePendingChoices(parsed.pendingTrinketChoices),
     dailyBestStepsByDate: sanitizeDailyRecord(parsed.dailyBestStepsByDate),
     lastFreeFallbackDate:
       typeof parsed.lastFreeFallbackDate === "string" ? parsed.lastFreeFallbackDate : "",
@@ -164,7 +234,7 @@ export function parseEnvelope(raw: string): {
       return null;
     }
     const obj = JSON.parse(env.payloadJson) as Record<string, unknown>;
-    if (obj.schemaVersion !== 2) return null;
+    if (obj.schemaVersion !== 2 && obj.schemaVersion !== 3) return null;
     return { seq: env.seq, save: sanitizeSaveObject(obj) };
   } catch {
     return null;
@@ -185,6 +255,7 @@ export function migrateLegacyV1Save(rawV1: string): SaveV2 | null {
     return {
       ...base,
       unlockedLevelIndex: migratedIndex,
+      coins: STARTER_COINS + migratedIndex * 55,
       tutorialCompleted: migratedIndex >= 3,
       lastFreeFallbackDate:
         typeof v1.lastFreeFallbackDate === "string" ? v1.lastFreeFallbackDate : "",

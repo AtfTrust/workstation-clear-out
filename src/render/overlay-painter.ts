@@ -17,49 +17,73 @@ export interface StageClearSummary {
   readonly stageTitle: string;
   readonly chapterTitle: string;
   readonly isDaily: boolean;
+  readonly isBoss: boolean;
   readonly hasNextStage: boolean;
   readonly stepsUsed: number;
   readonly optimalSteps: number;
   readonly maxCombo: number;
+  readonly starsEarned: 1 | 2 | 3;
+  readonly clockText: string;
+  readonly isOvertime: boolean;
+  readonly baseSalary: number;
+  readonly onTimeBonus: number;
+  readonly comboBonus: number;
+  readonly totalCoinsAwarded: number;
+  readonly bossGiftGranted: boolean;
+}
+
+export interface BoxFullModalProps {
+  readonly copy: CopyCatalog;
+  readonly adProtected: boolean;
+  readonly walletCoins: number;
+  readonly coinRescueCost: number;
+  readonly showTutorialHint: boolean;
 }
 
 export function drawWarmPaperBackdrop(
   ctx: CanvasRenderingContext2D,
   layout: StageLayout,
   cardH: number,
+  tapeLabel = "工位手账",
 ): { readonly cardX: number; readonly cardY: number; readonly cardW: number } {
   ctx.save();
-  ctx.fillStyle = "rgba(44, 26, 16, 0.58)";
+  ctx.fillStyle = "rgba(44, 26, 16, 0.56)";
   ctx.fillRect(0, 0, layout.winW, layout.winH);
 
-  const cardW = Math.min(346, layout.stageW - 26);
+  const cardW = Math.min(344, layout.stageW - 24);
   const cardX = layout.stageLeft + Math.round((layout.stageW - cardW) / 2);
   const cardY = Math.round((layout.winH - cardH) / 2);
 
-  drawRoundedRect(ctx, cardX + 2, cardY + 8, cardW, cardH, 24);
-  ctx.fillStyle = "rgba(32, 18, 10, 0.36)";
+  drawRoundedRect(ctx, cardX + 2, cardY + 7, cardW, cardH, 22);
+  ctx.fillStyle = "rgba(32, 18, 10, 0.32)";
   ctx.fill();
 
-  drawRoundedRect(ctx, cardX, cardY + 4, cardW, cardH, 24);
-  ctx.fillStyle = "#CDB292";
+  drawRoundedRect(ctx, cardX, cardY + 3.5, cardW, cardH, 22);
+  ctx.fillStyle = "#CBB08E";
   ctx.fill();
 
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
   const bgGrad = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
-  bgGrad.addColorStop(0, "#FFFDF8");
+  bgGrad.addColorStop(0, "#FFFDF9");
   bgGrad.addColorStop(1, ANIME_PALETTE.creamWarm);
   ctx.fillStyle = bgGrad;
   ctx.fill();
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.4;
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
 
-  drawRoundedRect(ctx, cardX + cardW / 2 - 36, cardY - 7, 72, 15, 5);
-  ctx.fillStyle = ANIME_PALETTE.tapeAmber;
+  const tapeW = Math.max(92, tapeLabel.length * 13 + 24);
+  drawRoundedRect(ctx, cardX + (cardW - tapeW) / 2, cardY - 9, tapeW, 18, 5);
+  ctx.fillStyle = ANIME_PALETTE.stickyYellow;
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = ANIME_PALETTE.lineBrown;
   ctx.stroke();
+  drawSoftText(ctx, tapeLabel, cardX + cardW / 2, cardY + 0.5, {
+    size: 11,
+    weight: "900",
+    color: ANIME_PALETTE.inkDark,
+  });
   ctx.restore();
 
   return { cardX, cardY, cardW };
@@ -69,12 +93,13 @@ export function drawBoxFullOverlay(
   ctx: CanvasRenderingContext2D,
   art: ArtRegistry,
   layout: StageLayout,
-  copy: CopyCatalog,
-  showTutorialHint: boolean,
+  props: BoxFullModalProps,
   hitRegions: HitRegion[],
 ): void {
-  const cardH = showTutorialHint ? 282 : 254;
-  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
+  const canCoinRescue = !props.adProtected && props.walletCoins >= props.coinRescueCost;
+  const baseH = props.showTutorialHint ? 276 : 248;
+  const cardH = canCoinRescue ? baseH + 58 : baseH;
+  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH, "收纳盒告急");
 
   if (art.isCatReady() && art.catAtlas) {
     const rect = getCatSpriteRect("curious", art.catAtlas.width, art.catAtlas.height);
@@ -84,39 +109,80 @@ export function drawBoxFullOverlay(
       rect.sy,
       rect.sw,
       rect.sh,
-      cardX + cardW - 86,
-      cardY - 46,
-      78,
-      78,
+      cardX + cardW - 76,
+      cardY - 40,
+      70,
+      70,
     );
   }
 
-  drawGameTitleText(ctx, copy.boxFullTitle, cardX + cardW / 2, cardY + 46, {
-    size: FONT_SIZES.hero - 2,
-    topColor: "#FFFDF6",
-    bottomColor: "#FFD280",
-    strokeColor: ANIME_PALETTE.woodDark,
-    strokeWidth: 5,
+  drawGameTitleText(ctx, props.copy.boxFullTitle, cardX + cardW / 2, cardY + 44, {
+    size: FONT_SIZES.hero - 3,
+    topColor: ANIME_PALETTE.inkDark,
+    strokeColor: "#FFFDF7",
+    strokeWidth: 3.5,
   });
 
-  if (showTutorialHint) {
-    drawSoftText(ctx, copy.trayFullLessonHint, cardX + cardW / 2, cardY + 86, {
+  if (props.showTutorialHint) {
+    drawSoftText(ctx, props.copy.trayFullLessonHint, cardX + cardW / 2, cardY + 80, {
       size: FONT_SIZES.body,
       weight: "700",
       color: ANIME_PALETTE.inkSoft,
     });
   }
 
-  const btnX = cardX + 24;
-  const btnW = cardW - 48;
-  const rY = showTutorialHint ? cardY + 120 : cardY + 96;
+  const btnX = cardX + 22;
+  const btnW = cardW - 44;
+  let curY = props.showTutorialHint ? cardY + 108 : cardY + 84;
 
-  drawPaperButton(ctx, btnX, rY, btnW, 54, copy.rewindThree, "green", false, FONT_SIZES.cta);
-  hitRegions.push({ id: "MODAL_REWIND", x: btnX, y: rY, w: btnW, h: 58 });
+  const rewindLabel = props.adProtected ? "免广退三步" : "救急退三步";
+  drawPaperButton(ctx, btnX, curY, btnW, 50, rewindLabel, "green", false, FONT_SIZES.cta);
+  hitRegions.push({ id: "MODAL_REWIND", x: btnX, y: curY, w: btnW, h: 54 });
+  curY += 60;
 
-  const sY = rY + 70;
-  drawPaperButton(ctx, btnX, sY, btnW, 50, copy.restartNow, "cream", false, FONT_SIZES.button);
-  hitRegions.push({ id: "MODAL_RESTART", x: btnX, y: sY, w: btnW, h: 54 });
+  if (canCoinRescue) {
+    drawPaperButton(
+      ctx,
+      btnX,
+      curY,
+      btnW,
+      46,
+      `花 ¥${props.coinRescueCost} 退三步`,
+      "sticky",
+      false,
+      FONT_SIZES.button,
+    );
+    hitRegions.push({ id: "MODAL_COIN_REWIND", x: btnX, y: curY, w: btnW, h: 50 });
+    curY += 56;
+  }
+
+  const halfW = Math.floor((btnW - 10) / 2);
+  drawPaperButton(
+    ctx,
+    btnX,
+    curY,
+    halfW,
+    46,
+    props.copy.restartNow,
+    "cream",
+    false,
+    FONT_SIZES.button,
+  );
+  hitRegions.push({ id: "MODAL_RESTART", x: btnX, y: curY, w: halfW, h: 50 });
+
+  const homeX = btnX + halfW + 10;
+  drawPaperButton(
+    ctx,
+    homeX,
+    curY,
+    halfW,
+    46,
+    props.copy.backToDesk,
+    "cream",
+    false,
+    FONT_SIZES.button,
+  );
+  hitRegions.push({ id: "PAUSE_GO_HOME", x: homeX, y: curY, w: halfW, h: 50 });
 }
 
 interface SettingToggleSpec {
@@ -134,28 +200,28 @@ function drawSettingSwitchTile(
   spec: SettingToggleSpec,
   stateText: string,
 ): void {
-  const h = 46;
+  const h = 44;
   drawPaperButton(ctx, spec.x, spec.y, spec.w, h, "", spec.on ? "sticky" : "cream");
 
   const iconColor = spec.on ? ANIME_PALETTE.inkDark : ANIME_PALETTE.inkMuted;
-  let textLeft = spec.x + 14;
+  let textLeft = spec.x + 12;
   if (spec.iconKind === "music") {
-    drawMusicBeamIcon(ctx, spec.x + 20, spec.y + h / 2, 18, iconColor);
-    textLeft = spec.x + 34;
+    drawMusicBeamIcon(ctx, spec.x + 18, spec.y + h / 2, 16, iconColor);
+    textLeft = spec.x + 31;
   } else if (spec.iconKind === "bell") {
-    drawBellIcon(ctx, spec.x + 20, spec.y + h / 2, 18, iconColor);
-    textLeft = spec.x + 34;
+    drawBellIcon(ctx, spec.x + 18, spec.y + h / 2, 16, iconColor);
+    textLeft = spec.x + 31;
   }
 
   drawSoftText(ctx, spec.label, textLeft, spec.y + h / 2 + 0.5, {
-    size: 14.5,
+    size: 13.5,
     weight: "800",
     color: iconColor,
     align: "left",
   });
 
-  drawSoftText(ctx, stateText, spec.x + spec.w - 14, spec.y + h / 2 + 0.5, {
-    size: 13.5,
+  drawSoftText(ctx, stateText, spec.x + spec.w - 12, spec.y + h / 2 + 0.5, {
+    size: 13,
     weight: "800",
     color: spec.on ? ANIME_PALETTE.ctaGreenStroke : ANIME_PALETTE.inkMuted,
     align: "right",
@@ -170,22 +236,21 @@ export function drawPauseOverlay(
   inPlayScene: boolean,
   hitRegions: HitRegion[],
 ): void {
-  const cardH = inPlayScene ? 436 : 330;
-  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
+  const cardH = inPlayScene ? 416 : 318;
+  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH, "工位偏好");
 
   drawGameTitleText(ctx, copy.pauseTitle, cardX + cardW / 2, cardY + 38, {
-    size: FONT_SIZES.title + 2,
-    topColor: "#FFFDF6",
-    bottomColor: "#FFE184",
-    strokeColor: ANIME_PALETTE.woodDark,
-    strokeWidth: 4.8,
+    size: FONT_SIZES.title,
+    topColor: ANIME_PALETTE.inkDark,
+    strokeColor: "#FFFDF7",
+    strokeWidth: 3.5,
   });
 
   const padX = cardX + 20;
   const innerW = cardW - 40;
   const halfW = Math.floor((innerW - 10) / 2);
-  const row1Y = cardY + 72;
-  const row2Y = row1Y + 58;
+  const row1Y = cardY + 68;
+  const row2Y = row1Y + 54;
 
   const toggles: readonly SettingToggleSpec[] = [
     {
@@ -228,34 +293,79 @@ export function drawPauseOverlay(
 
   for (const t of toggles) {
     drawSettingSwitchTile(ctx, t, t.on ? copy.stateOn : copy.stateOff);
-    hitRegions.push({ id: t.id, x: t.x, y: t.y, w: t.w, h: 50 });
+    hitRegions.push({ id: t.id, x: t.x, y: t.y, w: t.w, h: 48 });
   }
 
-  let curY = row2Y + 66;
-  drawPaperButton(ctx, padX, curY, innerW, 50, copy.resumeWork, "green", false, FONT_SIZES.cta - 1);
-  hitRegions.push({ id: "PAUSE_RESUME", x: padX, y: curY, w: innerW, h: 54 });
-  curY += 62;
+  let curY = row2Y + 60;
+  drawPaperButton(ctx, padX, curY, innerW, 48, copy.resumeWork, "green", false, FONT_SIZES.cta);
+  hitRegions.push({ id: "PAUSE_RESUME", x: padX, y: curY, w: innerW, h: 52 });
+  curY += 58;
 
-  drawPaperButton(ctx, padX, curY, innerW, 48, copy.howToPlay, "sticky", false, FONT_SIZES.button);
-  hitRegions.push({ id: "OPEN_CHEATSHEET", x: padX, y: curY, w: innerW, h: 52 });
-  curY += 60;
+  drawPaperButton(ctx, padX, curY, innerW, 46, copy.howToPlay, "sticky", false, FONT_SIZES.button);
+  hitRegions.push({ id: "OPEN_CHEATSHEET", x: padX, y: curY, w: innerW, h: 50 });
+  curY += 56;
 
   if (inPlayScene) {
-    drawPaperButton(ctx, padX, curY, halfW, 48, copy.restartNow, "cream", false, FONT_SIZES.button);
-    hitRegions.push({ id: "MODAL_RESTART", x: padX, y: curY, w: halfW, h: 52 });
+    drawPaperButton(ctx, padX, curY, halfW, 46, copy.restartNow, "cream", false, FONT_SIZES.button);
+    hitRegions.push({ id: "MODAL_RESTART", x: padX, y: curY, w: halfW, h: 50 });
 
     drawPaperButton(
       ctx,
       padX + halfW + 10,
       curY,
       halfW,
-      48,
+      46,
       copy.backToDesk,
       "cream",
       false,
       FONT_SIZES.button,
     );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: padX + halfW + 10, y: curY, w: halfW, h: 52 });
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: padX + halfW + 10, y: curY, w: halfW, h: 50 });
+  }
+}
+
+function drawSalarySlipPanel(
+  ctx: CanvasRenderingContext2D,
+  cardX: number,
+  cardY: number,
+  cardW: number,
+  summary: StageClearSummary,
+  copy: CopyCatalog,
+): void {
+  const cx = cardX + cardW / 2;
+  const extraBossH = summary.bossGiftGranted ? 26 : 0;
+  drawRoundedRect(ctx, cardX + 20, cardY + 100, cardW - 40, 82 + extraBossH, 13);
+  ctx.fillStyle = "rgba(184, 142, 96, 0.16)";
+  ctx.fill();
+
+  const subTitle = summary.isDaily
+    ? `今日72块悬赏完成 · ${copy.dailyStepsLabel} ${summary.stepsUsed}`
+    : `${summary.chapterTitle} · ${summary.stageTitle}`;
+  drawSoftText(ctx, subTitle, cx, cardY + 117, {
+    size: 12.5,
+    weight: "800",
+    color: ANIME_PALETTE.inkSoft,
+  });
+
+  const salaryBreakdown = `底薪+¥${summary.baseSalary} · 准点+¥${summary.onTimeBonus} · 连消+¥${summary.comboBonus}`;
+  drawSoftText(ctx, salaryBreakdown, cx, cardY + 140, {
+    size: 12,
+    weight: "800",
+    color: ANIME_PALETTE.inkDark,
+  });
+
+  drawSoftText(ctx, `实发薪水 +¥${summary.totalCoinsAwarded}`, cx, cardY + 164, {
+    size: 15,
+    weight: "900",
+    color: ANIME_PALETTE.ctaGreenStroke,
+  });
+
+  if (summary.bossGiftGranted) {
+    drawSoftText(ctx, "晋升礼包：赠道具补给已入库！", cx, cardY + 188, {
+      size: 12,
+      weight: "900",
+      color: ANIME_PALETTE.ctaCoralDark,
+    });
   }
 }
 
@@ -268,8 +378,10 @@ export function drawStageClearOverlay(
   hitRegions: HitRegion[],
 ): void {
   const showTwoButtons = !summary.isDaily && summary.hasNextStage;
-  const cardH = showTwoButtons ? 324 : 268;
-  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
+  const extraBossH = summary.bossGiftGranted ? 26 : 0;
+  const cardH = (showTwoButtons ? 354 : 298) + extraBossH;
+  const tapeTag = `${summary.clockText} ${summary.isOvertime ? "加班打卡" : "准点下班"}`;
+  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH, tapeTag);
 
   if (art.isCatReady() && art.catAtlas) {
     const rect = getCatSpriteRect("happy", art.catAtlas.width, art.catAtlas.height);
@@ -279,74 +391,51 @@ export function drawStageClearOverlay(
       rect.sy,
       rect.sw,
       rect.sh,
-      cardX + cardW - 84,
-      cardY - 48,
-      80,
-      80,
+      cardX + cardW - 78,
+      cardY - 42,
+      74,
+      74,
     );
   }
 
   const title = summary.isDaily
     ? `${copy.dailyDesk} · ${copy.stageClearTitle}`
     : `第 ${summary.stageNumber} 关 · ${copy.stageClearTitle}`;
-  drawGameTitleText(ctx, title, cardX + cardW / 2, cardY + 42, {
-    size: FONT_SIZES.title + 1,
-    topColor: "#FFFDF6",
-    bottomColor: "#FFE284",
-    strokeColor: ANIME_PALETTE.woodDark,
-    strokeWidth: 4.8,
+  drawGameTitleText(ctx, title, cardX + cardW / 2, cardY + 40, {
+    size: FONT_SIZES.title,
+    topColor: ANIME_PALETTE.inkDark,
+    strokeColor: "#FFFDF7",
+    strokeWidth: 3.5,
   });
 
   const cx = cardX + cardW / 2;
-  drawPlumpStarIcon(ctx, cx - 44, cardY + 82, 14);
-  drawPlumpStarIcon(ctx, cx, cardY + 77, 18);
-  drawPlumpStarIcon(ctx, cx + 44, cardY + 82, 14);
+  drawPlumpStarIcon(ctx, cx - 42, cardY + 76, 13, summary.starsEarned >= 1);
+  drawPlumpStarIcon(ctx, cx, cardY + 72, 16, summary.starsEarned >= 2);
+  drawPlumpStarIcon(ctx, cx + 42, cardY + 76, 13, summary.starsEarned >= 3);
 
-  const panelX = cardX + 24;
-  const panelW = cardW - 48;
-  drawRoundedRect(ctx, panelX, cardY + 108, panelW, 56, 14);
-  ctx.fillStyle = "rgba(184, 142, 96, 0.16)";
-  ctx.fill();
+  drawSalarySlipPanel(ctx, cardX, cardY, cardW, summary, copy);
 
-  const subTitle = summary.isDaily
-    ? "今日54块挑战完成"
-    : `${summary.chapterTitle} · ${summary.stageTitle}`;
-  drawSoftText(ctx, subTitle, cx, cardY + 124, {
-    size: 13,
-    weight: "800",
-    color: ANIME_PALETTE.ctaGreenStroke,
-  });
-
-  const stats = summary.isDaily
-    ? `${copy.dailyStepsLabel} ${summary.stepsUsed}  ·  ${copy.dailyOptimalLabel} ${summary.optimalSteps}`
-    : `消除 ${summary.stepsUsed} 块  ·  最高连击 ×${Math.max(1, summary.maxCombo)}`;
-  drawSoftText(ctx, stats, cx, cardY + 147, {
-    size: 14.5,
-    weight: "800",
-    color: ANIME_PALETTE.inkDark,
-  });
-
-  const bx = cardX + 26;
-  const bw = cardW - 52;
+  const bx = cardX + 24;
+  const bw = cardW - 48;
+  const btnTop = cardY + 198 + extraBossH;
   if (showTwoButtons) {
-    drawPaperButton(ctx, bx, cardY + 182, bw, 54, copy.nextStage, "green", false, FONT_SIZES.cta);
-    hitRegions.push({ id: "NEXT_STAGE_NOW", x: bx, y: cardY + 182, w: bw, h: 58 });
-
+    drawPaperButton(ctx, bx, btnTop, bw, 50, copy.nextStage, "green", false, FONT_SIZES.cta);
+    hitRegions.push({ id: "NEXT_STAGE_NOW", x: bx, y: btnTop, w: bw, h: 54 });
     drawPaperButton(
       ctx,
       bx,
-      cardY + 250,
+      btnTop + 62,
       bw,
-      48,
+      46,
       copy.backToDesk,
       "cream",
       false,
       FONT_SIZES.button,
     );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 250, w: bw, h: 52 });
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: btnTop + 62, w: bw, h: 50 });
   } else {
-    drawPaperButton(ctx, bx, cardY + 186, bw, 54, copy.backToDesk, "green", false, FONT_SIZES.cta);
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 186, w: bw, h: 58 });
+    drawPaperButton(ctx, bx, btnTop + 4, bw, 50, copy.backToDesk, "green", false, FONT_SIZES.cta);
+    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: btnTop + 4, w: bw, h: 54 });
   }
 }
 
@@ -357,10 +446,11 @@ export function drawClockOutTrinketOverlay(
   copy: CopyCatalog,
   choices: readonly ItemId[],
   trinkets: readonly TrinketConfig[],
+  hasNextStage: boolean,
   hitRegions: HitRegion[],
 ): void {
-  const cardH = choices.length > 0 ? 312 : 216;
-  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH);
+  const cardH = choices.length > 0 ? 318 : 216;
+  const { cardX, cardY, cardW } = drawWarmPaperBackdrop(ctx, layout, cardH, "准点下班福利");
 
   if (art.isCatReady() && art.catAtlas) {
     const rect = getCatSpriteRect("happy", art.catAtlas.width, art.catAtlas.height);
@@ -370,69 +460,60 @@ export function drawClockOutTrinketOverlay(
       rect.sy,
       rect.sw,
       rect.sh,
-      cardX + cardW / 2 - 42,
-      cardY - 58,
-      84,
-      84,
+      cardX + cardW / 2 - 38,
+      cardY - 52,
+      76,
+      76,
     );
   }
 
-  drawGameTitleText(ctx, copy.clockOutTitle, cardX + cardW / 2, cardY + 52, {
-    size: FONT_SIZES.hero - 2,
-    topColor: "#FFFDF6",
-    bottomColor: "#FFE284",
-    strokeColor: ANIME_PALETTE.woodDark,
-    strokeWidth: 5,
+  drawGameTitleText(ctx, copy.clockOutTitle, cardX + cardW / 2, cardY + 50, {
+    size: FONT_SIZES.hero - 3,
+    topColor: ANIME_PALETTE.inkDark,
+    strokeColor: "#FFFDF7",
+    strokeWidth: 3.5,
   });
 
   if (choices.length === 0) {
-    const bx = cardX + 32;
-    drawPaperButton(
-      ctx,
-      bx,
-      cardY + 124,
-      cardW - 64,
-      54,
-      copy.backToDesk,
-      "green",
-      false,
-      FONT_SIZES.cta,
-    );
-    hitRegions.push({ id: "PAUSE_GO_HOME", x: bx, y: cardY + 124, w: cardW - 64, h: 58 });
+    const bx = cardX + 30;
+    const actionId = hasNextStage ? "NEXT_STAGE_NOW" : "PAUSE_GO_HOME";
+    const label = hasNextStage ? copy.nextStage : copy.backToDesk;
+    drawPaperButton(ctx, bx, cardY + 124, cardW - 60, 50, label, "green", false, FONT_SIZES.cta);
+    hitRegions.push({ id: actionId, x: bx, y: cardY + 124, w: cardW - 60, h: 54 });
     return;
   }
 
-  drawSoftText(ctx, copy.pickTrinketPrompt, cardX + cardW / 2, cardY + 94, {
+  drawSoftText(ctx, copy.pickTrinketPrompt, cardX + cardW / 2, cardY + 88, {
     size: FONT_SIZES.body,
-    weight: "700",
+    weight: "800",
     color: ANIME_PALETTE.inkSoft,
   });
 
-  const pad = 18;
+  const pad = 16;
   const gap = 10;
   const cellW = Math.floor((cardW - pad * 2 - gap * (choices.length - 1)) / choices.length);
-  const cellH = 140;
-  const cy = cardY + 132;
+  const cellH = 142;
+  const cy = cardY + 122;
 
   choices.forEach((itemId, idx) => {
     const cx = cardX + pad + idx * (cellW + gap);
     const meta = trinkets.find((t) => t.id === itemId);
 
     ctx.save();
-    drawRoundedRect(ctx, cx, cy + 4, cellW, cellH, 16);
+    drawRoundedRect(ctx, cx, cy + 3.5, cellW, cellH, 15);
     ctx.fillStyle = ANIME_PALETTE.tileLip;
     ctx.fill();
 
-    drawRoundedRect(ctx, cx, cy, cellW, cellH, 16);
+    drawRoundedRect(ctx, cx, cy, cellW, cellH, 15);
     ctx.fillStyle = ANIME_PALETTE.creamLight;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = ANIME_PALETTE.lineBrown;
     ctx.stroke();
 
-    drawItemSpriteFromAtlas(ctx, art, itemId, cx + cellW / 2, cy + 52, 62);
+    drawItemSpriteFromAtlas(ctx, art, itemId, cx + cellW / 2, cy + 52, 60);
     drawSoftText(ctx, meta?.name ?? "", cx + cellW / 2, cy + 112, {
-      size: 14,
+      size: 13,
       weight: "800",
       color: ANIME_PALETTE.inkDark,
     });

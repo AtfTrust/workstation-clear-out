@@ -1,4 +1,4 @@
-import type { AudioCueId, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
 
 export interface RectBox {
   readonly left: number;
@@ -37,7 +37,7 @@ export interface IPlatformAdapter {
   prefersReducedMotion(): boolean;
   vibrateLight(nowMs: number): boolean;
   unlockAudio(): void;
-  pumpBgm(ducked: boolean): void;
+  pumpBgm(ducked: boolean, mood?: BgmMood): void;
   playCue(cueId: AudioCueId, comboStep?: number): void;
   requestRewardedAd(todayIsoDate: string): Promise<RewardedAdResult>;
   shareProgress(title: string): void;

@@ -1,4 +1,13 @@
-import type { AsciiLevelConfig, DeskItem, DeskObstacle, DeskState, ItemId } from "../configs/types";
+import type {
+  AsciiLevelConfig,
+  AsciiWaveConfig,
+  DeskItem,
+  DeskObstacle,
+  DeskState,
+  ItemId,
+} from "../configs/types";
+
+const DEFAULT_URGENT_STEPS = 8;
 
 function computeCellJitter(
   hx: number,
@@ -13,9 +22,9 @@ function computeCellJitter(
   const h1 = ((hx * 73856093) ^ (hy * 19349663) ^ ((layer + salt) * 83492791)) >>> 0;
   const h2 = ((h1 * 1664525 + 1013904223) >>> 0) % 1000;
   const h3 = ((h2 * 22695477 + 1) >>> 0) % 1000;
-  const angleDeg = ((h1 % 1000) / 500 - 1) * 1.6;
-  const dx = (h2 / 500 - 1) * 1.1;
-  const dy = (h3 / 500 - 1) * 1.1;
+  const angleDeg = ((h1 % 1000) / 500 - 1) * 1.4;
+  const dx = (h2 / 500 - 1) * 0.9;
+  const dy = (h3 / 500 - 1) * 0.9;
   return {
     angleDeg: Math.round(angleDeg * 100) / 100,
     dx: Math.round(dx * 100) / 100,
@@ -51,16 +60,57 @@ function parseObstacleToken(
   return null;
 }
 
-function parseItemToken(
+function parseFolderStackToken(
   token: string,
   hx: number,
   hy: number,
   layer: number,
   legend: Readonly<Record<string, ItemId>>,
   salt: number,
+  waveTag: string,
+): DeskItem[] {
+  const keys = token.split("+");
+  const total = keys.length;
+  const jitter = computeCellJitter(hx, hy, layer, salt);
+  const out: DeskItem[] = [];
+
+  for (let idx = 0; idx < total; idx += 1) {
+    const rawKey = keys[idx] ?? "";
+    const itemType = rawKey.length === 1 ? legend[rawKey] : undefined;
+    if (!itemType) {
+      throw new Error(`Invalid folder token "${token}" at layer ${layer} (${hx}, ${hy})`);
+    }
+    const depth = total - 1 - idx;
+    out.push({
+      id: `${waveTag}item_${layer}_${hx}_${hy}_f${depth}`,
+      itemType,
+      hx,
+      hy,
+      layer,
+      stickyCovered: false,
+      folderDepth: depth,
+      folderTotal: total,
+      urgentSteps: null,
+      jitterAngleDeg: jitter.angleDeg * 0.4,
+      jitterX: jitter.dx * 0.4,
+      jitterY: jitter.dy * 0.4,
+    });
+  }
+  return out;
+}
+
+function parseSingleItemToken(
+  token: string,
+  hx: number,
+  hy: number,
+  layer: number,
+  legend: Readonly<Record<string, ItemId>>,
+  salt: number,
+  waveTag: string,
 ): DeskItem {
   const stickyCovered = token.endsWith("?");
-  const key = stickyCovered ? token.slice(0, -1) : token;
+  const isUrgent = token.endsWith("!");
+  const key = stickyCovered || isUrgent ? token.slice(0, -1) : token;
   const itemType = key.length === 1 ? legend[key] : undefined;
 
   if (!itemType) {
@@ -69,12 +119,15 @@ function parseItemToken(
 
   const jitter = computeCellJitter(hx, hy, layer, salt);
   return {
-    id: `item_${layer}_${hx}_${hy}`,
+    id: `${waveTag}item_${layer}_${hx}_${hy}`,
     itemType,
     hx,
     hy,
     layer,
     stickyCovered,
+    folderDepth: 0,
+    folderTotal: 1,
+    urgentSteps: isUrgent ? -DEFAULT_URGENT_STEPS : null,
     jitterAngleDeg: jitter.angleDeg,
     jitterX: jitter.dx,
     jitterY: jitter.dy,
@@ -87,6 +140,7 @@ function parseLayerRow(
   layer: number,
   legend: Readonly<Record<string, ItemId>>,
   salt: number,
+  waveTag: string,
   items: DeskItem[],
   obstacles: DeskObstacle[],
 ): void {
@@ -100,9 +154,11 @@ function parseLayerRow(
     const obs = parseObstacleToken(token, hx, hy, layer);
     if (obs) {
       obstacles.push(obs);
-      continue;
+    } else if (token.includes("+")) {
+      items.push(...parseFolderStackToken(token, hx, hy, layer, legend, salt, waveTag));
+    } else {
+      items.push(parseSingleItemToken(token, hx, hy, layer, legend, salt, waveTag));
     }
-    items.push(parseItemToken(token, hx, hy, layer, legend, salt));
   }
 }
 
@@ -114,6 +170,7 @@ function parseSingleLayer(
   baseRows: number,
   legend: Readonly<Record<string, ItemId>>,
   salt: number,
+  waveTag: string,
   items: DeskItem[],
   obstacles: DeskObstacle[],
 ): void {
@@ -135,7 +192,7 @@ function parseSingleLayer(
         `Level ${levelId} layer ${layer} row ${row}: expected ${expectedCols} cols, got ${tokens.length}`,
       );
     }
-    parseLayerRow(tokens, row, layer, legend, salt, items, obstacles);
+    parseLayerRow(tokens, row, layer, legend, salt, waveTag, items, obstacles);
   }
 }
 
@@ -156,36 +213,87 @@ function validateItemTriplets(levelId: string, items: readonly DeskItem[]): void
   }
 }
 
-export function parseAsciiLevel(config: AsciiLevelConfig): DeskState {
-  if (config.layers.length === 0) {
-    throw new Error(`Level ${config.id}: must define at least 1 layer`);
+export function parseWaveDesk(
+  levelId: string,
+  cols: number,
+  rows: number,
+  wave: AsciiWaveConfig,
+  salt: number,
+  waveIndex = 0,
+): DeskState {
+  if (wave.layers.length === 0) {
+    throw new Error(`Level ${levelId}: must define at least 1 layer`);
   }
 
   const items: DeskItem[] = [];
   const obstacles: DeskObstacle[] = [];
-  const salt = config.index >= 0 ? config.index + 17 : 91;
+  const waveTag = waveIndex > 0 ? `w${waveIndex}_` : "";
 
-  for (let layer = 0; layer < config.layers.length; layer += 1) {
-    const layerLines = config.layers[layer] ?? [];
+  for (let layer = 0; layer < wave.layers.length; layer += 1) {
+    const layerLines = wave.layers[layer] ?? [];
     parseSingleLayer(
-      config.id,
+      levelId,
       layerLines,
       layer,
-      config.cols,
-      config.rows,
-      config.legend,
-      salt,
+      cols,
+      rows,
+      wave.legend,
+      salt + waveIndex * 31,
+      waveTag,
       items,
       obstacles,
     );
   }
 
-  validateItemTriplets(config.id, items);
+  validateItemTriplets(levelId, items);
   return {
-    cols: config.cols,
-    rows: config.rows,
-    maxLayer: config.layers.length - 1,
+    cols,
+    rows,
+    maxLayer: wave.layers.length - 1,
     items,
     obstacles,
   };
+}
+
+export function parseAsciiLevel(config: AsciiLevelConfig, waveIndex = 0): DeskState {
+  const salt = config.index >= 0 ? config.index + 17 : 91;
+  if (waveIndex === 0) {
+    const firstDesk = parseWaveDesk(
+      config.id,
+      config.cols,
+      config.rows,
+      { layers: config.layers, legend: config.legend },
+      salt,
+      0,
+    );
+    if (config.extraWaves) {
+      config.extraWaves.forEach((w, idx) => {
+        parseWaveDesk(`${config.id}#wave${idx + 2}`, config.cols, config.rows, w, salt, idx + 1);
+      });
+    }
+    return firstDesk;
+  }
+
+  const targetWave = config.extraWaves?.[waveIndex - 1];
+  if (!targetWave) {
+    throw new Error(`Level ${config.id}: missing extra wave ${waveIndex}`);
+  }
+  return parseWaveDesk(config.id, config.cols, config.rows, targetWave, salt, waveIndex);
+}
+
+export function countAllWaveItems(config: AsciiLevelConfig): number {
+  let total = parseWaveDesk(
+    config.id,
+    config.cols,
+    config.rows,
+    { layers: config.layers, legend: config.legend },
+    17,
+    0,
+  ).items.length;
+  if (config.extraWaves) {
+    config.extraWaves.forEach((w, idx) => {
+      total += parseWaveDesk(config.id, config.cols, config.rows, w, 17, idx + 1).items.length;
+    });
+  }
+  return total;
 }

@@ -12,6 +12,11 @@ const FORBIDDEN_TOKENS = [
   "极致",
   "干脆利落",
   "潮玩",
+  "炉火纯青",
+  "登峰造极",
+  "柳暗花明",
+  "妙手回春",
+  "行云流水",
   "～",
   "~",
   "①",
@@ -24,12 +29,15 @@ const FORBIDDEN_TOKENS = [
 const BUTTON_KEYS: ReadonlyArray<keyof CopyCatalog> = [
   "startWork",
   "stageSelect",
+  "upgradeDesk",
   "dailyDesk",
   "nextStage",
   "rewindThree",
   "restartNow",
   "undoLabel",
   "shuffleLabel",
+  "magnetLabel",
+  "expandLabel",
   "hintLabel",
   "resumeWork",
   "howToPlay",
@@ -118,7 +126,7 @@ function main(): void {
   }
 
   process.stdout.write(
-    `[copy:lint] PASS — ${Object.keys(copy).length} copy strings, ${trinkets.length} trinkets & ${levelCount} level titles verified.\n`,
+    `[copy:lint] PASS — ${Object.keys(copy).length} copy strings, ${trinkets.length} trinkets & ${levelCount} workplace level titles verified.\n`,
   );
 }
 

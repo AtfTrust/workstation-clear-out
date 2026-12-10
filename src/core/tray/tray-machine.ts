@@ -1,6 +1,7 @@
 import type { ItemId } from "../../configs/types";
 
 export const TRAY_CAPACITY = 7;
+export const EXPANDED_TRAY_CAPACITY = 8;
 export const MATCH_TRIPLET_SIZE = 3;
 export const DANGER_SLOT_THRESHOLD = 5;
 
@@ -47,7 +48,10 @@ function extractMatchingTriplet(slots: readonly TraySlot[]): {
 export function insertIntoTray(
   currentSlots: readonly TraySlot[],
   entry: TraySlot,
+  effectiveCapacity: number = TRAY_CAPACITY,
 ): TrayInsertResult {
+  const cap = Math.max(4, effectiveCapacity);
+  const dangerLine = Math.max(3, cap - 2);
   const insertedAtIndex = findGroupedInsertIndex(currentSlots, entry.itemType);
   const afterInsert = [
     ...currentSlots.slice(0, insertedAtIndex),
@@ -64,7 +68,7 @@ export function insertIntoTray(
       insertedAtIndex,
       clearedItemType: triplet.itemType,
       clearedItemIds: triplet.matchedIds,
-      isDangerZone: remaining.length >= DANGER_SLOT_THRESHOLD,
+      isDangerZone: remaining.length >= dangerLine,
       isFullDeadlock: false,
     };
   }
@@ -74,7 +78,7 @@ export function insertIntoTray(
     insertedAtIndex,
     clearedItemType: null,
     clearedItemIds: [],
-    isDangerZone: afterInsert.length >= DANGER_SLOT_THRESHOLD,
-    isFullDeadlock: afterInsert.length >= TRAY_CAPACITY,
+    isDangerZone: afterInsert.length >= dangerLine,
+    isFullDeadlock: afterInsert.length >= cap,
   };
 }

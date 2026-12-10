@@ -73,11 +73,11 @@ export function getMasterOutputNode(ctx: MinimalAudioContext): MinimalAudioNode 
     try {
       const comp = ctx.createDynamicsCompressor();
       const t = ctx.currentTime;
-      comp.threshold.setValueAtTime(-14, t);
-      comp.knee.setValueAtTime(18, t);
-      comp.ratio.setValueAtTime(4, t);
-      comp.attack.setValueAtTime(0.003, t);
-      comp.release.setValueAtTime(0.18, t);
+      comp.threshold.setValueAtTime(-10, t);
+      comp.knee.setValueAtTime(12, t);
+      comp.ratio.setValueAtTime(8, t);
+      comp.attack.setValueAtTime(0.002, t);
+      comp.release.setValueAtTime(0.14, t);
       comp.connect(ctx.destination);
       MASTER_OUT_CACHE.set(ctx, comp);
       return comp;
@@ -157,64 +157,93 @@ export function playFilteredNoise(
   src.stop(startAt + durSec + 0.015);
 }
 
-function playLandingFoley(
-  ctx: MinimalAudioContext,
-  cueId: "land_ceramic" | "land_soft" | "land_click" | "land_tin",
-  now: number,
-): void {
+type LandingCue = "land_ceramic" | "land_soft" | "land_click" | "land_tin";
+type ToolCue = "shuffle_cards" | "hint_sparkle" | "undo_pop";
+type ThrillCue = "coin_chime" | "urgent_stamp" | "heartbeat_warn" | "combo_cheer" | "boss_wave";
+
+function playLandingFoley(ctx: MinimalAudioContext, cueId: LandingCue, now: number): void {
   switch (cueId) {
     case "land_ceramic":
-      playFilteredNoise(ctx, now, 0.022, 2200, 0.16);
-      playToneGlide(ctx, 1180, 840, now, 0.09, 0.34, "sine");
-      playToneGlide(ctx, 420, 260, now, 0.07, 0.22, "triangle");
+      playFilteredNoise(ctx, now, 0.022, 2200, 0.13);
+      playToneGlide(ctx, 1180, 840, now, 0.09, 0.27, "sine");
+      playToneGlide(ctx, 420, 260, now, 0.07, 0.18, "triangle");
       return;
     case "land_soft":
-      playToneGlide(ctx, 540, 760, now, 0.075, 0.3, "sine");
-      playFilteredNoise(ctx, now, 0.055, 1050, 0.16);
+      playToneGlide(ctx, 540, 760, now, 0.075, 0.25, "sine");
+      playFilteredNoise(ctx, now, 0.055, 1050, 0.13);
       return;
     case "land_click":
-      playFilteredNoise(ctx, now, 0.025, 2500, 0.28);
-      playToneGlide(ctx, 880, 480, now + 0.005, 0.06, 0.32, "triangle");
+      playFilteredNoise(ctx, now, 0.025, 2500, 0.22);
+      playToneGlide(ctx, 880, 480, now + 0.005, 0.06, 0.26, "triangle");
       return;
     case "land_tin":
-      playToneGlide(ctx, 980, 680, now, 0.075, 0.3, "triangle");
-      playToneGlide(ctx, 1540, 1260, now + 0.008, 0.06, 0.2, "sine");
+      playToneGlide(ctx, 980, 680, now, 0.075, 0.24, "triangle");
+      playToneGlide(ctx, 1540, 1260, now + 0.008, 0.06, 0.17, "sine");
       return;
   }
 }
 
 function playMatchComboChord(ctx: MinimalAudioContext, now: number, pitch: number): void {
-  playFilteredNoise(ctx, now, 0.045, 1600, 0.2);
+  playFilteredNoise(ctx, now, 0.045, 1600, 0.16);
   const chord = [523.25, 659.25, 783.99, 1046.5];
   chord.forEach((hz, idx) => {
     const start = now + idx * 0.042;
-    playToneGlide(ctx, hz * pitch, hz * pitch * 1.01, start, 0.26, 0.36, "sine");
-    playToneGlide(ctx, hz * pitch * 2, hz * pitch * 1.98, start, 0.11, 0.14, "triangle");
+    playToneGlide(ctx, hz * pitch, hz * pitch * 1.01, start, 0.26, 0.28, "sine");
+    playToneGlide(ctx, hz * pitch * 2, hz * pitch * 1.98, start, 0.11, 0.11, "triangle");
   });
 }
 
-function playToolFoley(
-  ctx: MinimalAudioContext,
-  cueId: "shuffle_cards" | "hint_sparkle" | "undo_pop",
-  now: number,
-): void {
+function playToolFoley(ctx: MinimalAudioContext, cueId: ToolCue, now: number): void {
   if (cueId === "shuffle_cards") {
     for (let i = 0; i < 5; i += 1) {
       const t = now + i * 0.036;
-      playFilteredNoise(ctx, t, 0.05, 950 + i * 280, 0.22);
-      playToneGlide(ctx, 440 + i * 85, 560 + i * 95, t, 0.065, 0.22, "triangle");
+      playFilteredNoise(ctx, t, 0.05, 950 + i * 280, 0.18);
+      playToneGlide(ctx, 440 + i * 85, 560 + i * 95, t, 0.065, 0.18, "triangle");
     }
-    playToneGlide(ctx, 783.99, 1046.5, now + 0.18, 0.22, 0.3, "sine");
+    playToneGlide(ctx, 783.99, 1046.5, now + 0.18, 0.22, 0.24, "sine");
     return;
   }
   if (cueId === "hint_sparkle") {
-    playToneGlide(ctx, 1046.5, 1054, now, 0.16, 0.3, "sine");
-    playToneGlide(ctx, 1318.5, 1326, now + 0.055, 0.18, 0.32, "sine");
-    playToneGlide(ctx, 1567.98, 1580, now + 0.11, 0.24, 0.34, "sine");
+    playToneGlide(ctx, 1046.5, 1054, now, 0.16, 0.24, "sine");
+    playToneGlide(ctx, 1318.5, 1326, now + 0.055, 0.18, 0.25, "sine");
+    playToneGlide(ctx, 1567.98, 1580, now + 0.11, 0.24, 0.27, "sine");
     return;
   }
-  playToneGlide(ctx, 760, 440, now, 0.12, 0.32, "sine");
-  playFilteredNoise(ctx, now, 0.05, 1300, 0.14);
+  playToneGlide(ctx, 760, 440, now, 0.12, 0.26, "sine");
+  playFilteredNoise(ctx, now, 0.05, 1300, 0.12);
+}
+
+function playThrillFoley(ctx: MinimalAudioContext, cueId: ThrillCue, now: number): void {
+  switch (cueId) {
+    case "coin_chime":
+      playFilteredNoise(ctx, now, 0.03, 3400, 0.14);
+      playToneGlide(ctx, 1318.5, 1325, now, 0.14, 0.26, "sine");
+      playToneGlide(ctx, 1760.0, 1772, now + 0.065, 0.28, 0.28, "sine");
+      playToneGlide(ctx, 2637.0, 2650, now + 0.065, 0.15, 0.12, "triangle");
+      return;
+    case "urgent_stamp":
+      playFilteredNoise(ctx, now, 0.055, 780, 0.24);
+      playToneGlide(ctx, 190, 72, now, 0.14, 0.3, "triangle");
+      playToneGlide(ctx, 1480, 1465, now + 0.075, 0.22, 0.24, "sine");
+      return;
+    case "heartbeat_warn":
+      playToneGlide(ctx, 118, 62, now, 0.11, 0.28, "sine");
+      playToneGlide(ctx, 108, 56, now + 0.14, 0.13, 0.25, "sine");
+      playFilteredNoise(ctx, now + 0.01, 0.02, 2400, 0.12);
+      return;
+    case "combo_cheer": {
+      const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+      notes.forEach((hz, idx) => {
+        playToneGlide(ctx, hz, hz * 1.01, now + idx * 0.045, 0.28, 0.25, "sine");
+      });
+      return;
+    }
+    case "boss_wave":
+      playFilteredNoise(ctx, now, 0.14, 1450, 0.2);
+      playToneGlide(ctx, 392.0, 523.25, now, 0.16, 0.26, "triangle");
+      playToneGlide(ctx, 523.25, 783.99, now + 0.13, 0.28, 0.28, "sine");
+      return;
+  }
 }
 
 function playVictoryChime(ctx: MinimalAudioContext, fullFanfare: boolean, now: number): void {
@@ -223,9 +252,32 @@ function playVictoryChime(ctx: MinimalAudioContext, fullFanfare: boolean, now: n
     : [523.25, 659.25, 783.99, 1046.5];
   const step = fullFanfare ? 0.08 : 0.072;
   notes.forEach((hz, idx) => {
-    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.38, 0.36, "sine");
-    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.32, 0.16, "triangle");
+    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.36, 0.28, "sine");
+    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.3, 0.13, "triangle");
   });
+}
+
+function isLandingCue(cueId: AudioCueId): cueId is LandingCue {
+  return (
+    cueId === "land_ceramic" ||
+    cueId === "land_soft" ||
+    cueId === "land_click" ||
+    cueId === "land_tin"
+  );
+}
+
+function isToolCue(cueId: AudioCueId): cueId is ToolCue {
+  return cueId === "shuffle_cards" || cueId === "hint_sparkle" || cueId === "undo_pop";
+}
+
+function isThrillCue(cueId: AudioCueId): cueId is ThrillCue {
+  return (
+    cueId === "coin_chime" ||
+    cueId === "urgent_stamp" ||
+    cueId === "heartbeat_warn" ||
+    cueId === "combo_cheer" ||
+    cueId === "boss_wave"
+  );
 }
 
 export function synthesizeFoleyCue(
@@ -240,67 +292,57 @@ export function synthesizeFoleyCue(
   const scaleIdx = Math.min(COMBO_SCALE_RATIOS.length - 1, Math.max(0, comboStep - 1));
   const pitch = COMBO_SCALE_RATIOS[scaleIdx] ?? 1.0;
 
-  if (
-    cueId === "land_ceramic" ||
-    cueId === "land_soft" ||
-    cueId === "land_click" ||
-    cueId === "land_tin"
-  ) {
+  if (isLandingCue(cueId)) {
     playLandingFoley(ctx, cueId, now);
     return;
   }
-  if (cueId === "shuffle_cards" || cueId === "hint_sparkle" || cueId === "undo_pop") {
+  if (isToolCue(cueId)) {
     playToolFoley(ctx, cueId, now);
     return;
   }
-  playEventFoley(ctx, cueId, now, pitch);
+  if (isThrillCue(cueId)) {
+    playThrillFoley(ctx, cueId, now);
+    return;
+  }
+  playBaseEventFoley(ctx, cueId, now, pitch);
 }
 
-function playEventFoley(
+function playBaseEventFoley(
   ctx: MinimalAudioContext,
-  cueId: Exclude<
-    AudioCueId,
-    | "land_ceramic"
-    | "land_soft"
-    | "land_click"
-    | "land_tin"
-    | "shuffle_cards"
-    | "hint_sparkle"
-    | "undo_pop"
-  >,
+  cueId: Exclude<AudioCueId, LandingCue | ToolCue | ThrillCue>,
   now: number,
   pitch: number,
 ): void {
   switch (cueId) {
     case "tap_float":
-      playFilteredNoise(ctx, now, 0.02, 2200, 0.16);
-      playToneGlide(ctx, 560, 840, now, 0.07, 0.32, "sine");
+      playFilteredNoise(ctx, now, 0.02, 2200, 0.13);
+      playToneGlide(ctx, 560, 840, now, 0.07, 0.25, "sine");
       return;
     case "blocked_wood":
-      playToneGlide(ctx, 260, 150, now, 0.095, 0.34, "triangle");
-      playToneGlide(ctx, 210, 125, now + 0.048, 0.095, 0.28, "triangle");
+      playToneGlide(ctx, 260, 150, now, 0.095, 0.26, "triangle");
+      playToneGlide(ctx, 210, 125, now + 0.048, 0.095, 0.22, "triangle");
       return;
     case "slide_cloth":
-      playFilteredNoise(ctx, now, 0.09, 1500, 0.18);
+      playFilteredNoise(ctx, now, 0.09, 1500, 0.14);
       return;
     case "match_drawer":
       playMatchComboChord(ctx, now, pitch);
       return;
     case "sticky_peel":
-      playFilteredNoise(ctx, now, 0.085, 2800, 0.24);
-      playToneGlide(ctx, 880, 1240, now + 0.018, 0.09, 0.24, "sine");
+      playFilteredNoise(ctx, now, 0.085, 2800, 0.2);
+      playToneGlide(ctx, 880, 1240, now + 0.018, 0.09, 0.2, "sine");
       return;
     case "cat_pat":
-      playToneGlide(ctx, 640, 920, now, 0.09, 0.3, "sine");
-      playFilteredNoise(ctx, now + 0.018, 0.045, 1350, 0.16);
+      playToneGlide(ctx, 640, 920, now, 0.09, 0.24, "sine");
+      playFilteredNoise(ctx, now + 0.018, 0.045, 1350, 0.13);
       return;
     case "cat_purr":
-      playToneGlide(ctx, 440, 659.25, now, 0.16, 0.3, "sine");
-      playToneGlide(ctx, 659.25, 880, now + 0.1, 0.2, 0.28, "sine");
+      playToneGlide(ctx, 440, 659.25, now, 0.16, 0.24, "sine");
+      playToneGlide(ctx, 659.25, 880, now + 0.1, 0.2, 0.22, "sine");
       return;
     case "box_warn":
-      playToneGlide(ctx, 280, 190, now, 0.1, 0.32, "triangle");
-      playToneGlide(ctx, 250, 170, now + 0.13, 0.11, 0.28, "triangle");
+      playToneGlide(ctx, 280, 190, now, 0.1, 0.26, "triangle");
+      playToneGlide(ctx, 250, 170, now + 0.13, 0.11, 0.22, "triangle");
       return;
     case "clock_tick":
       playVictoryChime(ctx, false, now);

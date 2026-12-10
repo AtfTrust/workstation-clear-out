@@ -18,11 +18,13 @@ export interface StageLayout {
   readonly topY: number;
   readonly topH: number;
   readonly topMaxRightX: number;
+  readonly subHudY: number;
   readonly deskAreaTop: number;
   readonly deskAreaBottom: number;
   readonly deskCellSize: number;
   readonly deskOriginX: number;
   readonly deskOriginY: number;
+  readonly trayCapacity: number;
   readonly trayX: number;
   readonly trayY: number;
   readonly trayW: number;
@@ -39,6 +41,7 @@ export function computeStageLayout(
   metrics: WindowMetrics,
   gridCols = 4,
   gridRows = 5,
+  trayCapacity = TRAY_CAPACITY,
 ): StageLayout {
   const winW = metrics.windowWidth;
   const winH = metrics.windowHeight;
@@ -47,42 +50,41 @@ export function computeStageLayout(
   const stageW = metrics.isDesktopWide ? Math.min(winW, Math.round(winH * (9 / 16))) : winW;
   const stageLeft = Math.round((winW - stageW) / 2);
 
-  const topY = Math.max(metrics.safeArea.top + 4, metrics.capsuleRect.top);
-  const topH = Math.max(44, metrics.capsuleRect.height);
+  const topY = Math.max(metrics.safeArea.top + 2, metrics.capsuleRect.top);
+  const topH = Math.max(40, metrics.capsuleRect.height);
   const topMaxRightX = metrics.isDesktopWide
-    ? stageLeft + stageW - 14
-    : Math.min(stageLeft + stageW - 14, metrics.capsuleRect.left - 10);
+    ? stageLeft + stageW - 12
+    : Math.min(stageLeft + stageW - 12, metrics.capsuleRect.left - 8);
 
-  const safeBottom = Math.min(winH - 10, metrics.safeArea.bottom);
+  const subHudY = topY + topH + 5;
+  const safeBottom = Math.min(winH - 8, metrics.safeArea.bottom);
   const toolBtnH = 48;
-  const toolGap = 10;
-  const toolBtnW = Math.min(106, Math.floor((stageW - 32 - toolGap * 2) / 3));
-  const toolBarY = safeBottom - toolBtnH - 4;
+  const toolGap = 6;
+  const toolBtnW = Math.min(74, Math.floor((stageW - 22 - toolGap * 4) / 5));
+  const toolBarY = safeBottom - toolBtnH - 2;
 
-  const trayH = 74;
-  const trayW = stageW - 24;
-  const trayX = stageLeft + 12;
-  const trayY = toolBarY - 12 - trayH;
+  const cap = Math.max(7, trayCapacity);
+  const trayH = 68;
+  const trayW = stageW - 18;
+  const trayX = stageLeft + 9;
+  const trayY = toolBarY - 10 - trayH;
 
-  const slotGap = 5;
-  const slotSize = Math.min(
-    48,
-    Math.floor((trayW - 20 - slotGap * (TRAY_CAPACITY - 1)) / TRAY_CAPACITY),
-  );
+  const slotGap = cap >= 8 ? 3.5 : 5;
+  const slotSize = Math.min(48, Math.floor((trayW - 16 - slotGap * (cap - 1)) / cap));
 
-  const deskAreaTop = topY + topH + 10;
-  const deskAreaBottom = trayY - 22;
-  const availW = stageW - 22;
-  const availH = Math.max(190, deskAreaBottom - deskAreaTop);
+  const deskAreaTop = subHudY + 28;
+  const deskAreaBottom = trayY - 14;
+  const availW = stageW - 14;
+  const availH = Math.max(210, deskAreaBottom - deskAreaTop);
 
   const maxCellW = Math.floor(availW / Math.max(3, gridCols));
-  const maxCellH = Math.floor((availH - 18) / Math.max(3, gridRows));
-  const deskCellSize = Math.max(44, Math.min(76, maxCellW, maxCellH));
+  const maxCellH = Math.floor((availH - 10) / Math.max(3, gridRows));
+  const deskCellSize = Math.max(46, Math.min(82, maxCellW, maxCellH));
 
   const gridPixelW = deskCellSize * gridCols;
   const gridPixelH = deskCellSize * gridRows;
   const deskOriginX = Math.round(stageLeft + (stageW - gridPixelW) / 2);
-  const deskOriginY = Math.round(deskAreaTop + (availH - gridPixelH) / 2 + 6);
+  const deskOriginY = Math.round(deskAreaTop + (availH - gridPixelH) / 2 + 4);
 
   return {
     winW,
@@ -93,11 +95,13 @@ export function computeStageLayout(
     topY,
     topH,
     topMaxRightX,
+    subHudY,
     deskAreaTop,
     deskAreaBottom,
     deskCellSize,
     deskOriginX,
     deskOriginY,
+    trayCapacity: cap,
     trayX,
     trayY,
     trayW,
@@ -126,11 +130,15 @@ export function getHalfGridCenter(
 export function getTraySlotCenter(
   layout: StageLayout,
   slotIndex: number,
+  trayCapacity = layout.trayCapacity,
 ): { readonly x: number; readonly y: number } {
-  const totalSlotsW = TRAY_CAPACITY * layout.slotSize + (TRAY_CAPACITY - 1) * layout.slotGap;
+  const cap = Math.max(7, trayCapacity);
+  const gap = cap >= 8 ? 3.5 : layout.slotGap;
+  const slotS = Math.min(48, Math.floor((layout.trayW - 16 - gap * (cap - 1)) / cap));
+  const totalSlotsW = cap * slotS + (cap - 1) * gap;
   const startX = layout.trayX + (layout.trayW - totalSlotsW) / 2;
   return {
-    x: startX + slotIndex * (layout.slotSize + layout.slotGap) + layout.slotSize / 2,
-    y: layout.trayY + layout.trayH / 2 + 2,
+    x: startX + slotIndex * (slotS + gap) + slotS / 2,
+    y: layout.trayY + layout.trayH / 2 + 1.5,
   };
 }

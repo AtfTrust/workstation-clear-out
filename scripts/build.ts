@@ -7,16 +7,16 @@ const APP_ID = process.env.WX_GAME_APP_ID ?? "wx93db284072175f5a";
 const REWARDED_AD_UNIT_ID = process.env.AD_UNIT_REWARDED_ID ?? "";
 const MINIFY_BUILD = process.env.WCO_NO_MINIFY !== "1";
 
-function copyImagesTo(targetImagesDir: string): void {
-  const srcImagesDir = path.resolve(process.cwd(), "assets/images");
-  fs.mkdirSync(targetImagesDir, { recursive: true });
+function copyAssetDir(srcDir: string, targetDir: string, exts: readonly string[]): void {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(targetDir, { recursive: true });
 
-  for (const existing of fs.readdirSync(targetImagesDir)) {
-    fs.unlinkSync(path.join(targetImagesDir, existing));
+  for (const existing of fs.readdirSync(targetDir)) {
+    fs.unlinkSync(path.join(targetDir, existing));
   }
-  for (const file of fs.readdirSync(srcImagesDir)) {
-    if (file.endsWith(".png") || file.endsWith(".jpg")) {
-      fs.copyFileSync(path.join(srcImagesDir, file), path.join(targetImagesDir, file));
+  for (const file of fs.readdirSync(srcDir)) {
+    if (exts.some((ext) => file.endsWith(ext))) {
+      fs.copyFileSync(path.join(srcDir, file), path.join(targetDir, file));
     }
   }
 }
@@ -39,7 +39,7 @@ function writeWeChatMetadata(wxDir: string): void {
   fs.writeFileSync(path.join(wxDir, "game.json"), `${JSON.stringify(gameJson, null, 2)}\n`);
 
   const projectConfig = {
-    description: "《工位清个空》手绘水彩风桌面叠层三消微信小游戏",
+    description: "《工位清个空》v3.0 准点下班大作战 · 手绘水彩风桌面叠层三消微信小游戏",
     packOptions: {
       ignore: [],
       include: [],
@@ -82,12 +82,17 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="工位清个空" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Noto+Sans+SC:wght@700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="preload" href="./fonts/wco-rounded.ttf?v=${bundleHash}" as="font" type="font/ttf" crossorigin />
   <link rel="manifest" href="./manifest.json?v=${bundleHash}" />
-  <title>工位清个空 · 百关桌面三消</title>
+  <title>工位清个空 · 准点下班大作战</title>
   <style>
+    @font-face {
+      font-family: "WcoRounded";
+      src: url("./fonts/wco-rounded.ttf?v=${bundleHash}") format("truetype");
+      font-weight: 400 900;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       color-scheme: light;
     }
@@ -109,7 +114,7 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
       touch-action: none;
       background: #3B281E;
       line-height: 1.5;
-      font-family: "M PLUS Rounded 1c", "ZCOOL KuaiLe", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+      font-family: "WcoRounded", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "PingFang SC", system-ui, sans-serif;
     }
     #stage-shell {
       width: 100%;
@@ -150,6 +155,8 @@ async function main(): Promise<void> {
   const root = process.cwd();
   const wxDir = path.join(root, "build/wechatgame");
   const webDir = path.join(root, "build/web");
+  const srcImages = path.join(root, "assets/images");
+  const srcFonts = path.join(root, "assets/fonts");
 
   fs.mkdirSync(wxDir, { recursive: true });
   fs.mkdirSync(webDir, { recursive: true });
@@ -168,7 +175,8 @@ async function main(): Promise<void> {
   });
 
   writeWeChatMetadata(wxDir);
-  copyImagesTo(path.join(wxDir, "images"));
+  copyAssetDir(srcImages, path.join(wxDir, "images"), [".png", ".jpg"]);
+  copyAssetDir(srcFonts, path.join(wxDir, "fonts"), [".ttf"]);
 
   const webAppOut = path.join(webDir, "app.js");
   await esbuild.build({
@@ -187,7 +195,8 @@ async function main(): Promise<void> {
     .digest("hex")
     .slice(0, 10);
   writeWebPreviewAssets(webDir, bundleHash);
-  copyImagesTo(path.join(webDir, "images"));
+  copyAssetDir(srcImages, path.join(webDir, "images"), [".png", ".jpg"]);
+  copyAssetDir(srcFonts, path.join(webDir, "fonts"), [".ttf"]);
 
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
   const webJsKb = (fs.statSync(webAppOut).size / 1024).toFixed(1);

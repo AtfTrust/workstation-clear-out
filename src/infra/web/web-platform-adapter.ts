@@ -1,4 +1,4 @@
-import type { AudioCueId, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
   SAVE_SLOT_A_KEY,
@@ -43,7 +43,6 @@ interface BrowserGlobalLike {
   matchMedia?(query: string): { readonly matches: boolean };
 }
 
-// 1-sample silent PCM WAV to unlock iOS Safari hardware silent-switch WebAudio channel
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
@@ -69,6 +68,7 @@ export class WebPlatformAdapter implements IPlatformAdapter {
   private audioUnlocked = false;
   private htmlAudioPrimed = false;
   private lastDucked = false;
+  private lastMood: BgmMood = "calm";
   private readonly bgm = new CozyBgmSequencer();
   private cachedSave: SaveV2 | null = null;
   private lastVibrateMs = -1000;
@@ -209,7 +209,7 @@ export class WebPlatformAdapter implements IPlatformAdapter {
         if (res && typeof res.then === "function") {
           res
             .then(() => {
-              this.pumpBgm(this.lastDucked);
+              this.pumpBgm(this.lastDucked, this.lastMood);
             })
             .catch(() => {});
         }
@@ -217,15 +217,16 @@ export class WebPlatformAdapter implements IPlatformAdapter {
         // Ignore gesture unlock error
       }
     }
-    this.pumpBgm(this.lastDucked);
+    this.pumpBgm(this.lastDucked, this.lastMood);
   }
 
-  public pumpBgm(ducked: boolean): void {
+  public pumpBgm(ducked: boolean, mood: BgmMood = "calm"): void {
     this.lastDucked = ducked;
+    this.lastMood = mood;
     if (!this.audioUnlocked) return;
     const save = this.loadSave();
     const ctx = save.bgmEnabled ? this.ensureAudioContext() : this.audioCtx;
-    this.bgm.pump(ctx, save.bgmEnabled, ducked);
+    this.bgm.pump(ctx, save.bgmEnabled, ducked, mood);
   }
 
   public playCue(cueId: AudioCueId, comboStep = 0): void {

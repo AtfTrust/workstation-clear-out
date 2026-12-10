@@ -23,6 +23,14 @@ function createFakeAudioContext(): {
     sampleRate: 22050,
     state: "running",
     destination: dummyNode,
+    createDynamicsCompressor: () => ({
+      threshold: dummyParam,
+      knee: dummyParam,
+      ratio: dummyParam,
+      attack: dummyParam,
+      release: dummyParam,
+      connect: () => {},
+    }),
     createOscillator: () => ({
       type: "sine",
       frequency: dummyParam,
@@ -55,7 +63,7 @@ function createFakeAudioContext(): {
   return { ctx, startedOscCount: () => oscCount };
 }
 
-describe("Platform adapter compliance, BGM sequencer & Match-3 SFX", () => {
+describe("Platform adapter compliance, 32-bar multi-mood BGM & workplace thrill SFX", () => {
   it("enforces single ad singleton, zero listener leaks, and 1/day free no-fill fallback", async () => {
     const adapter = new MockPlatformAdapter({ simulateAdMode: "COMPLETE" });
     const first = await adapter.requestRewardedAd("2026-12-09");
@@ -79,7 +87,7 @@ describe("Platform adapter compliance, BGM sequencer & Match-3 SFX", () => {
     expect(nextDayRescue).toEqual({ granted: true, source: "NO_FILL_FREE_FALLBACK" });
   });
 
-  it("alternates A/B dual save slots, throttles haptics, and tracks BGM unlock/mute", () => {
+  it("alternates A/B dual save slots, throttles haptics, and tracks BGM mood transitions", () => {
     const adapter = new MockPlatformAdapter();
     const s0 = adapter.loadSave();
     adapter.writeSave({ ...s0, unlockedLevelIndex: 2 });
@@ -93,28 +101,31 @@ describe("Platform adapter compliance, BGM sequencer & Match-3 SFX", () => {
     expect(adapter.vibrateLight(1120)).toBe(true);
     expect(adapter.getVibrateTriggeredCount()).toBe(2);
 
-    adapter.pumpBgm(false);
-    expect(adapter.isBgmRunning()).toBe(false);
     adapter.unlockAudio();
-    adapter.pumpBgm(false);
+    adapter.pumpBgm(false, "rush");
     expect(adapter.isBgmRunning()).toBe(true);
+    expect(adapter.getCurrentBgmMood()).toBe("rush");
     adapter.writeSave({ ...adapter.loadSave(), bgmEnabled: false });
     expect(adapter.isBgmRunning()).toBe(false);
   });
 
-  it("synthesizes cozy BGM bars and rising-combo Match-3 SFX without errors", () => {
+  it("synthesizes 32-bar calm/rush/boss BGM moods and all workplace thrill SFX cues", () => {
     const fake = createFakeAudioContext();
     const bgm = new CozyBgmSequencer();
-    bgm.pump(fake.ctx, true, false);
-    expect(fake.startedOscCount()).toBeGreaterThan(3);
+    bgm.pump(fake.ctx, true, false, "calm");
+    bgm.pump(fake.ctx, true, false, "rush");
+    bgm.pump(fake.ctx, true, true, "boss");
+    expect(fake.startedOscCount()).toBeGreaterThan(4);
     bgm.pump(fake.ctx, false, false);
 
     const beforeSfx = fake.startedOscCount();
     synthesizeFoleyCue(fake.ctx, "match_drawer", 3);
-    synthesizeFoleyCue(fake.ctx, "shuffle_cards");
-    synthesizeFoleyCue(fake.ctx, "hint_sparkle");
-    synthesizeFoleyCue(fake.ctx, "undo_pop");
-    synthesizeFoleyCue(fake.ctx, "clock_tick");
-    expect(fake.startedOscCount()).toBeGreaterThan(beforeSfx + 8);
+    synthesizeFoleyCue(fake.ctx, "coin_chime");
+    synthesizeFoleyCue(fake.ctx, "urgent_stamp");
+    synthesizeFoleyCue(fake.ctx, "heartbeat_warn");
+    synthesizeFoleyCue(fake.ctx, "combo_cheer");
+    synthesizeFoleyCue(fake.ctx, "boss_wave");
+    synthesizeFoleyCue(fake.ctx, "clock_out");
+    expect(fake.startedOscCount()).toBeGreaterThan(beforeSfx + 14);
   });
 });

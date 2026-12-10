@@ -1,8 +1,8 @@
 {
   "name": "workstation-clear-out",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "《工位清个空》—— 推一下 · 凑三个 · 下班（手绘动漫风单层桌面收纳微信小游戏）",
+  "description": "《工位清个空》v3.0 准点下班大作战 —— 手绘水彩风职场主题叠层三消微信小游戏",
   "type": "module",
   "engines": {
     "node": ">=22.0.0",
@@ -16,7 +16,9 @@
     "schema:validate": "tsx scripts/validate-schemas.ts",
     "copy:lint": "tsx scripts/copy-lint.ts",
     "test:unit": "vitest run --coverage",
+    "levels:craft": "tsx scripts/craft-levels.ts",
     "verify:levels": "tsx scripts/verify-levels.ts",
+    "font:subset": "tsx scripts/subset-font.ts",
     "build:wx": "tsx scripts/build.ts",
     "check:bundle-budget": "tsx scripts/check-bundle-budget.ts",
     "publish:preview": "bash scripts/publish-ios-trial.sh preview",

@@ -1,6 +1,8 @@
-import type { CopyCatalog, DeskItem } from "../configs/types";
-import type { StageProgressInfo } from "../core/meta";
-import type { SessionState } from "../core/session-reducer";
+import type { CopyCatalog, DeskItem, PropInventory, PropKind } from "../configs/types";
+import { type StageProgressInfo, computeWorkClockStatus } from "../core/meta";
+import { extractMagnetTriplet } from "../core/rules";
+import { type SessionState, getEffectiveTrayCapacity } from "../core/session-reducer";
+import { EXPANDED_TRAY_CAPACITY } from "../core/tray/tray-machine";
 import type { ArtRegistry } from "../render/assets";
 import {
   drawDeskItemTile,
@@ -33,6 +35,11 @@ export interface PlaySceneRenderParams {
   readonly stageInfo: StageProgressInfo;
   readonly isDaily: boolean;
   readonly audioActive: boolean;
+  readonly walletCoins: number;
+  readonly inventory: PropInventory;
+  readonly pendingPurchaseProp: PropKind | null;
+  readonly controlsLocked: boolean;
+  readonly idleMs: number;
   readonly copy: CopyCatalog;
   readonly pressedItemId: string | null;
   readonly hintedIds: ReadonlySet<string>;
@@ -41,6 +48,8 @@ export interface PlaySceneRenderParams {
   readonly shuffleProgress: number;
   readonly comboStreak: number;
   readonly comboRemainRatio: number;
+  readonly cheerBannerText: string;
+  readonly cheerRemainRatio: number;
   readonly flights: readonly FlyingItemTween[];
   readonly peels: readonly StickyPeelTween[];
   readonly bursts: readonly MatchBurstTween[];
@@ -67,32 +76,30 @@ function resolveUncoverProgress(
   return Math.max(0, Math.min(1, (nowMs - started) / UNCOVER_POP_DURATION_MS));
 }
 
-function drawItemsAtLayer(
+function paintSingleBoardTile(
   p: PlaySceneRenderParams,
-  sortedItems: readonly DeskItem[],
-  layer: number,
+  item: DeskItem,
+  maxLayer: number,
   activeBump: BlockedBumpTween | null,
   blockerItemSet: ReadonlySet<string>,
 ): void {
-  const maxLayer = Math.max(0, p.session.desk.maxLayer);
-  for (const item of sortedItems) {
-    if (item.layer !== layer) continue;
-    const isFloating = p.session.floatingIds.has(item.id);
-    drawDeskItemTile(p.ctx, p.art, p.layout, item, {
-      isFloating,
-      isPressed: p.pressedItemId === item.id,
-      isHighlightedBlocker: blockerItemSet.has(item.id),
-      isHinted: p.hintedIds.has(item.id),
-      maxLayer,
-      uncoverPopProgress: isFloating
-        ? resolveUncoverProgress(p.uncoverStartById, item.id, p.nowMs)
-        : 1,
-      bump: activeBump,
-      shuffleProgress: p.shuffleProgress,
-      nowMs: p.nowMs,
-      reducedMotion: p.reducedMotion,
-    });
+  const isFloating = p.session.floatingIds.has(item.id);
+  drawDeskItemTile(p.ctx, p.art, p.layout, item, {
+    isFloating,
+    isPressed: !p.controlsLocked && p.pressedItemId === item.id,
+    isHighlightedBlocker: blockerItemSet.has(item.id),
+    isHinted: !p.controlsLocked && p.hintedIds.has(item.id),
+    maxLayer,
+    uncoverPopProgress: isFloating
+      ? resolveUncoverProgress(p.uncoverStartById, item.id, p.nowMs)
+      : 1,
+    bump: activeBump,
+    shuffleProgress: p.shuffleProgress,
+    nowMs: p.nowMs,
+    reducedMotion: p.reducedMotion,
+  });
 
+  if (!p.controlsLocked) {
     const pt = getHalfGridCenter(p.layout, item.hx, item.hy, item.layer);
     const hitSize = isFloating ? p.layout.deskCellSize - 2 : p.layout.deskCellSize - 10;
     p.hitRegions.push({
@@ -102,6 +109,21 @@ function drawItemsAtLayer(
       w: hitSize,
       h: hitSize,
     });
+  }
+}
+
+function drawItemsAtLayer(
+  p: PlaySceneRenderParams,
+  sortedItems: readonly DeskItem[],
+  layer: number,
+  activeBump: BlockedBumpTween | null,
+  blockerItemSet: ReadonlySet<string>,
+): void {
+  const maxLayer = Math.max(0, p.session.desk.maxLayer);
+  for (const item of sortedItems) {
+    if (item.layer === layer) {
+      paintSingleBoardTile(p, item, maxLayer, activeBump, blockerItemSet);
+    }
   }
 }
 
@@ -142,49 +164,94 @@ function drawLayeredBoardEntities(p: PlaySceneRenderParams): void {
 
 export function renderPlayDeskScene(p: PlaySceneRenderParams): void {
   drawDeskStageBackground(p.ctx, p.art, p.layout);
+  const clock = computeWorkClockStatus(p.session.elapsedMs, p.session.config.parTimeSec ?? 120);
+
   drawTopStageHud(
     p.ctx,
     p.layout,
-    p.stageInfo,
-    p.isDaily,
-    p.session.clearedTriplets * 3,
-    p.session.totalItems,
-    p.audioActive,
+    {
+      stageInfo: p.stageInfo,
+      isDaily: p.isDaily,
+      clearedItems: p.session.clearedTriplets * 3,
+      totalItems: p.session.totalItems,
+      waveNumber: p.session.waveIndex + 1,
+      totalWaves: p.session.totalWaves,
+      clock,
+      walletCoins: p.walletCoins,
+      sessionCoins: p.session.earnedCoins,
+      audioActive: p.audioActive,
+      controlsLocked: p.controlsLocked,
+      nowMs: p.nowMs,
+    },
     p.hitRegions,
   );
 
   drawLayeredBoardEntities(p);
 
-  drawLiveComboBanner(p.ctx, p.layout, p.comboStreak, p.comboRemainRatio);
-
-  const inFlightIds = new Set(p.flights.map((f) => f.itemId));
-  drawCardboardOrganizerBox(
+  drawLiveComboBanner(
     p.ctx,
-    p.art,
     p.layout,
-    p.session.tray,
-    inFlightIds,
-    p.boxJumpOffset,
-    p.nowMs,
-    p.reducedMotion,
+    p.comboStreak,
+    p.comboRemainRatio,
+    p.cheerBannerText,
+    p.cheerRemainRatio,
   );
+
+  const hasBoardCat = p.session.desk.obstacles.some(
+    (o) => o.kind === "sleeping_cat" && o.remainingZzz > 0,
+  );
+  const inFlightIds = new Set(p.flights.map((f) => f.itemId));
+  drawCardboardOrganizerBox(p.ctx, p.art, p.layout, {
+    slots: p.session.tray,
+    trayCapacity: p.session.trayCapacity,
+    sealedSlots: p.session.sealedSlots,
+    sealStepsRemaining: p.session.sealStepsRemaining,
+    hasBoardCat,
+    inFlightItemIds: inFlightIds,
+    boxJumpOffset: p.boxJumpOffset,
+    cheerBannerText: p.cheerBannerText,
+    cheerRemainRatio: p.cheerRemainRatio,
+    nowMs: p.nowMs,
+    reducedMotion: p.reducedMotion,
+  });
+
+  const effCap = getEffectiveTrayCapacity(p.session);
+  const trayDanger = p.session.tray.length >= effCap - 2;
+  const idleStuck = p.idleMs >= 5000 && p.session.desk.items.length > 0;
+  const crisisReason = trayDanger
+    ? "盒快满了！可用道具救急"
+    : idleStuck
+      ? "卡住了？试试凑三或洗牌"
+      : "";
+  const canMagnet =
+    p.session.desk.items.length > 0 &&
+    extractMagnetTriplet(p.session.desk, p.session.tray, p.session.floatingIds) !== null;
 
   drawMatchActionToolbar(
     p.ctx,
     p.layout,
     {
       copy: p.copy,
-      freeUndos: p.session.freeUndosRemaining,
-      freeShuffles: p.session.freeShufflesRemaining,
+      inventory: p.inventory,
+      coins: p.walletCoins,
       adProtected: p.session.config.adProtected,
       canUndo: p.session.history.length > 0,
       canShuffle: p.session.desk.items.length > 1,
+      canMagnet,
+      canExpand: p.session.trayCapacity < EXPANDED_TRAY_CAPACITY,
+      crisisActive: trayDanger || idleStuck,
+      crisisReason,
+      pendingPurchaseProp: p.pendingPurchaseProp,
+      controlsLocked: p.controlsLocked,
       undoFlutterOffset: p.undoFlutterOffset,
+      nowMs: p.nowMs,
+      reducedMotion: p.reducedMotion,
     },
+    p.session.trayCapacity,
     p.hitRegions,
   );
 
   drawPeelingStickiesLayer(p.ctx, p.peels, p.nowMs, p.reducedMotion);
   drawFlyingItemsLayer(p.ctx, p.art, p.layout, p.flights, p.nowMs, p.reducedMotion);
-  drawMatchBurstsLayer(p.ctx, p.art ? p.bursts : p.bursts, p.nowMs, p.reducedMotion);
+  drawMatchBurstsLayer(p.ctx, p.bursts, p.nowMs, p.reducedMotion);
 }

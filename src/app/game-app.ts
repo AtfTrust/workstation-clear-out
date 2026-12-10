@@ -1,37 +1,19 @@
 import type {
   AsciiLevelConfig,
-  ChapterId,
   CopyCatalog,
-  DeskItem,
   ItemId,
+  PropKind,
   SaveV2,
   TrinketConfig,
 } from "../configs/types";
-import { generateDailyDesk } from "../core/daily";
-import {
-  applyLevelVictoryToSave,
-  claimTrinketChoice,
-  getStageProgressForIndex,
-  movePlacedTrinket,
-} from "../core/meta";
-import { findSmartHintItemIds } from "../core/rules";
-import {
-  type SessionEvent,
-  type SessionState,
-  createInitialSession,
-  reduceSession,
-  replayActionLog,
-} from "../core/session-reducer";
+import { countAllWaveItems } from "../core/level-parser";
+import { claimTrinketChoice, computeWorkClockStatus, getStageProgressForIndex } from "../core/meta";
+import { type SessionState, reduceSession } from "../core/session-reducer";
+import { TRAY_CAPACITY } from "../core/tray/tray-machine";
 import type { IPlatformAdapter } from "../infra/interfaces/platform-adapter";
 import type { ArtRegistry } from "../render/assets";
 import { drawWorkstationHomeScene } from "../render/home-painter";
-import {
-  type HitRegion,
-  type StageLayout,
-  computeStageLayout,
-  getHalfGridCenter,
-  getTraySlotCenter,
-} from "../render/layout";
+import { type HitRegion, type StageLayout, computeStageLayout } from "../render/layout";
 import {
   drawBoxFullOverlay,
   drawClockOutTrinketOverlay,
@@ -39,25 +21,22 @@ import {
   drawStageClearOverlay,
 } from "../render/overlay-painter";
 import { drawStageMapOverlay } from "../render/stage-map-painter";
-import type {
-  BlockedBumpTween,
-  FlyingItemTween,
-  MatchBurstTween,
-  StickyPeelTween,
-} from "../render/tween";
 import { ANIME_PALETTE, FONT_SIZES, drawRoundedRect, drawSoftText } from "../render/typography";
 import { CheatsheetController } from "./cheatsheet-controller";
+import { HomeController } from "./home-controller";
+import { type ActiveOverlay, OverlayStack } from "./overlay-stack";
+import {
+  CHEER_BANNER_DURATION_MS,
+  COIN_REWIND_PRICE,
+  COMBO_BANNER_DURATION_MS,
+  type PlayClearModalOutcome,
+  PlayController,
+} from "./play-controller";
 import { renderPlayDeskScene } from "./play-scene-renderer";
 import { TutorialDirector } from "./tutorial-director";
 
 export type AppScene = "HOME" | "PLAY";
-export type ActiveOverlay =
-  | "NONE"
-  | "PAUSE"
-  | "BOX_FULL"
-  | "STAGE_CLEAR"
-  | "CLOCK_OUT"
-  | "STAGE_MAP";
+export type { ActiveOverlay } from "./overlay-stack";
 
 export interface GameAppDeps {
   readonly platform: IPlatformAdapter;
@@ -68,16 +47,12 @@ export interface GameAppDeps {
   readonly getTodayIsoDate?: () => string;
 }
 
-const COMBO_BANNER_DURATION_MS = 4500;
-
-function isTileToken(tok: string): boolean {
-  return Boolean(tok) && tok !== "." && tok !== "#" && tok !== "@" && !tok.startsWith("Z");
-}
-
-function countConfigTiles(cfg: AsciiLevelConfig): number {
-  const allTokens = cfg.layers.flat().flatMap((line) => line.trim().split(/\s+/));
-  return allTokens.filter(isTileToken).length;
-}
+const TOGGLE_SETTING_FIELDS = {
+  TOGGLE_BGM: "bgmEnabled",
+  TOGGLE_SOUND: "soundEnabled",
+  TOGGLE_VIBRATE: "vibrationEnabled",
+  TOGGLE_MOTION: "reducedMotion",
+} as const;
 
 export class GameApp {
   private readonly platform: IPlatformAdapter;
@@ -88,38 +63,17 @@ export class GameApp {
   private readonly getTodayIso: () => string;
   private readonly tutorial = new TutorialDirector();
   private readonly cheatsheet = new CheatsheetController();
+  private readonly overlays = new OverlayStack();
+  private readonly home: HomeController;
+  private readonly play: PlayController;
   private readonly tileCountByLevelId = new Map<string, number>();
 
   private save: SaveV2;
-  private selectedHomeStageIdx: number;
-  private stageMapChapter: ChapterId = 1;
   private scene: AppScene = "HOME";
-  private overlay: ActiveOverlay = "NONE";
-  private session: SessionState;
-  private activeDailyDate: string | null = null;
-  private dailyOptimalSteps = 54;
   private layout: StageLayout;
   private hitRegions: HitRegion[] = [];
-
-  private flights: FlyingItemTween[] = [];
-  private peels: StickyPeelTween[] = [];
-  private bursts: MatchBurstTween[] = [];
-  private uncoverStartById = new Map<string, number>();
-  private bump: BlockedBumpTween | null = null;
-  private hintedIds: ReadonlySet<string> = new Set();
-  private hintUntilMs = 0;
-  private shuffleAnimStartMs = 0;
-  private boxJumpUntilMs = 0;
-  private comboBannerUntilMs = 0;
-  private comboBannerStreak = 0;
-
   private pressedItemId: string | null = null;
   private pressStartPt: { x: number; y: number } = { x: 0, y: 0 };
-  private draggingTrinketId: ItemId | null = null;
-  private trinketDragMoved = false;
-  private selectedTrinketId: ItemId | null = null;
-  private catPettedUntilMs = 0;
-
   private toastText = "";
   private toastUntilMs = 0;
   private saveFlushDueMs = 0;
@@ -134,21 +88,21 @@ export class GameApp {
     this.getTodayIso = deps.getTodayIsoDate ?? (() => new Date().toISOString().slice(0, 10));
 
     for (const lvl of deps.levels) {
-      this.tileCountByLevelId.set(lvl.id, countConfigTiles(lvl));
+      this.tileCountByLevelId.set(lvl.id, countAllWaveItems(lvl));
     }
 
     this.save = this.platform.loadSave();
-    this.selectedHomeStageIdx = Math.min(deps.levels.length - 1, this.save.unlockedLevelIndex);
-    this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
+    this.home = new HomeController(deps.levels.length, this.save.unlockedLevelIndex);
     const firstLevel = this.levels[0];
     if (!firstLevel) {
       throw new Error("GameApp requires at least 1 level");
     }
-    this.session = createInitialSession(firstLevel, this.save.cumulativeActiveMs);
+    this.play = new PlayController(firstLevel, this.save.cumulativeActiveMs);
     this.layout = computeStageLayout(
       this.platform.getWindowMetrics(),
       firstLevel.cols,
       firstLevel.rows,
+      TRAY_CAPACITY,
     );
     this.bootstrapInitialRoute(Date.now());
   }
@@ -156,10 +110,20 @@ export class GameApp {
   private bootstrapInitialRoute(nowMs: number): void {
     if (this.save.pendingTrinketChoices.length > 0) {
       this.scene = "HOME";
-      this.overlay = "CLOCK_OUT";
+      this.overlays.replaceAll("CLOCK_OUT");
       return;
     }
-    if (this.tryRestoreActiveSession(nowMs)) {
+    const restored = this.play.tryRestore(
+      this.save.activeSession,
+      this.levels,
+      this.save.cumulativeActiveMs,
+      nowMs,
+    );
+    if (restored !== "NONE") {
+      this.scene = "PLAY";
+      this.overlays.replaceAll(restored === "BOX_FULL" ? "BOX_FULL" : "NONE");
+      this.tutorial.resetForLevel(nowMs);
+      this.refreshLayout();
       return;
     }
     if (!this.save.tutorialCompleted && this.save.unlockedLevelIndex === 0) {
@@ -167,43 +131,14 @@ export class GameApp {
       return;
     }
     this.scene = "HOME";
-    this.overlay = "NONE";
-  }
-
-  private tryRestoreActiveSession(nowMs: number): boolean {
-    const rec = this.save.activeSession;
-    if (!rec || rec.actionLog.length === 0) return false;
-
-    if (rec.dailyDate) {
-      const daily = generateDailyDesk(rec.dailyDate);
-      this.activeDailyDate = rec.dailyDate;
-      this.dailyOptimalSteps = daily.optimalSteps;
-      this.session = replayActionLog(daily.config, rec.actionLog, this.save.cumulativeActiveMs);
-    } else {
-      const cfg = this.levels.find((l) => l.id === rec.levelId);
-      if (!cfg) {
-        this.save = { ...this.save, activeSession: null };
-        this.platform.writeSave(this.save);
-        return false;
-      }
-      this.activeDailyDate = null;
-      this.session = replayActionLog(cfg, rec.actionLog, this.save.cumulativeActiveMs);
-    }
-
-    if (this.session.phase === "CLEARED" || this.session.stepCount === 0) {
-      return false;
-    }
-    this.scene = "PLAY";
-    this.overlay = this.session.phase === "BOX_FULL" ? "BOX_FULL" : "NONE";
-    this.tutorial.resetForLevel(nowMs);
-    this.refreshLayout();
-    return true;
+    this.overlays.clear();
   }
 
   public refreshLayout(): void {
-    const cols = this.scene === "PLAY" ? this.session.desk.cols : 4;
-    const rows = this.scene === "PLAY" ? this.session.desk.rows : 5;
-    this.layout = computeStageLayout(this.platform.getWindowMetrics(), cols, rows);
+    const cols = this.scene === "PLAY" ? this.play.session.desk.cols : 4;
+    const rows = this.scene === "PLAY" ? this.play.session.desk.rows : 5;
+    const cap = this.scene === "PLAY" ? this.play.session.trayCapacity : TRAY_CAPACITY;
+    this.layout = computeStageLayout(this.platform.getWindowMetrics(), cols, rows, cap);
   }
 
   public getLayout(): StageLayout {
@@ -215,24 +150,30 @@ export class GameApp {
   }
 
   public getOverlay(): ActiveOverlay {
-    return this.overlay;
+    return this.overlays.top();
+  }
+
+  public getOverlayStack(): readonly string[] {
+    return this.overlays.snapshot();
   }
 
   public getSession(): SessionState {
-    return this.session;
+    return this.play.session;
+  }
+
+  public getSave(): SaveV2 {
+    return this.save;
   }
 
   public startCampaignLevel(levelIdx: number, nowMs: number): void {
     const clamped = Math.max(0, Math.min(this.levels.length - 1, levelIdx));
     const cfg = this.levels[clamped];
     if (!cfg) return;
-    this.selectedHomeStageIdx = clamped;
-    this.stageMapChapter = cfg.chapter;
-    this.activeDailyDate = null;
-    this.session = createInitialSession(cfg, this.save.cumulativeActiveMs);
+    this.home.syncStageAndChapter(clamped, this.levels.length);
+    this.play.startCampaign(cfg, this.save.cumulativeActiveMs, nowMs);
     this.scene = "PLAY";
-    this.overlay = "NONE";
-    this.clearVisualQueues();
+    this.overlays.clear();
+    this.cheatsheet.close();
     this.tutorial.resetForLevel(nowMs);
     this.refreshLayout();
     this.persistActiveSessionImmediate();
@@ -241,13 +182,10 @@ export class GameApp {
 
   public startDailyDesk(nowMs: number): void {
     const today = this.getTodayIso();
-    const daily = generateDailyDesk(today);
-    this.activeDailyDate = today;
-    this.dailyOptimalSteps = daily.optimalSteps;
-    this.session = createInitialSession(daily.config, this.save.cumulativeActiveMs);
+    this.play.startDaily(today, this.save.cumulativeActiveMs, nowMs);
     this.scene = "PLAY";
-    this.overlay = "NONE";
-    this.clearVisualQueues();
+    this.overlays.clear();
+    this.cheatsheet.close();
     this.tutorial.resetForLevel(nowMs);
     this.refreshLayout();
     this.persistActiveSessionImmediate();
@@ -256,51 +194,35 @@ export class GameApp {
 
   public openCheatsheet(nowMs: number): void {
     this.cheatsheet.open(nowMs);
-  }
-
-  private clearVisualQueues(): void {
-    this.flights = [];
-    this.peels = [];
-    this.bursts = [];
-    this.uncoverStartById.clear();
-    this.bump = null;
-    this.hintedIds = new Set();
-    this.hintUntilMs = 0;
-    this.shuffleAnimStartMs = 0;
-    this.comboBannerUntilMs = 0;
-    this.comboBannerStreak = 0;
+    this.overlays.push("CHEATSHEET");
   }
 
   public tick(nowMs: number): void {
     const dt = this.lastTickMs > 0 ? Math.min(100, nowMs - this.lastTickMs) : 16;
     this.lastTickMs = nowMs;
-    this.flushPendingSaveIfDue(nowMs);
+    if (this.saveFlushDueMs > 0 && nowMs >= this.saveFlushDueMs) {
+      this.saveFlushDueMs = 0;
+      this.platform.writeSave(this.save);
+    }
 
-    const duckBgm = this.overlay !== "NONE" || this.cheatsheet.isOpen();
-    this.platform.pumpBgm(duckBgm);
+    const topOverlay = this.overlays.top();
+    const mood = this.scene === "PLAY" ? this.play.resolveBgmMood() : "calm";
+    this.platform.pumpBgm(topOverlay !== "NONE", mood);
 
-    if (this.cheatsheet.isOpen()) {
+    if (topOverlay === "CHEATSHEET") {
       this.cheatsheet.tick(nowMs, this.platform);
       return;
     }
 
-    this.flights = this.flights.filter((f) => nowMs - f.startMs < f.durationMs);
-    this.peels = this.peels.filter((p) => nowMs - p.startMs < p.durationMs);
-    this.bursts = this.bursts.filter((b) => nowMs - b.startMs < b.durationMs);
-    if (this.hintUntilMs > 0 && nowMs >= this.hintUntilMs) {
-      this.hintedIds = new Set();
-      this.hintUntilMs = 0;
-    }
-
-    if (this.scene === "PLAY" && this.overlay === "NONE") {
-      this.session = reduceSession(this.session, { type: "TICK_ELAPSED", deltaMs: dt }).state;
-    }
+    const activelyPlaying =
+      this.scene === "PLAY" && topOverlay === "NONE" && this.play.session.phase === "PLAYING";
+    this.play.tick(dt, nowMs, activelyPlaying, this.platform);
   }
 
-  private flushPendingSaveIfDue(nowMs: number): void {
-    if (this.saveFlushDueMs > 0 && nowMs >= this.saveFlushDueMs) {
-      this.saveFlushDueMs = 0;
-      this.platform.writeSave(this.save);
+  private handleCheatsheetPointerDown(hit: HitRegion | null, nowMs: number): void {
+    if (!hit) return;
+    if (this.cheatsheet.handleAction(hit.id, nowMs, this.platform) && !this.cheatsheet.isOpen()) {
+      this.overlays.remove("CHEATSHEET");
     }
   }
 
@@ -308,80 +230,71 @@ export class GameApp {
     this.platform.unlockAudio();
     this.pressStartPt = { x, y };
     const hit = this.findHitRegion(x, y);
+    const topOverlay = this.overlays.top();
 
-    if (this.cheatsheet.isOpen()) {
-      if (hit) this.cheatsheet.handleAction(hit.id, nowMs, this.platform);
+    if (topOverlay === "CHEATSHEET") {
+      this.handleCheatsheetPointerDown(hit, nowMs);
       return;
     }
-    if (hit?.id.startsWith("TRINKET_") && this.overlay === "NONE") {
-      this.draggingTrinketId = hit.id.replace("TRINKET_", "") as ItemId;
-      this.trinketDragMoved = false;
-      return;
-    }
-    if (this.scene === "PLAY" && this.overlay === "NONE" && hit?.id.startsWith("TILE_")) {
+    if (topOverlay !== "NONE" || !hit) return;
+
+    if (hit.id.startsWith("TRINKET_")) {
+      this.home.beginTrinketDrag(hit.id.replace("TRINKET_", "") as ItemId);
+    } else if (this.scene === "PLAY" && hit.id.startsWith("TILE_")) {
       this.pressedItemId = hit.id.slice(5);
       this.platform.vibrateLight(nowMs);
     }
   }
 
   public handlePointerMove(x: number, y: number): void {
-    if (this.draggingTrinketId) {
-      const dist = Math.hypot(x - this.pressStartPt.x, y - this.pressStartPt.y);
-      if (dist > 6) {
-        this.trinketDragMoved = true;
-        const xRatio = (x - this.layout.stageLeft) / Math.max(1, this.layout.stageW);
-        const yRatio = y / Math.max(1, this.layout.winH);
-        this.save = movePlacedTrinket(this.save, this.draggingTrinketId, xRatio, yRatio);
-      }
+    if (this.home.draggingTrinketId) {
+      this.save = this.home.moveTrinketDrag(this.save, this.layout, this.pressStartPt, x, y);
       return;
     }
-    if (this.pressedItemId) {
-      const dist = Math.hypot(x - this.pressStartPt.x, y - this.pressStartPt.y);
-      if (dist > 28) {
-        this.pressedItemId = null;
-      }
+    if (this.pressedItemId && Math.hypot(x - this.pressStartPt.x, y - this.pressStartPt.y) > 28) {
+      this.pressedItemId = null;
     }
-  }
-
-  private completeTrinketPointerUp(id: ItemId): void {
-    if (this.trinketDragMoved) {
-      this.platform.writeSave(this.save);
-      return;
-    }
-    this.selectedTrinketId = this.selectedTrinketId === id ? null : id;
-    const meta = this.trinkets.find((t) => t.id === id);
-    this.platform.playCue(meta?.foleyCue ?? "tap_float");
   }
 
   public handlePointerUp(x: number, y: number, nowMs: number): void {
     this.platform.unlockAudio();
-    if (this.cheatsheet.isOpen()) return;
+    if (this.overlays.top() === "CHEATSHEET") return;
 
-    if (this.draggingTrinketId) {
-      const id = this.draggingTrinketId;
-      this.draggingTrinketId = null;
-      this.completeTrinketPointerUp(id);
+    if (this.home.draggingTrinketId) {
+      this.home.finishTrinketPointerUp(this.save, this.trinkets, this.platform);
       return;
     }
     if (this.pressedItemId) {
       const targetId = this.pressedItemId;
       this.pressedItemId = null;
       this.tutorial.notifyPlayerTap(nowMs);
-      this.executeDeskTap(targetId, nowMs);
+      const res = this.play.executeDeskTap(
+        targetId,
+        this.save,
+        this.levels,
+        this.trinkets,
+        this.layout,
+        this.platform,
+        this.tutorial,
+        nowMs,
+      );
+      this.save = res.nextSave;
+      this.applyPlayModalOutcome(res.modal);
+      this.scheduleActiveSessionSave(nowMs);
       return;
     }
 
     const hit = this.findHitRegion(x, y);
     if (hit) {
       this.dispatchUiAction(hit.id, nowMs);
-    } else if (this.scene === "HOME" && this.overlay === "NONE") {
-      this.selectedTrinketId = null;
+    } else if (this.scene === "HOME" && this.overlays.isEmpty()) {
+      this.home.selectedTrinketId = null;
     }
   }
 
   public handlePointerCancel(): void {
     this.pressedItemId = null;
-    this.draggingTrinketId = null;
+    this.home.cancelDrag();
   }
 
   private findHitRegion(x: number, y: number): HitRegion | null {
@@ -391,190 +304,35 @@ export class GameApp {
       if (!r || x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
       if (!r.id.startsWith("TILE_")) return r;
       const itemId = r.id.slice(5);
-      if (this.session.floatingIds.has(itemId)) return r;
+      if (this.play.session.floatingIds.has(itemId)) return r;
       if (!fallbackTile) fallbackTile = r;
     }
     return fallbackTile;
   }
 
-  private recordNewlyUncovered(prevFloating: ReadonlySet<string>, nowMs: number): void {
-    for (const id of this.session.floatingIds) {
-      if (!prevFloating.has(id)) {
-        this.uncoverStartById.set(id, nowMs);
-      }
+  private applyPlayModalOutcome(modal: PlayClearModalOutcome): void {
+    if (modal === "NONE") return;
+    if (modal === "STAGE_CLEAR" || modal === "CLOCK_OUT") {
+      this.home.syncStageAndChapter(this.save.unlockedLevelIndex, this.levels.length);
     }
+    this.overlays.replaceAll(modal);
   }
 
-  private executeDeskTap(itemId: string, nowMs: number): void {
-    const beforeDesk = this.session.desk;
-    const prevFloating = this.session.floatingIds;
-    const outcome = reduceSession(this.session, { type: "TAP_ITEM", itemId });
-    this.session = outcome.state;
-    this.hintedIds = new Set();
-    this.recordNewlyUncovered(prevFloating, nowMs);
-
-    for (const ev of outcome.events) {
-      this.processSessionEvent(ev, beforeDesk.items, nowMs);
-    }
-
-    this.scheduleActiveSessionSave(nowMs);
-  }
-
-  private enqueueStickyPeels(
-    peeledIds: readonly string[],
-    beforeItems: readonly DeskItem[],
-    nowMs: number,
-  ): void {
-    this.platform.playCue("sticky_peel");
-    for (const id of peeledIds) {
-      const found = beforeItems.find((i) => i.id === id);
-      if (found) {
-        const pt = getHalfGridCenter(this.layout, found.hx, found.hy, found.layer);
-        this.peels.push({ x: pt.x, y: pt.y, startMs: nowMs, durationMs: 440 });
-      }
-    }
-  }
-
-  private handleBoxFullEvent(): void {
-    this.platform.playCue("box_warn");
-    const autoReset =
-      this.session.config.tutorialMode === "first_match" ||
-      this.session.config.tutorialMode === "blocker_lesson";
-    if (autoReset) {
-      this.session = reduceSession(this.session, { type: "RESTART" }).state;
-    } else {
-      this.overlay = "BOX_FULL";
-    }
-  }
-
-  private enqueueMatchBurst(
-    itemType: ItemId,
-    slotIndex: number,
-    comboStreak: number,
-    nowMs: number,
-  ): void {
-    this.boxJumpUntilMs = nowMs + 260;
-    this.comboBannerStreak = comboStreak;
-    this.comboBannerUntilMs = nowMs + COMBO_BANNER_DURATION_MS;
-    this.platform.playCue("match_drawer", comboStreak);
-    const meta = this.trinkets.find((t) => t.id === itemType);
-    const pt = getTraySlotCenter(this.layout, Math.max(0, Math.min(6, slotIndex)));
-    this.bursts.push({
-      x: pt.x,
-      y: pt.y,
-      accentHex: meta?.accentHex ?? "#F29E4C",
-      comboStreak,
-      startMs: nowMs,
-      durationMs: 640,
-    });
-  }
-
-  private processSessionEvent(
-    ev: SessionEvent,
-    beforeItems: readonly DeskItem[],
-    nowMs: number,
-  ): void {
-    switch (ev.type) {
-      case "ITEM_BLOCKED":
-        this.platform.playCue("blocked_wood");
-        this.bump = {
-          itemId: ev.item.id,
-          blockerItemIds: ev.evaluation.blockerItemIds,
-          blockerObstacleIds: ev.evaluation.blockerObstacleIds,
-          startMs: nowMs,
-          durationMs: 440,
-        };
-        return;
-      case "ITEM_SLID":
-        this.enqueueFlight(ev.item, ev.targetSlotIndex, nowMs);
-        this.tutorial.notifyUnmatchedTrayLand(this.session, nowMs);
-        if (this.session.tray.length === 6) this.platform.playCue("box_warn");
-        return;
-      case "TRIPLET_CLEARED":
-        this.enqueueMatchBurst(ev.itemType, ev.clearedSlotIndex, ev.comboStreak, nowMs);
-        return;
-      case "STICKY_PEELED":
-        this.enqueueStickyPeels(ev.itemIds, beforeItems, nowMs);
-        return;
-      case "CAT_WOKE":
-        this.platform.playCue("cat_purr");
-        return;
-      case "BOX_FULL":
-        this.handleBoxFullEvent();
-        return;
-      case "DESK_CLEARED":
-        this.handleLevelCleared();
-        return;
-      default:
-        return;
-    }
-  }
-
-  private enqueueFlight(item: DeskItem, slotIndex: number, nowMs: number): void {
-    const start = getHalfGridCenter(this.layout, item.hx, item.hy, item.layer);
-    const dest = getTraySlotCenter(this.layout, Math.max(0, Math.min(6, slotIndex)));
-    const meta = this.trinkets.find((t) => t.id === item.itemType);
-
-    this.platform.playCue("tap_float");
-    this.platform.playCue(meta?.foleyCue ?? "land_soft");
-
-    this.flights.push({
-      itemId: item.id,
-      itemType: item.itemType,
-      fromX: start.x,
-      fromY: start.y,
-      toX: dest.x,
-      toY: dest.y,
-      startMs: nowMs,
-      durationMs: 280,
-    });
-  }
-
-  private handleLevelCleared(): void {
-    const victory = applyLevelVictoryToSave(
-      this.save,
-      this.session.config,
-      this.levels,
-      this.trinkets,
-      this.activeDailyDate,
-      this.session.stepCount,
-    );
-    this.save = {
-      ...victory.nextSave,
-      cumulativeActiveMs: this.save.cumulativeActiveMs + this.session.elapsedMs,
-    };
-    this.selectedHomeStageIdx = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
-    this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
-    this.platform.writeSave(this.save);
-
-    if (victory.triggeredClockOut) {
-      this.platform.playCue("clock_out");
-      this.overlay = "CLOCK_OUT";
-      return;
-    }
-
-    this.platform.playCue("clock_tick");
-    this.overlay = "STAGE_CLEAR";
-  }
-
-  private dispatchStageMapAction(actionId: string, nowMs: number): boolean {
+  private dispatchNavigationAction(actionId: string, nowMs: number): boolean {
     if (actionId === "OPEN_STAGE_MAP") {
-      this.stageMapChapter = (Math.floor(this.selectedHomeStageIdx / 20) + 1) as ChapterId;
-      this.overlay = "STAGE_MAP";
+      this.home.syncStageAndChapter(this.home.selectedStageIdx, this.levels.length);
+      this.overlays.push("STAGE_MAP");
       this.platform.playCue("tap_float");
       return true;
     }
     if (actionId === "CLOSE_STAGE_MAP") {
-      this.overlay = "NONE";
+      this.overlays.remove("STAGE_MAP");
       this.platform.playCue("tap_float");
       return true;
     }
     if (actionId.startsWith("SELECT_MAP_CHAPTER_")) {
       const ch = Number.parseInt(actionId.replace("SELECT_MAP_CHAPTER_", ""), 10);
-      if (ch >= 1 && ch <= 5) {
-        this.stageMapChapter = ch as ChapterId;
-        this.platform.playCue("tap_float");
-      }
+      this.home.selectMapChapter(ch, this.platform);
       return true;
     }
     if (actionId.startsWith("PICK_STAGE_")) {
@@ -586,219 +344,211 @@ export class GameApp {
       }
       return true;
     }
-    return false;
+    return this.dispatchRouteSwitch(actionId, nowMs);
   }
 
-  private dispatchNavigationAction(actionId: string, nowMs: number): boolean {
-    if (this.dispatchStageMapAction(actionId, nowMs)) return true;
-    if (actionId === "START_CAMPAIGN") {
-      this.startCampaignLevel(this.selectedHomeStageIdx, nowMs);
-      return true;
+  private advanceToNextStageOrHome(nowMs: number): void {
+    const nextIdx = this.play.session.config.index + 1;
+    if (nextIdx < this.levels.length) {
+      this.startCampaignLevel(nextIdx, nowMs);
+    } else {
+      this.goHome();
     }
-    if (actionId === "START_DAILY") {
-      this.startDailyDesk(nowMs);
-      return true;
-    }
-    if (actionId === "NEXT_STAGE_NOW") {
-      const nextIdx = this.session.config.index + 1;
-      if (nextIdx < this.levels.length) {
-        this.startCampaignLevel(nextIdx, nowMs);
-      } else {
-        this.scene = "HOME";
-        this.overlay = "NONE";
-        this.refreshLayout();
-      }
-      return true;
-    }
-    if (actionId === "PAUSE_GO_HOME") {
-      this.scene = "HOME";
-      this.overlay = "NONE";
-      this.refreshLayout();
-      return true;
-    }
-    return this.dispatchHomeStageStepper(actionId);
   }
 
-  private dispatchHomeStageStepper(actionId: string): boolean {
-    const maxAllowed = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
-    if (actionId === "HOME_PREV_STAGE" && this.selectedHomeStageIdx > 0) {
-      this.selectedHomeStageIdx -= 1;
-      this.platform.playCue("tap_float");
-      return true;
-    }
-    if (actionId === "HOME_NEXT_STAGE" && this.selectedHomeStageIdx < maxAllowed) {
-      this.selectedHomeStageIdx += 1;
-      this.platform.playCue("tap_float");
-      return true;
-    }
-    return false;
-  }
-
-  private dispatchModalOrGameplayAction(actionId: string, nowMs: number): boolean {
+  private dispatchRouteSwitch(actionId: string, nowMs: number): boolean {
     switch (actionId) {
-      case "PET_HOME_CAT":
-        this.catPettedUntilMs = nowMs + 1600;
-        this.platform.playCue("cat_purr");
+      case "START_CAMPAIGN":
+        this.startCampaignLevel(this.home.selectedStageIdx, nowMs);
         return true;
-      case "HOME_OPEN_SETTINGS":
-      case "OPEN_PAUSE":
-        this.overlay = "PAUSE";
+      case "START_DAILY":
+        this.startDailyDesk(nowMs);
         return true;
-      case "PAUSE_RESUME":
-        this.overlay = "NONE";
+      case "NEXT_STAGE_NOW":
+        this.advanceToNextStageOrHome(nowMs);
         return true;
-      case "OPEN_CHEATSHEET":
-        this.overlay = "NONE";
-        this.cheatsheet.open(nowMs);
+      case "PAUSE_GO_HOME":
+        this.goHome();
         return true;
-      case "MODAL_RESTART":
-        this.restartCurrentSession(nowMs);
-        return true;
-      case "MODAL_REWIND":
-        this.handleRewindRequest(nowMs);
-        return true;
-      case "ACTION_UNDO":
-        this.handleUndoRequest(nowMs);
-        return true;
-      case "ACTION_SHUFFLE":
-        this.handleShuffleRequest(nowMs);
-        return true;
-      case "ACTION_HINT":
-        this.handleHintRequest(nowMs);
+      case "HOME_PREV_STAGE":
+      case "HOME_NEXT_STAGE":
+        this.home.stepSelectedStage(
+          actionId === "HOME_PREV_STAGE" ? -1 : 1,
+          this.levels.length,
+          this.save.unlockedLevelIndex,
+          this.platform,
+        );
         return true;
       default:
         return false;
     }
   }
 
-  private restartCurrentSession(nowMs: number): void {
-    this.overlay = "NONE";
-    this.clearVisualQueues();
-    this.session = reduceSession(this.session, { type: "RESTART" }).state;
-    this.tutorial.resetForLevel(nowMs);
+  private goHome(): void {
+    this.scene = "HOME";
+    this.overlays.clear();
+    this.cheatsheet.close();
+    this.refreshLayout();
+  }
+
+  private applyPropExecutionResult(
+    res: ReturnType<PlayController["handlePropTap"]>,
+    nowMs: number,
+  ): void {
+    this.save = res.nextSave;
+    if (res.layoutChanged) this.refreshLayout();
+    if (res.toast) this.showToast(res.toast, nowMs);
+    this.applyPlayModalOutcome(res.modal);
     this.persistActiveSessionImmediate();
+  }
+
+  private dispatchPropOrModalAction(actionId: string, nowMs: number): boolean {
+    if (actionId.startsWith("ACTION_PROP_")) {
+      const prop = actionId.replace("ACTION_PROP_", "") as PropKind;
+      this.applyPropExecutionResult(
+        this.play.handlePropTap(
+          prop,
+          this.save,
+          this.levels,
+          this.trinkets,
+          this.layout,
+          this.platform,
+          this.tutorial,
+          nowMs,
+        ),
+        nowMs,
+      );
+      return true;
+    }
+    if (actionId.startsWith("CONFIRM_BUY_PROP_")) {
+      const prop = actionId.replace("CONFIRM_BUY_PROP_", "") as PropKind;
+      this.applyPropExecutionResult(
+        this.play.confirmPropPurchaseAndUse(
+          prop,
+          this.save,
+          this.levels,
+          this.trinkets,
+          this.layout,
+          this.platform,
+          this.tutorial,
+          nowMs,
+        ),
+        nowMs,
+      );
+      return true;
+    }
+    if (actionId === "CANCEL_BUY_PROP") {
+      this.play.pendingPurchaseProp = null;
+      this.platform.playCue("tap_float");
+      return true;
+    }
+    return this.dispatchCoreModalButtons(actionId, nowMs);
+  }
+
+  private dispatchCoreModalButtons(actionId: string, nowMs: number): boolean {
+    switch (actionId) {
+      case "HOME_UPGRADE_DESK": {
+        const upg = this.home.tryUpgradeWorkstation(this.save, this.platform, nowMs);
+        this.save = upg.nextSave;
+        this.showToast(upg.toast, nowMs);
+        return true;
+      }
+      case "PET_HOME_CAT":
+        this.home.catPettedUntilMs = nowMs + 1600;
+        this.platform.playCue("cat_purr");
+        return true;
+      case "HOME_OPEN_SETTINGS":
+      case "OPEN_PAUSE":
+        this.overlays.push("PAUSE");
+        return true;
+      case "PAUSE_RESUME":
+        this.overlays.remove("PAUSE");
+        return true;
+      case "OPEN_CHEATSHEET":
+        this.openCheatsheet(nowMs);
+        return true;
+      case "MODAL_RESTART":
+        this.overlays.clear();
+        this.play.restart(nowMs);
+        this.tutorial.resetForLevel(nowMs);
+        this.refreshLayout();
+        this.persistActiveSessionImmediate();
+        return true;
+      case "MODAL_REWIND":
+        this.handleRewindRequest(nowMs, false);
+        return true;
+      case "MODAL_COIN_REWIND":
+        this.handleRewindRequest(nowMs, true);
+        return true;
+      case "ACTION_HINT":
+        this.play.triggerSmartHint(this.copy, this.platform, nowMs);
+        return true;
+      default:
+        return false;
+    }
   }
 
   private dispatchUiAction(actionId: string, nowMs: number): void {
     if (this.dispatchNavigationAction(actionId, nowMs)) return;
-    if (this.dispatchModalOrGameplayAction(actionId, nowMs)) return;
+    if (this.dispatchPropOrModalAction(actionId, nowMs)) return;
 
     if (actionId.startsWith("CLAIM_TRINKET_")) {
       const itemId = actionId.replace("CLAIM_TRINKET_", "") as ItemId;
       this.save = claimTrinketChoice(this.save, itemId, this.trinkets);
-      this.selectedTrinketId = itemId;
+      this.home.selectedTrinketId = itemId;
       this.platform.playCue("cat_purr");
       this.platform.writeSave(this.save);
-      this.scene = "HOME";
-      this.overlay = "NONE";
-      this.refreshLayout();
+      this.goHome();
       return;
     }
     this.handleSettingToggle(actionId);
   }
 
-  private toggleMasterAudio(): void {
-    const currentlyActive = this.save.bgmEnabled || this.save.soundEnabled;
-    const nextState = !currentlyActive;
-    this.save = { ...this.save, bgmEnabled: nextState, soundEnabled: nextState };
-    this.platform.writeSave(this.save);
-    this.platform.pumpBgm(this.overlay !== "NONE");
-    if (nextState) {
-      this.platform.playCue("tap_float");
-    }
-  }
-
   private handleSettingToggle(actionId: string): void {
     if (actionId === "QUICK_TOGGLE_MASTER_AUDIO") {
-      this.toggleMasterAudio();
-    } else if (actionId === "TOGGLE_BGM") {
-      this.save = { ...this.save, bgmEnabled: !this.save.bgmEnabled };
+      const nextState = !(this.save.bgmEnabled || this.save.soundEnabled);
+      this.save = { ...this.save, bgmEnabled: nextState, soundEnabled: nextState };
       this.platform.writeSave(this.save);
-      this.platform.pumpBgm(this.overlay !== "NONE");
-    } else if (actionId === "TOGGLE_SOUND") {
-      this.save = { ...this.save, soundEnabled: !this.save.soundEnabled };
-      this.platform.writeSave(this.save);
-      if (this.save.soundEnabled) this.platform.playCue("tap_float");
-    } else if (actionId === "TOGGLE_VIBRATE") {
-      this.save = { ...this.save, vibrationEnabled: !this.save.vibrationEnabled };
-      this.platform.writeSave(this.save);
-    } else if (actionId === "TOGGLE_MOTION") {
-      this.save = { ...this.save, reducedMotion: !this.save.reducedMotion };
-      this.platform.writeSave(this.save);
-    }
-  }
-
-  private handleUndoRequest(nowMs: number): void {
-    if (this.session.phase !== "PLAYING" || this.session.history.length === 0) return;
-
-    if (this.session.config.adProtected || this.session.freeUndosRemaining > 0) {
-      this.session = reduceSession(this.session, { type: "UNDO", useFreeQuota: true }).state;
-      this.platform.playCue("undo_pop");
-      this.scheduleActiveSessionSave(nowMs);
+      this.platform.pumpBgm(!this.overlays.isEmpty(), this.play.resolveBgmMood());
+      if (nextState) this.platform.playCue("tap_float");
       return;
     }
+    const field = TOGGLE_SETTING_FIELDS[actionId as keyof typeof TOGGLE_SETTING_FIELDS];
+    if (!field) return;
 
-    void this.platform.requestRewardedAd(this.getTodayIso()).then((res) => {
-      if (res.granted) {
-        this.session = reduceSession(this.session, {
-          type: "GRANT_AD_UNDOS",
-          source: res.source,
-        }).state;
-        this.session = reduceSession(this.session, { type: "UNDO", useFreeQuota: true }).state;
-        this.platform.playCue("undo_pop");
-        this.persistActiveSessionImmediate();
-      } else {
-        this.showToast(this.copy.adFallbackExhausted, Date.now());
-      }
-    });
-  }
-
-  private handleShuffleRequest(nowMs: number): void {
-    if (this.session.phase !== "PLAYING" || this.session.desk.items.length <= 1) return;
-
-    if (this.session.config.adProtected || this.session.freeShufflesRemaining > 0) {
-      this.session = reduceSession(this.session, { type: "SHUFFLE", useFreeQuota: true }).state;
-      this.shuffleAnimStartMs = nowMs;
-      this.hintedIds = new Set();
-      this.platform.playCue("shuffle_cards");
-      this.scheduleActiveSessionSave(nowMs);
-      return;
+    const nextVal = !this.save[field];
+    this.save = { ...this.save, [field]: nextVal };
+    if (field === "soundEnabled" && nextVal) {
+      this.platform.playCue("tap_float");
     }
+    this.platform.writeSave(this.save);
+    this.platform.pumpBgm(!this.overlays.isEmpty(), this.play.resolveBgmMood());
+  }
 
-    void this.platform.requestRewardedAd(this.getTodayIso()).then((res) => {
-      if (res.granted) {
-        this.session = reduceSession(this.session, {
-          type: "GRANT_AD_SHUFFLE",
-          source: res.source,
-        }).state;
-        this.session = reduceSession(this.session, { type: "SHUFFLE", useFreeQuota: true }).state;
-        this.shuffleAnimStartMs = Date.now();
-        this.hintedIds = new Set();
-        this.platform.playCue("shuffle_cards");
-        this.persistActiveSessionImmediate();
-      } else {
-        this.showToast(this.copy.adFallbackExhausted, Date.now());
+  private handleRewindRequest(nowMs: number, useCoins: boolean): void {
+    if (useCoins) {
+      if (this.save.coins < COIN_REWIND_PRICE) {
+        this.showToast("薪水不足", nowMs);
+        return;
       }
-    });
-  }
-
-  private handleHintRequest(nowMs: number): void {
-    if (this.session.phase !== "PLAYING" || this.session.desk.items.length === 0) return;
-    const trayTypes = this.session.tray.map((s) => s.itemType);
-    const ids = findSmartHintItemIds(this.session.desk, this.session.floatingIds, trayTypes);
-    if (ids.length === 0) return;
-    this.hintedIds = new Set(ids);
-    this.hintUntilMs = nowMs + 2600;
-    this.platform.playCue("hint_sparkle");
-  }
-
-  private handleRewindRequest(nowMs: number): void {
-    if (this.session.config.adProtected) {
-      this.session = reduceSession(this.session, {
+      this.save = { ...this.save, coins: this.save.coins - COIN_REWIND_PRICE };
+      this.play.session = reduceSession(this.play.session, {
         type: "REWIND_THREE",
         source: "COMPLETED",
       }).state;
-      this.overlay = "NONE";
+      this.overlays.remove("BOX_FULL");
+      this.platform.playCue("coin_chime");
+      this.platform.playCue("undo_pop");
+      this.persistActiveSessionImmediate();
+      return;
+    }
+
+    if (this.play.session.config.adProtected) {
+      this.play.session = reduceSession(this.play.session, {
+        type: "REWIND_THREE",
+        source: "COMPLETED",
+      }).state;
+      this.overlays.remove("BOX_FULL");
       this.platform.playCue("undo_pop");
       this.scheduleActiveSessionSave(nowMs);
       return;
@@ -806,11 +556,11 @@ export class GameApp {
 
     void this.platform.requestRewardedAd(this.getTodayIso()).then((res) => {
       if (res.granted) {
-        this.session = reduceSession(this.session, {
+        this.play.session = reduceSession(this.play.session, {
           type: "REWIND_THREE",
           source: res.source,
         }).state;
-        this.overlay = "NONE";
+        this.overlays.remove("BOX_FULL");
         this.platform.playCue("undo_pop");
         this.persistActiveSessionImmediate();
       } else {
@@ -821,37 +571,27 @@ export class GameApp {
 
   private showToast(msg: string, nowMs: number): void {
     this.toastText = msg;
-    this.toastUntilMs = nowMs + 1600;
+    this.toastUntilMs = nowMs + 1800;
+  }
+
+  private buildActiveSessionRecord(): SaveV2["activeSession"] {
+    if (this.play.session.phase === "CLEARED") return null;
+    return {
+      levelId: this.play.session.config.id,
+      dailyDate: this.play.activeDailyDate,
+      actionLog: this.play.session.actionLog,
+    };
   }
 
   private scheduleActiveSessionSave(nowMs: number): void {
-    this.save = {
-      ...this.save,
-      activeSession:
-        this.session.phase === "CLEARED"
-          ? null
-          : {
-              levelId: this.session.config.id,
-              dailyDate: this.activeDailyDate,
-              actionLog: this.session.actionLog,
-            },
-    };
+    if (this.play.session.phase === "CLEARED") return;
+    this.save = { ...this.save, activeSession: this.buildActiveSessionRecord() };
     this.saveFlushDueMs = nowMs + 300;
   }
 
   private persistActiveSessionImmediate(): void {
     this.saveFlushDueMs = 0;
-    this.save = {
-      ...this.save,
-      activeSession:
-        this.session.phase === "CLEARED"
-          ? null
-          : {
-              levelId: this.session.config.id,
-              dailyDate: this.activeDailyDate,
-              actionLog: this.session.actionLog,
-            },
-    };
+    this.save = { ...this.save, activeSession: this.buildActiveSessionRecord() };
     this.platform.writeSave(this.save);
   }
 
@@ -859,9 +599,9 @@ export class GameApp {
     this.hitRegions = [];
     const reducedMotion = this.platform.prefersReducedMotion();
     const activeIdx =
-      this.scene === "PLAY" && this.activeDailyDate === null
-        ? this.session.config.index
-        : this.selectedHomeStageIdx;
+      this.scene === "PLAY" && this.play.activeDailyDate === null
+        ? this.play.session.config.index
+        : this.home.selectedStageIdx;
     const stageInfo = getStageProgressForIndex(
       this.levels,
       activeIdx,
@@ -870,8 +610,8 @@ export class GameApp {
 
     if (this.scene === "HOME") {
       const maxAllowed = Math.min(this.levels.length - 1, this.save.unlockedLevelIndex);
-      const selCfg = this.levels[this.selectedHomeStageIdx];
-      const stageTileCount = selCfg ? (this.tileCountByLevelId.get(selCfg.id) ?? 30) : 30;
+      const selCfg = this.levels[this.home.selectedStageIdx];
+      const stageTileCount = selCfg ? (this.tileCountByLevelId.get(selCfg.id) ?? 42) : 42;
       drawWorkstationHomeScene(
         ctx,
         this.art,
@@ -880,12 +620,12 @@ export class GameApp {
           save: this.save,
           stageInfo,
           stageTileCount,
-          canSelectPrevStage: this.selectedHomeStageIdx > 0,
-          canSelectNextStage: this.selectedHomeStageIdx < maxAllowed,
+          canSelectPrevStage: this.home.selectedStageIdx > 0,
+          canSelectNextStage: this.home.selectedStageIdx < maxAllowed,
           copy: this.copy,
           trinkets: this.trinkets,
-          selectedTrinketId: this.selectedTrinketId,
-          catPettedUntilMs: this.catPettedUntilMs,
+          selectedTrinketId: this.home.selectedTrinketId,
+          catPettedUntilMs: this.home.catPettedUntilMs,
           todayIsoDate: this.getTodayIso(),
           nowMs,
         },
@@ -895,7 +635,7 @@ export class GameApp {
       this.renderActivePlayScene(ctx, stageInfo, nowMs, reducedMotion);
     }
 
-    this.renderActiveOverlay(ctx, stageInfo.chapterTitle, nowMs, reducedMotion);
+    this.renderTopOverlay(ctx, stageInfo.chapterTitle, nowMs, reducedMotion);
     this.renderToastPill(ctx, nowMs);
   }
 
@@ -905,40 +645,49 @@ export class GameApp {
     nowMs: number,
     reducedMotion: boolean,
   ): void {
+    const p = this.play;
     const boxJump =
-      !reducedMotion && nowMs < this.boxJumpUntilMs
-        ? Math.sin(((this.boxJumpUntilMs - nowMs) / 260) * Math.PI) * 5
+      !reducedMotion && nowMs < p.boxJumpUntilMs
+        ? Math.sin(((p.boxJumpUntilMs - nowMs) / 250) * Math.PI) * 5
         : 0;
     const shuffleProgress =
-      this.shuffleAnimStartMs > 0 ? Math.min(1, (nowMs - this.shuffleAnimStartMs) / 420) : 0;
+      p.shuffleAnimStartMs > 0 ? Math.min(1, (nowMs - p.shuffleAnimStartMs) / 420) : 0;
     const comboRemainRatio =
-      nowMs < this.comboBannerUntilMs
-        ? (this.comboBannerUntilMs - nowMs) / COMBO_BANNER_DURATION_MS
-        : 0;
+      nowMs < p.comboBannerUntilMs ? (p.comboBannerUntilMs - nowMs) / COMBO_BANNER_DURATION_MS : 0;
+    const cheerRemainRatio =
+      nowMs < p.cheerBannerUntilMs ? (p.cheerBannerUntilMs - nowMs) / CHEER_BANNER_DURATION_MS : 0;
 
-    const guidedIds = this.tutorial.resolveGuidedTileIds(this.session, nowMs);
+    const guidedIds = this.tutorial.resolveGuidedTileIds(p.session, nowMs);
     const mergedHints =
-      guidedIds.length > 0 ? new Set([...this.hintedIds, ...guidedIds]) : this.hintedIds;
+      guidedIds.length > 0 ? new Set([...p.hintedIds, ...guidedIds]) : p.hintedIds;
+    const controlsLocked = !this.overlays.isEmpty() || p.session.phase !== "PLAYING";
 
     renderPlayDeskScene({
       ctx,
       art: this.art,
       layout: this.layout,
-      session: this.session,
+      session: p.session,
       stageInfo,
-      isDaily: this.activeDailyDate !== null,
+      isDaily: p.activeDailyDate !== null,
       audioActive: this.save.bgmEnabled || this.save.soundEnabled,
+      walletCoins: this.save.coins,
+      inventory: this.save.inventory,
+      pendingPurchaseProp: p.pendingPurchaseProp,
+      controlsLocked,
+      idleMs: Math.max(0, nowMs - p.lastActionMs),
       copy: this.copy,
       pressedItemId: this.pressedItemId,
       hintedIds: mergedHints,
-      uncoverStartById: this.uncoverStartById,
-      bump: this.bump,
+      uncoverStartById: p.uncoverStartById,
+      bump: p.bump,
       shuffleProgress,
-      comboStreak: comboRemainRatio > 0 ? this.comboBannerStreak : 0,
+      comboStreak: comboRemainRatio > 0 ? p.comboBannerStreak : 0,
       comboRemainRatio,
-      flights: this.flights,
-      peels: this.peels,
-      bursts: this.bursts,
+      cheerBannerText: cheerRemainRatio > 0 ? p.cheerBannerText : "",
+      cheerRemainRatio,
+      flights: p.flights,
+      peels: p.peels,
+      bursts: p.bursts,
       boxJumpOffset: boxJump,
       undoFlutterOffset: this.tutorial.getUndoFlutterOffset(nowMs, reducedMotion),
       nowMs,
@@ -947,35 +696,68 @@ export class GameApp {
     });
   }
 
-  private renderActiveOverlay(
+  private renderStageClearModal(ctx: CanvasRenderingContext2D, chapterTitle: string): void {
+    const s = this.play.session;
+    const clock = computeWorkClockStatus(s.elapsedMs, s.config.parTimeSec ?? 120);
+    const settle = this.play.lastSettlement;
+    drawStageClearOverlay(
+      ctx,
+      this.art,
+      this.layout,
+      {
+        stageNumber: s.config.stageNumber,
+        stageTitle: s.config.title,
+        chapterTitle,
+        isDaily: this.play.activeDailyDate !== null,
+        isBoss: s.config.isBoss === true,
+        hasNextStage: s.config.index + 1 < this.levels.length,
+        stepsUsed: s.stepCount,
+        optimalSteps: this.play.dailyOptimalSteps,
+        maxCombo: s.maxComboStreak,
+        starsEarned: settle?.starsEarned ?? 3,
+        clockText: clock.clockText,
+        isOvertime: clock.phase === "overtime",
+        baseSalary: settle?.baseSalary ?? 95,
+        onTimeBonus: settle?.onTimeBonus ?? clock.onTimeBonusCoins,
+        comboBonus: s.earnedCoins,
+        totalCoinsAwarded: settle?.totalCoinsAwarded ?? 95 + clock.onTimeBonusCoins + s.earnedCoins,
+        bossGiftGranted: settle?.bossGiftGranted ?? false,
+      },
+      this.copy,
+      this.hitRegions,
+    );
+  }
+
+  private renderTopOverlay(
     ctx: CanvasRenderingContext2D,
     chapterTitle: string,
     nowMs: number,
     reducedMotion: boolean,
   ): void {
-    if (this.cheatsheet.isOpen()) {
-      this.cheatsheet.render(
-        ctx,
-        this.art,
-        this.layout,
-        this.copy,
-        nowMs,
-        reducedMotion,
-        this.hitRegions,
-      );
-      return;
-    }
-
-    switch (this.overlay) {
+    switch (this.overlays.top()) {
+      case "NONE":
+        return;
+      case "CHEATSHEET":
+        this.cheatsheet.render(
+          ctx,
+          this.art,
+          this.layout,
+          this.copy,
+          nowMs,
+          reducedMotion,
+          this.hitRegions,
+        );
+        return;
       case "STAGE_MAP":
         drawStageMapOverlay(
           ctx,
           this.layout,
           {
             levels: this.levels,
-            activeChapter: this.stageMapChapter,
+            activeChapter: this.home.stageMapChapter,
             unlockedLevelIndex: this.save.unlockedLevelIndex,
-            selectedStageIndex: this.selectedHomeStageIdx,
+            selectedStageIndex: this.home.selectedStageIdx,
+            bestStarsByLevel: this.save.bestStarsByLevel,
           },
           this.hitRegions,
         );
@@ -985,8 +767,13 @@ export class GameApp {
           ctx,
           this.art,
           this.layout,
-          this.copy,
-          this.session.config.tutorialMode === "tray_pressure",
+          {
+            copy: this.copy,
+            adProtected: this.play.session.config.adProtected,
+            walletCoins: this.save.coins,
+            coinRescueCost: COIN_REWIND_PRICE,
+            showTutorialHint: this.play.session.config.tutorialMode === "tray_pressure",
+          },
           this.hitRegions,
         );
         return;
@@ -1001,23 +788,7 @@ export class GameApp {
         );
         return;
       case "STAGE_CLEAR":
-        drawStageClearOverlay(
-          ctx,
-          this.art,
-          this.layout,
-          {
-            stageNumber: this.session.config.stageNumber,
-            stageTitle: this.session.config.title,
-            chapterTitle,
-            isDaily: this.activeDailyDate !== null,
-            hasNextStage: this.session.config.index + 1 < this.levels.length,
-            stepsUsed: this.session.stepCount,
-            optimalSteps: this.dailyOptimalSteps,
-            maxCombo: this.session.maxComboStreak,
-          },
-          this.copy,
-          this.hitRegions,
-        );
+        this.renderStageClearModal(ctx, chapterTitle);
         return;
       case "CLOCK_OUT":
         drawClockOutTrinketOverlay(
@@ -1027,31 +798,34 @@ export class GameApp {
           this.copy,
           this.save.pendingTrinketChoices,
           this.trinkets,
+          this.play.session.config.index + 1 < this.levels.length,
           this.hitRegions,
         );
-        return;
-      default:
         return;
     }
   }
 
   private renderToastPill(ctx: CanvasRenderingContext2D, nowMs: number): void {
     if (!this.toastText || nowMs >= this.toastUntilMs) return;
-    const w = 196;
-    const h = 42;
+    const w = Math.min(284, Math.max(196, this.toastText.length * 14 + 34));
+    const h = 40;
     const x = this.layout.stageLeft + (this.layout.stageW - w) / 2;
-    const y = this.layout.topY + this.layout.topH + 14;
+    const y = this.layout.topY + this.layout.topH + 34;
 
     ctx.save();
-    drawRoundedRect(ctx, x, y, w, h, 21);
+    drawRoundedRect(ctx, x, y + 2, w, h, 20);
+    ctx.fillStyle = ANIME_PALETTE.shadowWarm;
+    ctx.fill();
+    drawRoundedRect(ctx, x, y, w, h, 20);
     ctx.fillStyle = ANIME_PALETTE.creamLight;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = ANIME_PALETTE.lineBrown;
     ctx.stroke();
     drawSoftText(ctx, this.toastText, x + w / 2, y + h / 2 + 0.5, {
-      size: FONT_SIZES.caption + 1,
+      size: FONT_SIZES.caption + 0.5,
       weight: "800",
+      color: ANIME_PALETTE.inkDark,
     });
     ctx.restore();
   }

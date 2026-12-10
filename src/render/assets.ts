@@ -43,12 +43,12 @@ const CAT_POSE_INDEX: Readonly<Record<CatPoseId, number>> = {
   happy: 3,
 };
 
-export function getItemSpriteRect(itemId: ItemId, atlasWidth = 640, atlasHeight = 480): SpriteRect {
+export function getItemSpriteRect(itemId: ItemId, atlasWidth = 960, atlasHeight = 640): SpriteRect {
   const index = ITEM_INDEX_MAP.get(itemId) ?? 0;
-  const col = index % 4;
-  const row = Math.trunc(index / 4);
-  const sw = Math.floor(atlasWidth / 4);
-  const sh = Math.floor(atlasHeight / 3);
+  const col = index % 6;
+  const row = Math.trunc(index / 6);
+  const sw = Math.floor(atlasWidth / 6);
+  const sh = Math.floor(atlasHeight / 4);
   return { sx: col * sw, sy: row * sh, sw, sh };
 }
 

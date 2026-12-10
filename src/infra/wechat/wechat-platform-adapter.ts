@@ -1,4 +1,4 @@
-import type { AudioCueId, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
   SAVE_SLOT_A_KEY,
@@ -208,10 +208,10 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public pumpBgm(ducked: boolean): void {
+  public pumpBgm(ducked: boolean, mood: BgmMood = "calm"): void {
     const save = this.loadSave();
     const ctx = save.bgmEnabled ? this.ensureAudioContext() : this.audioCtx;
-    this.bgm.pump(ctx, save.bgmEnabled, ducked);
+    this.bgm.pump(ctx, save.bgmEnabled, ducked, mood);
   }
 
   public playCue(cueId: AudioCueId, comboStep = 0): void {
