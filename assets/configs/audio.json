@@ -8,12 +8,18 @@
   { "cueId": "land_tin", "baseFreqHz": 910, "durationMs": 65, "timbre": "tin" },
   { "cueId": "match_drawer", "baseFreqHz": 523, "durationMs": 260, "timbre": "chime" },
   { "cueId": "sticky_peel", "baseFreqHz": 2600, "durationMs": 85, "timbre": "soft" },
-  { "cueId": "cat_pat", "baseFreqHz": 720, "durationMs": 90, "timbre": "soft" },
-  { "cueId": "cat_purr", "baseFreqHz": 480, "durationMs": 240, "timbre": "chime" },
   { "cueId": "box_warn", "baseFreqHz": 155, "durationMs": 210, "timbre": "wood" },
   { "cueId": "shuffle_cards", "baseFreqHz": 680, "durationMs": 280, "timbre": "soft" },
   { "cueId": "hint_sparkle", "baseFreqHz": 1318, "durationMs": 220, "timbre": "chime" },
   { "cueId": "undo_pop", "baseFreqHz": 640, "durationMs": 110, "timbre": "wood" },
-  { "cueId": "clock_tick", "baseFreqHz": 659, "durationMs": 320, "timbre": "chime" },
-  { "cueId": "clock_out", "baseFreqHz": 784, "durationMs": 560, "timbre": "chime" }
+  { "cueId": "move_out_pop", "baseFreqHz": 740, "durationMs": 180, "timbre": "bubble" },
+  { "cueId": "coin_chime", "baseFreqHz": 1318, "durationMs": 240, "timbre": "chime" },
+  { "cueId": "sugar_chime", "baseFreqHz": 1568, "durationMs": 260, "timbre": "chime" },
+  { "cueId": "duck_quack", "baseFreqHz": 620, "durationMs": 140, "timbre": "soft" },
+  { "cueId": "tea_bubble", "baseFreqHz": 880, "durationMs": 130, "timbre": "bubble" },
+  { "cueId": "unlock_fanfare", "baseFreqHz": 784, "durationMs": 540, "timbre": "chime" },
+  { "cueId": "stage_clear", "baseFreqHz": 659, "durationMs": 420, "timbre": "chime" },
+  { "cueId": "heartbeat_warn", "baseFreqHz": 118, "durationMs": 240, "timbre": "soft" },
+  { "cueId": "combo_cheer", "baseFreqHz": 988, "durationMs": 320, "timbre": "chime" },
+  { "cueId": "boss_wave", "baseFreqHz": 523, "durationMs": 340, "timbre": "chime" }
 ]

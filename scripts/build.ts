@@ -39,7 +39,7 @@ function writeWeChatMetadata(wxDir: string): void {
   fs.writeFileSync(path.join(wxDir, "game.json"), `${JSON.stringify(gameJson, null, 2)}\n`);
 
   const projectConfig = {
-    description: "《工位清个空》v3.0 准点下班大作战 · 手绘水彩风桌面叠层三消微信小游戏",
+    description: "《云朵鸭鸭茶铺》v4.0 Rev.2 · 奶油薄荷蜜桃浅木等距治愈风微信小游戏",
     packOptions: {
       ignore: [],
       include: [],
@@ -57,7 +57,7 @@ function writeWeChatMetadata(wxDir: string): void {
     compileType: "game",
     libVersion: "3.5.0",
     appid: APP_ID,
-    projectname: "workstation-clear-out",
+    projectname: "cloud-duck-teashop",
     condition: {},
   };
   fs.writeFileSync(
@@ -74,17 +74,18 @@ function writeWeChatMetadata(wxDir: string): void {
 
 function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   const html = `<!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" translate="no">
 <head>
   <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#3B281E" />
+  <meta name="theme-color" content="#E8C79E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="工位清个空" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="云朵鸭鸭茶铺" />
   <link rel="preload" href="./fonts/wco-rounded.ttf?v=${bundleHash}" as="font" type="font/ttf" crossorigin />
   <link rel="manifest" href="./manifest.json?v=${bundleHash}" />
-  <title>工位清个空 · 准点下班大作战</title>
+  <title>云朵鸭鸭茶铺</title>
   <style>
     @font-face {
       font-family: "WcoRounded";
@@ -112,9 +113,9 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: none;
-      background: #3B281E;
+      background: #E8C79E;
       line-height: 1.5;
-      font-family: "WcoRounded", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "PingFang SC", system-ui, sans-serif;
+      font-family: "WcoRounded", "ZCOOL KuaiLe", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "PingFang SC", system-ui, sans-serif;
     }
     #stage-shell {
       width: 100%;
@@ -138,12 +139,12 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
 </html>
 `;
   const manifest = {
-    name: "工位清个空",
-    short_name: "工位清个空",
+    name: "云朵鸭鸭茶铺",
+    short_name: "鸭鸭茶铺",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#3B281E",
-    theme_color: "#3B281E",
+    background_color: "#E8C79E",
+    theme_color: "#E8C79E",
     start_url: "./index.html",
   };
   fs.writeFileSync(path.join(webDir, "index.html"), html);
@@ -176,7 +177,7 @@ async function main(): Promise<void> {
 
   writeWeChatMetadata(wxDir);
   copyAssetDir(srcImages, path.join(wxDir, "images"), [".png", ".jpg"]);
-  copyAssetDir(srcFonts, path.join(wxDir, "fonts"), [".ttf"]);
+  copyAssetDir(srcFonts, path.join(wxDir, "fonts"), [".ttf", ".txt"]);
 
   const webAppOut = path.join(webDir, "app.js");
   await esbuild.build({
@@ -196,12 +197,12 @@ async function main(): Promise<void> {
     .slice(0, 10);
   writeWebPreviewAssets(webDir, bundleHash);
   copyAssetDir(srcImages, path.join(webDir, "images"), [".png", ".jpg"]);
-  copyAssetDir(srcFonts, path.join(webDir, "fonts"), [".ttf"]);
+  copyAssetDir(srcFonts, path.join(webDir, "fonts"), [".ttf", ".txt"]);
 
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
   const webJsKb = (fs.statSync(webAppOut).size / 1024).toFixed(1);
   process.stdout.write(
-    `[build:wx] PASS — esbuild compiled game.js (${wxJsKb} KB) & web app.js (${webJsKb} KB, v=${bundleHash}).\n`,
+    `[build:wx] PASS — esbuild compiled game.js (${wxJsKb} KB) & web app.js (${webJsKb} KB, v=${bundleHash}) with OFL.txt.\n`,
   );
 }
 

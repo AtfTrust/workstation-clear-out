@@ -82,9 +82,20 @@ const NORMAL_MASTER_GAIN = 0.34;
 const DUCKED_MASTER_GAIN = 0.14;
 
 function resolveEighthSec(mood: BgmMood): number {
-  if (mood === "rush") return 60 / 114 / 2;
-  if (mood === "boss") return 60 / 104 / 2;
-  return 60 / 90 / 2;
+  switch (mood) {
+    case "shop":
+      return 60 / 86 / 2;
+    case "calm":
+      return 60 / 92 / 2;
+    case "boss":
+      return 60 / 104 / 2;
+    case "rush":
+      return 60 / 114 / 2;
+  }
+}
+
+function isRelaxedMood(mood: BgmMood): boolean {
+  return mood === "shop" || mood === "calm";
 }
 
 function scheduleRhodesChord(
@@ -118,7 +129,7 @@ function scheduleMelodyVoice(
   mood: BgmMood,
   addOctaveSparkle: boolean,
 ): void {
-  const bright = mood === "rush" ? 1.0 : 0.88;
+  const bright = mood === "rush" ? 1.0 : mood === "shop" ? 0.84 : 0.88;
   playToneGlide(ctx, hz, hz * 0.998, when, 0.3, 0.24 * bright, "sine", bus);
   playToneGlide(ctx, hz * 2, hz * 1.99, when, 0.08, 0.09 * bright, "triangle", bus);
   if (addOctaveSparkle) {
@@ -136,7 +147,7 @@ function scheduleShakerPulse(
   if (mood === "rush") {
     playFilteredNoise(ctx, when, 0.024, sub % 2 === 0 ? 4200 : 2900, 0.055, bus);
   } else if (sub % 2 === 1) {
-    playFilteredNoise(ctx, when, 0.032, 3200, 0.045, bus);
+    playFilteredNoise(ctx, when, 0.032, 3200, mood === "shop" ? 0.035 : 0.045, bus);
   }
 }
 
@@ -149,12 +160,13 @@ function scheduleRhythmAndBass(
   when: number,
   mood: BgmMood,
 ): void {
+  const relaxed = isRelaxedMood(mood);
   if (sub === 0) {
-    const dur = mood === "calm" ? eighthSec * 6.8 : eighthSec * 3.4;
+    const dur = relaxed ? eighthSec * 6.8 : eighthSec * 3.4;
     scheduleRhodesChord(ctx, bus, bar.chordHz, when, dur, 0.11);
     playToneGlide(ctx, bar.bassHz, bar.bassHz * 0.99, when, eighthSec * 3.2, 0.21, "triangle", bus);
   } else if (sub === 4) {
-    if (mood !== "calm") {
+    if (!relaxed) {
       scheduleRhodesChord(ctx, bus, bar.chordHz, when, eighthSec * 3.0, 0.09);
     }
     playToneGlide(
@@ -188,7 +200,7 @@ function scheduleStepVoices(
   const sub = stepIndex % 8;
   scheduleRhythmAndBass(ctx, bus, bar, sub, resolveEighthSec(mood), when, mood);
 
-  if (section === 2 && mood === "calm" && sub % 2 === 1) return;
+  if (section === 2 && isRelaxedMood(mood) && sub % 2 === 1) return;
   const line = section % 2 === 0 ? bar.melodyA : bar.melodyB;
   const rawHz = line[sub];
   if (rawHz !== null && rawHz !== undefined) {

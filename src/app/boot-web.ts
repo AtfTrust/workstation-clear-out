@@ -1,11 +1,19 @@
-import trinketsJson from "../../assets/configs/trinkets.json";
+import cozyAtlasJson from "../../assets/configs/cozy-atlas.json";
+import facilitiesJson from "../../assets/configs/facilities.json";
+import fontMetricsJson from "../../assets/configs/font-metrics.json";
 import copyJson from "../../assets/copy/zh-CN.json";
 import ch1LevelsJson from "../../assets/levels/ch1.json";
 import ch2LevelsJson from "../../assets/levels/ch2.json";
 import ch3LevelsJson from "../../assets/levels/ch3.json";
 import ch4LevelsJson from "../../assets/levels/ch4.json";
 import ch5LevelsJson from "../../assets/levels/ch5.json";
-import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
+import type {
+  AsciiLevelConfig,
+  CopyCatalog,
+  CozyAtlasManifest,
+  FacilitiesCatalog,
+  FontMetricsTable,
+} from "../configs/types";
 import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
 import { setRuntimeFontFamily } from "../render/typography";
@@ -29,6 +37,7 @@ interface SelectionLike {
 }
 
 interface DomGlobalLike {
+  readonly location?: { readonly search?: string };
   readonly document?: {
     getElementById(id: string): HTMLElement | null;
     readonly hidden?: boolean;
@@ -73,7 +82,7 @@ function preloadBundledGameFont(g: DomGlobalLike): void {
       // Fallback to document.fonts.load
     }
   }
-  void fonts.load?.('900 24px "WcoRounded"', "工位清个空开工闯关准点下班薪水撤回洗牌凑三扩格");
+  void fonts.load?.('400 24px "WcoRounded"', "云朵鸭鸭茶铺消消乐新品解锁升级装修上架撤回洗牌移出");
 }
 
 function installLongPressSelectionGuards(
@@ -136,6 +145,19 @@ function bindCanvasPointerEvents(
   canvas.addEventListener("pointercancel", () => {
     app.handlePointerCancel();
   });
+  canvas.addEventListener(
+    "wheel",
+    (e: WheelEvent) => {
+      e.preventDefault();
+      app.handleWheel(e.deltaY);
+    },
+    { passive: false },
+  );
+}
+
+function hasSafeCapsuleQuery(g: DomGlobalLike): boolean {
+  const search = g.location?.search ?? "";
+  return /(?:^|[?&])safe=on(?:&|$)/.test(search);
 }
 
 function bootWebPreview(): void {
@@ -154,8 +176,12 @@ function bootWebPreview(): void {
   preloadBundledGameFont(g);
   installLongPressSelectionGuards(g, canvas, platform);
 
+  const manifest = cozyAtlasJson as unknown as CozyAtlasManifest;
+  const fontMetrics = fontMetricsJson as unknown as FontMetricsTable;
+  const catalog = facilitiesJson as unknown as FacilitiesCatalog;
+  const copy = copyJson as unknown as CopyCatalog;
   const ImageCtor = g.Image;
-  const art = loadArtRegistry(() => new ImageCtor(), "./images");
+  const art = loadArtRegistry(() => new ImageCtor(), manifest, "./images");
   const levels = [
     ...(ch1LevelsJson as unknown as AsciiLevelConfig[]),
     ...(ch2LevelsJson as unknown as AsciiLevelConfig[]),
@@ -163,10 +189,17 @@ function bootWebPreview(): void {
     ...(ch4LevelsJson as unknown as AsciiLevelConfig[]),
     ...(ch5LevelsJson as unknown as AsciiLevelConfig[]),
   ];
-  const trinkets = trinketsJson as unknown as TrinketConfig[];
-  const copy = copyJson as unknown as CopyCatalog;
 
-  const app = new GameApp({ platform, art, levels, trinkets, copy });
+  const app = new GameApp({
+    platform,
+    art,
+    levels,
+    catalog,
+    copy,
+    fontMetrics,
+    manifest,
+    renderMockCapsule: hasSafeCapsuleQuery(g),
+  });
   g.__WCO_APP__ = app;
 
   const syncViewport = (): void => {

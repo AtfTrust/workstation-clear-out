@@ -1,0 +1,332 @@
+{
+  "facilities": [
+    {
+      "id": "teabar",
+      "name": "云朵奶茶吧",
+      "shortTag": "奶茶吧",
+      "category": "drink",
+      "spriteId": "facility_teabar",
+      "segmentCosts": [240, 280, 320, 360, 400],
+      "levelCostStep": 100,
+      "maxLevel": 20,
+      "unlockItemId": "pearl_latte",
+      "milestoneItemIds": ["pearl_latte"],
+      "sugarGemReward": 20,
+      "coinBonusPerStage": 25,
+      "defaultPreviewState": { "level": 12, "segmentsLit": 4 }
+    },
+    {
+      "id": "bento",
+      "name": "暖暖便当柜",
+      "shortTag": "便当柜",
+      "category": "bento",
+      "spriteId": "facility_bento",
+      "segmentCosts": [230, 260, 300, 340, 380],
+      "levelCostStep": 80,
+      "maxLevel": 20,
+      "unlockItemId": "rice_ball",
+      "milestoneItemIds": ["rice_ball", "egg_sandwich", "curry_box"],
+      "sugarGemReward": 18,
+      "coinBonusPerStage": 22,
+      "defaultPreviewState": { "level": 9, "segmentsLit": 3 }
+    },
+    {
+      "id": "water",
+      "name": "咕噜矿泉水",
+      "shortTag": "矿泉水",
+      "category": "drink",
+      "spriteId": "facility_water",
+      "segmentCosts": [290, 330, 370, 410, 450],
+      "levelCostStep": 80,
+      "maxLevel": 20,
+      "unlockItemId": "mint_soda",
+      "milestoneItemIds": ["mint_soda"],
+      "sugarGemReward": 15,
+      "coinBonusPerStage": 18,
+      "defaultPreviewState": { "level": 5, "segmentsLit": 2 }
+    },
+    {
+      "id": "cooler",
+      "name": "冰爽饮料柜",
+      "shortTag": "饮料柜",
+      "category": "drink",
+      "spriteId": "facility_cooler",
+      "segmentCosts": [260, 300, 340, 380, 420],
+      "levelCostStep": 85,
+      "maxLevel": 20,
+      "unlockItemId": "lemon_tea",
+      "milestoneItemIds": ["lemon_tea"],
+      "sugarGemReward": 16,
+      "coinBonusPerStage": 20,
+      "defaultPreviewState": { "level": 4, "segmentsLit": 1 }
+    },
+    {
+      "id": "dessert",
+      "name": "星星甜品柜",
+      "shortTag": "甜品柜",
+      "category": "dessert",
+      "spriteId": "facility_dessert",
+      "segmentCosts": [300, 340, 380, 420, 460],
+      "levelCostStep": 90,
+      "maxLevel": 20,
+      "unlockItemId": "milk_pudding",
+      "milestoneItemIds": ["milk_pudding", "cream_puff", "honey_waffle"],
+      "sugarGemReward": 20,
+      "coinBonusPerStage": 24,
+      "defaultPreviewState": { "level": 6, "segmentsLit": 2 }
+    },
+    {
+      "id": "snack",
+      "name": "咔滋零食架",
+      "shortTag": "零食架",
+      "category": "snack",
+      "spriteId": "facility_snack",
+      "segmentCosts": [250, 290, 330, 370, 410],
+      "levelCostStep": 80,
+      "maxLevel": 20,
+      "unlockItemId": "cheese_cookie",
+      "milestoneItemIds": ["cheese_cookie", "seaweed_roll", "sugar_cube"],
+      "sugarGemReward": 15,
+      "coinBonusPerStage": 18,
+      "defaultPreviewState": { "level": 3, "segmentsLit": 1 }
+    }
+  ],
+  "items": [
+    {
+      "id": "cloud_milktea",
+      "name": "云朵奶茶",
+      "tagLine": "绵密奶盖",
+      "category": "drink",
+      "facilityId": "teabar",
+      "unlockByDefault": true,
+      "accentHex": "#FFA6B8",
+      "foleyCue": "tea_bubble",
+      "priceCoins": 18
+    },
+    {
+      "id": "warm_bento",
+      "name": "暖暖便当",
+      "tagLine": "热乎满格",
+      "category": "bento",
+      "facilityId": "bento",
+      "unlockByDefault": true,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_ceramic",
+      "priceCoins": 24
+    },
+    {
+      "id": "gulu_water",
+      "name": "咕噜泉水",
+      "tagLine": "清冽解渴",
+      "category": "drink",
+      "facilityId": "water",
+      "unlockByDefault": true,
+      "accentHex": "#8AD4F5",
+      "foleyCue": "land_click",
+      "priceCoins": 12
+    },
+    {
+      "id": "star_cake",
+      "name": "星星蛋糕",
+      "tagLine": "松软香甜",
+      "category": "dessert",
+      "facilityId": "dessert",
+      "unlockByDefault": true,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_soft",
+      "priceCoins": 22
+    },
+    {
+      "id": "crisp_snack",
+      "name": "咔滋薯片",
+      "tagLine": "金黄酥脆",
+      "category": "snack",
+      "facilityId": "snack",
+      "unlockByDefault": true,
+      "accentHex": "#7ED6A0",
+      "foleyCue": "land_tin",
+      "priceCoins": 15
+    },
+    {
+      "id": "duck_badge",
+      "name": "鸭鸭徽章",
+      "tagLine": "店长纪念",
+      "category": "snack",
+      "facilityId": "snack",
+      "unlockByDefault": true,
+      "accentHex": "#8AD4F5",
+      "foleyCue": "land_click",
+      "priceCoins": 20
+    },
+    {
+      "id": "pearl_latte",
+      "name": "珍珠拿铁",
+      "tagLine": "焦糖软糯",
+      "category": "drink",
+      "facilityId": "teabar",
+      "unlockByDefault": false,
+      "accentHex": "#E8C79E",
+      "foleyCue": "tea_bubble",
+      "priceCoins": 26
+    },
+    {
+      "id": "lemon_tea",
+      "name": "鲜柠果茶",
+      "tagLine": "酸甜沁爽",
+      "category": "drink",
+      "facilityId": "cooler",
+      "unlockByDefault": false,
+      "accentHex": "#FFD460",
+      "foleyCue": "tea_bubble",
+      "priceCoins": 22
+    },
+    {
+      "id": "mint_soda",
+      "name": "薄荷汽水",
+      "tagLine": "气泡冰爽",
+      "category": "drink",
+      "facilityId": "water",
+      "unlockByDefault": false,
+      "accentHex": "#7ED6A0",
+      "foleyCue": "land_tin",
+      "priceCoins": 20
+    },
+    {
+      "id": "rice_ball",
+      "name": "海苔饭团",
+      "tagLine": "饱满糯香",
+      "category": "bento",
+      "facilityId": "bento",
+      "unlockByDefault": false,
+      "accentHex": "#7ED6A0",
+      "foleyCue": "land_soft",
+      "priceCoins": 25
+    },
+    {
+      "id": "egg_sandwich",
+      "name": "厚蛋吐司",
+      "tagLine": "奶香松厚",
+      "category": "bento",
+      "facilityId": "bento",
+      "unlockByDefault": false,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_soft",
+      "priceCoins": 28
+    },
+    {
+      "id": "curry_box",
+      "name": "咖喱饭盒",
+      "tagLine": "浓香暖胃",
+      "category": "bento",
+      "facilityId": "bento",
+      "unlockByDefault": false,
+      "accentHex": "#E8C79E",
+      "foleyCue": "land_ceramic",
+      "priceCoins": 32
+    },
+    {
+      "id": "milk_pudding",
+      "name": "奶泡布丁",
+      "tagLine": "入口即化",
+      "category": "dessert",
+      "facilityId": "dessert",
+      "unlockByDefault": false,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_ceramic",
+      "priceCoins": 24
+    },
+    {
+      "id": "cream_puff",
+      "name": "奶油泡芙",
+      "tagLine": "酥皮爆浆",
+      "category": "dessert",
+      "facilityId": "dessert",
+      "unlockByDefault": false,
+      "accentHex": "#FFA6B8",
+      "foleyCue": "land_soft",
+      "priceCoins": 26
+    },
+    {
+      "id": "honey_waffle",
+      "name": "蜂蜜华夫",
+      "tagLine": "格子焦香",
+      "category": "dessert",
+      "facilityId": "dessert",
+      "unlockByDefault": false,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_soft",
+      "priceCoins": 30
+    },
+    {
+      "id": "cheese_cookie",
+      "name": "芝士曲奇",
+      "tagLine": "咸甜黄油",
+      "category": "snack",
+      "facilityId": "snack",
+      "unlockByDefault": false,
+      "accentHex": "#FFD460",
+      "foleyCue": "land_click",
+      "priceCoins": 22
+    },
+    {
+      "id": "seaweed_roll",
+      "name": "海苔脆卷",
+      "tagLine": "一口嘎嘣",
+      "category": "snack",
+      "facilityId": "snack",
+      "unlockByDefault": false,
+      "accentHex": "#7ED6A0",
+      "foleyCue": "land_tin",
+      "priceCoins": 24
+    },
+    {
+      "id": "sugar_cube",
+      "name": "蜜桃方糖",
+      "tagLine": "晶莹甜心",
+      "category": "snack",
+      "facilityId": "snack",
+      "unlockByDefault": false,
+      "accentHex": "#FFA6B8",
+      "foleyCue": "land_click",
+      "priceCoins": 28
+    }
+  ],
+  "decors": [
+    {
+      "id": "mint_awning",
+      "name": "薄荷遮阳棚",
+      "tagLine": "清凉门头",
+      "costCoins": 600,
+      "costSugarGems": 0,
+      "unlockedByDefault": true,
+      "accentHex": "#7ED6A0"
+    },
+    {
+      "id": "daisy_planter",
+      "name": "雏菊花箱",
+      "tagLine": "窗台花香",
+      "costCoins": 880,
+      "costSugarGems": 0,
+      "unlockedByDefault": false,
+      "accentHex": "#FFD460"
+    },
+    {
+      "id": "honey_lamp",
+      "name": "蜂蜜暖灯",
+      "tagLine": "暖光迎客",
+      "costCoins": 1200,
+      "costSugarGems": 15,
+      "unlockedByDefault": false,
+      "accentHex": "#FFA6B8"
+    },
+    {
+      "id": "pond_float",
+      "name": "小鸭泳圈",
+      "tagLine": "庭院戏水",
+      "costCoins": 0,
+      "costSugarGems": 30,
+      "unlockedByDefault": false,
+      "accentHex": "#8AD4F5"
+    }
+  ]
+}

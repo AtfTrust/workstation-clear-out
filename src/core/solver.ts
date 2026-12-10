@@ -34,19 +34,19 @@ interface FastBoardGraph {
   readonly items: readonly DeskItem[];
   readonly itemBlockers: ReadonlyArray<readonly number[]>;
   readonly unblocksCount: readonly number[];
-  readonly catBlockers: ReadonlyArray<readonly number[]>;
+  readonly duckBlockers: ReadonlyArray<readonly number[]>;
   readonly permanentlyBlocked: Uint8Array;
-  readonly initialCatZzz: readonly number[];
+  readonly initialDuckZzz: readonly number[];
 }
 
 function encodeItemBitmasks(
   items: readonly DeskItem[],
   indexById: ReadonlyMap<string, number>,
 ): string {
-  const buckets = [0, 0, 0, 0, 0, 0];
+  const buckets = [0, 0, 0, 0, 0];
   for (const item of items) {
     const idx = indexById.get(item.id) ?? 0;
-    const slot = Math.min(5, Math.trunc(idx / 30));
+    const slot = Math.min(4, Math.trunc(idx / 30));
     const bit = idx % 30;
     buckets[slot] = (buckets[slot] ?? 0) | (1 << bit);
   }
@@ -55,12 +55,12 @@ function encodeItemBitmasks(
 
 function buildStateKey(state: SessionState, indexById: ReadonlyMap<string, number>): string {
   const maskPart = encodeItemBitmasks(state.desk.items, indexById);
-  const catKey = state.desk.obstacles
-    .filter((obs) => obs.kind === "sleeping_cat")
+  const duckKey = state.desk.obstacles
+    .filter((obs) => obs.kind === "napping_duck")
     .map((obs) => obs.remainingZzz)
     .join(",");
   const trayKey = state.tray.map((slot) => slot.itemType.slice(0, 3)).join("");
-  return `${state.waveIndex}:${maskPart}:${trayKey}:${catKey}:${state.sealedSlots}`;
+  return `${state.waveIndex}:${maskPart}:${trayKey}:${duckKey}`;
 }
 
 function countTypeInTray(state: SessionState, itemType: ItemId): number {
@@ -71,8 +71,15 @@ function countTypeInTray(state: SessionState, itemType: ItemId): number {
   return count;
 }
 
-function isBlockingLower(upper: DeskItem, lower: DeskItem): boolean {
-  if (upper.id === lower.id) return false;
+function isStackItemBlocking(upper: DeskItem, lower: DeskItem): boolean {
+  return (
+    upper.stackSide !== undefined &&
+    upper.stackSide === lower.stackSide &&
+    (upper.stackIndex ?? 0) > (lower.stackIndex ?? 0)
+  );
+}
+
+function isBoardItemBlocking(upper: DeskItem, lower: DeskItem): boolean {
   if (upper.layer > lower.layer && doFootprintsOverlap(upper.hx, upper.hy, lower.hx, lower.hy)) {
     return true;
   }
@@ -84,6 +91,13 @@ function isBlockingLower(upper: DeskItem, lower: DeskItem): boolean {
   );
 }
 
+function isBlockingLower(upper: DeskItem, lower: DeskItem): boolean {
+  if (upper.id === lower.id || upper.zone !== lower.zone) return false;
+  if (lower.zone === "stack") return isStackItemBlocking(upper, lower);
+  if (lower.zone === "board") return isBoardItemBlocking(upper, lower);
+  return false;
+}
+
 function scoreBoardNeighbors(state: SessionState, item: DeskItem): number {
   let unblocksCount = 0;
   let uncoveredSameType = 0;
@@ -92,14 +106,14 @@ function scoreBoardNeighbors(state: SessionState, item: DeskItem): number {
     if (isBlockingLower(item, other)) unblocksCount += 1;
     if (other.itemType === item.itemType && state.floatingIds.has(other.id)) uncoveredSameType += 1;
   }
-  const urgentBoost = (item.urgentSteps ?? 0) > 0 ? 120 : 0;
-  return uncoveredSameType * 45 + unblocksCount * 26 + urgentBoost;
+  return uncoveredSameType * 45 + unblocksCount * 26;
 }
 
 function scoreCandidateMove(state: SessionState, item: DeskItem): number {
   const countInTray = countTypeInTray(state, item.itemType);
   if (countInTray === 2) return 1200 + scoreBoardNeighbors(state, item);
-  return countInTray * 150 + scoreBoardNeighbors(state, item) + item.layer * 8;
+  const elevation = item.zone === "stack" ? (item.stackIndex ?? 0) * 6 : item.layer * 8;
+  return countInTray * 150 + scoreBoardNeighbors(state, item) + elevation;
 }
 
 function findSafeExposedTripletLead(
@@ -110,7 +124,7 @@ function findSafeExposedTripletLead(
   for (const item of sortedFloating) {
     exposedByType.set(item.itemType, (exposedByType.get(item.itemType) ?? 0) + 1);
   }
-  const maxSafe = state.trayCapacity - state.sealedSlots - 3;
+  const maxSafe = state.trayCapacity - 3;
   for (const item of sortedFloating) {
     const inTray = countTypeInTray(state, item.itemType);
     const exposed = exposedByType.get(item.itemType) ?? 0;
@@ -155,11 +169,27 @@ function searchDfsSingleWave(
   return false;
 }
 
+function attachWaveStacks(
+  base: AsciiLevelConfig,
+  count: number | undefined,
+  stacks: AsciiLevelConfig["sideStacks"],
+): AsciiLevelConfig {
+  let out = base;
+  if (count !== undefined) out = { ...out, sideStackCount: count };
+  if (stacks !== undefined) out = { ...out, sideStacks: stacks };
+  return out;
+}
+
 function buildWaveConfigSlice(config: AsciiLevelConfig, waveIdx: number): AsciiLevelConfig {
-  const { extraWaves: _drop, ...single } = config;
-  if (waveIdx === 0) return single;
+  const { extraWaves: _dropWaves, sideStackCount: w0Count, sideStacks: w0Stacks, ...base } = config;
+  if (waveIdx === 0) return attachWaveStacks(base, w0Count, w0Stacks);
   const extra = config.extraWaves?.[waveIdx - 1];
-  return extra ? { ...single, layers: extra.layers, legend: extra.legend } : single;
+  if (!extra) return base;
+  return attachWaveStacks(
+    { ...base, layers: extra.layers, legend: extra.legend },
+    extra.sideStackCount,
+    extra.sideStacks,
+  );
 }
 
 export function solveLevel(config: AsciiLevelConfig, maxVisitedPerWave = 25_000): SolverResult {
@@ -198,25 +228,33 @@ export function solveLevel(config: AsciiLevelConfig, maxVisitedPerWave = 25_000)
   };
 }
 
-function collectUpperCatIndices(target: DeskItem, cats: readonly DeskObstacle[]): number[] {
-  const upperCats: number[] = [];
-  cats.forEach((cat, idx) => {
-    if (cat.layer > target.layer && doFootprintsOverlap(cat.hx, cat.hy, target.hx, target.hy)) {
-      upperCats.push(idx);
+function collectUpperDuckIndices(target: DeskItem, ducks: readonly DeskObstacle[]): number[] {
+  if (target.zone !== "board") return [];
+  const upperDucks: number[] = [];
+  ducks.forEach((duck, idx) => {
+    if (duck.layer > target.layer && doFootprintsOverlap(duck.hx, duck.hy, target.hx, target.hy)) {
+      upperDucks.push(idx);
     }
   });
-  return upperCats;
+  return upperDucks;
+}
+
+function isPermanentlyBlockedOnBoard(target: DeskItem, permObs: readonly DeskObstacle[]): boolean {
+  if (target.zone !== "board") return false;
+  return permObs.some(
+    (obs) => obs.layer > target.layer && doFootprintsOverlap(obs.hx, obs.hy, target.hx, target.hy),
+  );
 }
 
 function computeSingleItemBlockers(
   target: DeskItem,
   items: readonly DeskItem[],
-  cats: readonly DeskObstacle[],
+  ducks: readonly DeskObstacle[],
   permObs: readonly DeskObstacle[],
 ): {
   readonly upperItems: number[];
   readonly lowerCoveredCount: number;
-  readonly upperCats: number[];
+  readonly upperDucks: number[];
   readonly permBlocked: boolean;
 } {
   const upperItems: number[] = [];
@@ -226,27 +264,28 @@ function computeSingleItemBlockers(
     if (isBlockingLower(other, target)) upperItems.push(idx);
     if (isBlockingLower(target, other)) lowerCoveredCount += 1;
   });
-  const upperCats = collectUpperCatIndices(target, cats);
-  const permBlocked = permObs.some(
-    (obs) => obs.layer > target.layer && doFootprintsOverlap(obs.hx, obs.hy, target.hx, target.hy),
-  );
-  return { upperItems, lowerCoveredCount, upperCats, permBlocked };
+  return {
+    upperItems,
+    lowerCoveredCount,
+    upperDucks: collectUpperDuckIndices(target, ducks),
+    permBlocked: isPermanentlyBlockedOnBoard(target, permObs),
+  };
 }
 
 function buildFastBoardGraph(desk: DeskState): FastBoardGraph {
   const items = desk.items;
-  const cats = desk.obstacles.filter((o) => o.kind === "sleeping_cat");
-  const permObs = desk.obstacles.filter((o) => o.kind !== "sleeping_cat");
+  const ducks = desk.obstacles.filter((o) => o.kind === "napping_duck");
+  const permObs = desk.obstacles.filter((o) => o.kind !== "napping_duck");
   const itemBlockers: number[][] = [];
   const unblocksCount: number[] = [];
-  const catBlockers: number[][] = [];
+  const duckBlockers: number[][] = [];
   const permanentlyBlocked = new Uint8Array(items.length);
 
   items.forEach((target, idx) => {
-    const res = computeSingleItemBlockers(target, items, cats, permObs);
+    const res = computeSingleItemBlockers(target, items, ducks, permObs);
     itemBlockers.push(res.upperItems);
     unblocksCount.push(res.lowerCoveredCount);
-    catBlockers.push(res.upperCats);
+    duckBlockers.push(res.upperDucks);
     if (res.permBlocked) permanentlyBlocked[idx] = 1;
   });
 
@@ -254,9 +293,9 @@ function buildFastBoardGraph(desk: DeskState): FastBoardGraph {
     items,
     itemBlockers,
     unblocksCount,
-    catBlockers,
+    duckBlockers,
     permanentlyBlocked,
-    initialCatZzz: cats.map((c) => c.remainingZzz),
+    initialDuckZzz: ducks.map((d) => d.remainingZzz),
   };
 }
 
@@ -271,21 +310,21 @@ function isFastItemUncovered(
   idx: number,
   graph: FastBoardGraph,
   alive: Uint8Array,
-  catZzz: Int16Array,
+  duckZzz: Int16Array,
 ): boolean {
   if (alive[idx] === 0 || graph.permanentlyBlocked[idx] === 1) return false;
   if (hasActiveBlocker(graph.itemBlockers[idx] ?? [], alive)) return false;
-  return !hasActiveBlocker(graph.catBlockers[idx] ?? [], catZzz);
+  return !hasActiveBlocker(graph.duckBlockers[idx] ?? [], duckZzz);
 }
 
 function collectUncoveredIndices(
   graph: FastBoardGraph,
   alive: Uint8Array,
-  catZzz: Int16Array,
+  duckZzz: Int16Array,
 ): number[] {
   const out: number[] = [];
   for (let i = 0; i < graph.items.length; i += 1) {
-    if (isFastItemUncovered(i, graph, alive, catZzz)) out.push(i);
+    if (isFastItemUncovered(i, graph, alive, duckZzz)) out.push(i);
   }
   return out;
 }
@@ -298,7 +337,7 @@ function filterIndicesByCount(
   exact: boolean,
 ): number[] {
   return uncovered.filter((idx) => {
-    const c = counts.get(items[idx]?.itemType ?? "coffee_cup") ?? 0;
+    const c = counts.get(items[idx]?.itemType ?? "cloud_milktea") ?? 0;
     return exact ? c === minCount : c >= minCount;
   });
 }
@@ -309,7 +348,7 @@ function countIndexedTypes(
 ): Map<ItemId, number> {
   const counts = new Map<ItemId, number>();
   for (const idx of indices) {
-    const t = items[idx]?.itemType ?? "coffee_cup";
+    const t = items[idx]?.itemType ?? "cloud_milktea";
     counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   return counts;
@@ -323,8 +362,8 @@ function scoreSingleUnblockingCandidate(
   const item = graph.items[idx];
   if (!item) return 0;
   const same = boardCounts.get(item.itemType) ?? 0;
-  const urg = item.urgentSteps !== null && item.urgentSteps !== undefined ? 18 : 0;
-  return (graph.unblocksCount[idx] ?? 0) * 14 + same * 10 + item.layer * 3 + urg;
+  const elevation = item.zone === "stack" ? (item.stackIndex ?? 0) : item.layer;
+  return (graph.unblocksCount[idx] ?? 0) * 14 + same * 10 + elevation * 3;
 }
 
 function pickBestUnblockingIndex(
@@ -344,6 +383,18 @@ function pickBestUnblockingIndex(
   return best;
 }
 
+function filterSafeSecondChoices(
+  second: readonly number[],
+  graph: FastBoardGraph,
+  boardCounts: ReadonlyMap<ItemId, number>,
+  trayLen: number,
+): number[] {
+  return second.filter(
+    (idx) =>
+      (boardCounts.get(graph.items[idx]?.itemType ?? "cloud_milktea") ?? 0) >= 2 || trayLen <= 4,
+  );
+}
+
 function pickTacticianMove(
   uncovered: readonly number[],
   third: readonly number[],
@@ -356,10 +407,7 @@ function pickTacticianMove(
 ): number {
   if (third.length > 0) return pickBestUnblockingIndex(third, graph, boardCounts);
   if (second.length > 0) {
-    const safePairs = second.filter(
-      (idx) =>
-        (boardCounts.get(graph.items[idx]?.itemType ?? "coffee_cup") ?? 0) >= 2 || trayLen <= 4,
-    );
+    const safePairs = filterSafeSecondChoices(second, graph, boardCounts, trayLen);
     if (safePairs.length > 0 && prng.nextFloat() < 0.92) {
       return pickBestUnblockingIndex(safePairs, graph, boardCounts);
     }
@@ -414,21 +462,21 @@ function pickArchetypeMove(
   return pickCasualArchetypeMove(archetype === "greedy", uncovered, third, second, pairs, prng);
 }
 
-function decrementPositiveCats(catZzz: Int16Array): void {
-  for (let c = 0; c < catZzz.length; c += 1) {
-    const cur = catZzz[c] ?? 0;
-    if (cur > 0) catZzz[c] = cur - 1;
+function decrementPositiveDucks(duckZzz: Int16Array): void {
+  for (let d = 0; d < duckZzz.length; d += 1) {
+    const cur = duckZzz[d] ?? 0;
+    if (cur > 0) duckZzz[d] = cur - 1;
   }
 }
 
-function applyFastTrayTap(tray: ItemId[], tappedType: ItemId, catZzz: Int16Array): boolean {
+function applyFastTrayTap(tray: ItemId[], tappedType: ItemId, duckZzz: Int16Array): boolean {
   tray.push(tappedType);
   if (tray.filter((t) => t === tappedType).length < 3) return false;
 
   for (let i = tray.length - 1; i >= 0; i -= 1) {
     if (tray[i] === tappedType) tray.splice(i, 1);
   }
-  decrementPositiveCats(catZzz);
+  decrementPositiveDucks(duckZzz);
   return true;
 }
 
@@ -441,16 +489,16 @@ function simulateSingleGraphWave(
   const waveItems = graph.items.length;
   const alive = new Uint8Array(waveItems);
   alive.fill(1);
-  const catZzz = Int16Array.from(graph.initialCatZzz);
+  const duckZzz = Int16Array.from(graph.initialDuckZzz);
   let clearedDelta = 0;
 
   for (let step = 0; step < waveItems; step += 1) {
-    const uncovered = collectUncoveredIndices(graph, alive, catZzz);
+    const uncovered = collectUncoveredIndices(graph, alive, duckZzz);
     if (uncovered.length === 0) return { ok: false, clearedDelta };
     const chosenIdx = pickArchetypeMove(archetype, uncovered, graph, tray, prng);
     alive[chosenIdx] = 0;
-    const tappedType = graph.items[chosenIdx]?.itemType ?? "coffee_cup";
-    if (applyFastTrayTap(tray, tappedType, catZzz)) {
+    const tappedType = graph.items[chosenIdx]?.itemType ?? "cloud_milktea";
+    if (applyFastTrayTap(tray, tappedType, duckZzz)) {
       clearedDelta += 1;
     } else if (tray.length >= 7) {
       return { ok: false, clearedDelta };

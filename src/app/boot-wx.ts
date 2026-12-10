@@ -1,11 +1,19 @@
-import trinketsJson from "../../assets/configs/trinkets.json";
+import cozyAtlasJson from "../../assets/configs/cozy-atlas.json";
+import facilitiesJson from "../../assets/configs/facilities.json";
+import fontMetricsJson from "../../assets/configs/font-metrics.json";
 import copyJson from "../../assets/copy/zh-CN.json";
 import ch1LevelsJson from "../../assets/levels/ch1.json";
 import ch2LevelsJson from "../../assets/levels/ch2.json";
 import ch3LevelsJson from "../../assets/levels/ch3.json";
 import ch4LevelsJson from "../../assets/levels/ch4.json";
 import ch5LevelsJson from "../../assets/levels/ch5.json";
-import type { AsciiLevelConfig, CopyCatalog, TrinketConfig } from "../configs/types";
+import type {
+  AsciiLevelConfig,
+  CopyCatalog,
+  CozyAtlasManifest,
+  FacilitiesCatalog,
+  FontMetricsTable,
+} from "../configs/types";
 import { WeChatPlatformAdapter } from "../infra/wechat/wechat-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
 import { setRuntimeFontFamily } from "../render/typography";
@@ -53,6 +61,32 @@ function tryLoadBundledWeChatFont(runtime: WxRuntime): void {
   }
 }
 
+function attachWeChatLifecycleEvents(
+  runtime: WxRuntime,
+  app: GameApp,
+  copy: CopyCatalog,
+  syncCanvasBuffer: () => void,
+  setPaused: (val: boolean) => void,
+): void {
+  runtime.onTouchStart((e) => {
+    const pt = extractPt(e.touches[0]);
+    if (pt) app.handlePointerDown(pt.x, pt.y, Date.now());
+  });
+  runtime.onTouchMove((e) => {
+    const pt = extractPt(e.touches[0]);
+    if (pt) app.handlePointerMove(pt.x, pt.y);
+  });
+  runtime.onTouchEnd((e) => {
+    const pt = extractPt(e.changedTouches[0]);
+    if (pt) app.handlePointerUp(pt.x, pt.y, Date.now());
+  });
+  runtime.onTouchCancel?.(() => app.handlePointerCancel());
+  runtime.onWindowResize?.(() => syncCanvasBuffer());
+  runtime.onShareAppMessage?.(() => ({ title: `${copy.gameTitle} · ${copy.shareTitle}` }));
+  runtime.onHide?.(() => setPaused(true));
+  runtime.onShow?.(() => setPaused(false));
+}
+
 function bootWeChatGame(): void {
   if (typeof wx === "undefined") return;
 
@@ -67,7 +101,11 @@ function bootWeChatGame(): void {
     isProductionBuild: true,
   });
 
-  const art = loadArtRegistry(() => wx.createImage(), "images");
+  const manifest = cozyAtlasJson as unknown as CozyAtlasManifest;
+  const fontMetrics = fontMetricsJson as unknown as FontMetricsTable;
+  const catalog = facilitiesJson as unknown as FacilitiesCatalog;
+  const copy = copyJson as unknown as CopyCatalog;
+  const art = loadArtRegistry(() => wx.createImage(), manifest, "images");
   const levels = [
     ...(ch1LevelsJson as unknown as AsciiLevelConfig[]),
     ...(ch2LevelsJson as unknown as AsciiLevelConfig[]),
@@ -75,10 +113,17 @@ function bootWeChatGame(): void {
     ...(ch4LevelsJson as unknown as AsciiLevelConfig[]),
     ...(ch5LevelsJson as unknown as AsciiLevelConfig[]),
   ];
-  const trinkets = trinketsJson as unknown as TrinketConfig[];
-  const copy = copyJson as unknown as CopyCatalog;
 
-  const app = new GameApp({ platform, art, levels, trinkets, copy });
+  const app = new GameApp({
+    platform,
+    art,
+    levels,
+    catalog,
+    copy,
+    fontMetrics,
+    manifest,
+    renderMockCapsule: false,
+  });
 
   const syncCanvasBuffer = (): void => {
     app.refreshLayout();
@@ -88,34 +133,9 @@ function bootWeChatGame(): void {
   };
   syncCanvasBuffer();
 
-  wx.onTouchStart((e) => {
-    const pt = extractPt(e.touches[0]);
-    if (pt) app.handlePointerDown(pt.x, pt.y, Date.now());
-  });
-  wx.onTouchMove((e) => {
-    const pt = extractPt(e.touches[0]);
-    if (pt) app.handlePointerMove(pt.x, pt.y);
-  });
-  wx.onTouchEnd((e) => {
-    const pt = extractPt(e.changedTouches[0]);
-    if (pt) app.handlePointerUp(pt.x, pt.y, Date.now());
-  });
-  wx.onTouchCancel?.(() => app.handlePointerCancel());
-  wx.onWindowResize?.(() => syncCanvasBuffer());
-
-  wx.onShareAppMessage?.(() => {
-    const stageNum = Math.max(1, app.getSession().config.stageNumber || 1);
-    return {
-      title: copy.shareTemplate.replace("{stage}", String(stageNum)),
-    };
-  });
-
   let paused = false;
-  wx.onHide?.(() => {
-    paused = true;
-  });
-  wx.onShow?.(() => {
-    paused = false;
+  attachWeChatLifecycleEvents(wx, app, copy, syncCanvasBuffer, (v) => {
+    paused = v;
   });
 
   const canvasRaf = (

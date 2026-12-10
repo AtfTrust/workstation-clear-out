@@ -1,6 +1,5 @@
 import type { DeskItem, DeskObstacle, DeskState, ItemId } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
-import type { TraySlot } from "./tray/tray-machine";
 
 export interface PickEvaluation {
   readonly canPick: boolean;
@@ -13,14 +12,13 @@ export function doFootprintsOverlap(ax: number, ay: number, bx: number, by: numb
 }
 
 export function isObstacleBlocking(obstacle: DeskObstacle): boolean {
-  if (obstacle.kind === "sleeping_cat") {
+  if (obstacle.kind === "napping_duck") {
     return obstacle.remainingZzz > 0;
   }
   return true;
 }
 
-function isOtherItemCoveringTarget(other: DeskItem, target: DeskItem): boolean {
-  if (other.id === target.id) return false;
+function isBoardItemCoveredByBoardOther(other: DeskItem, target: DeskItem): boolean {
   if (other.layer > target.layer && doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)) {
     return true;
   }
@@ -32,29 +30,48 @@ function isOtherItemCoveringTarget(other: DeskItem, target: DeskItem): boolean {
   );
 }
 
+export function isOtherItemCoveringTarget(other: DeskItem, target: DeskItem): boolean {
+  if (other.id === target.id || target.zone === "hold") {
+    return false;
+  }
+  if (target.zone === "stack") {
+    return (
+      other.zone === "stack" &&
+      other.stackSide === target.stackSide &&
+      (other.stackIndex ?? 0) > (target.stackIndex ?? 0)
+    );
+  }
+  return other.zone === "board" && isBoardItemCoveredByBoardOther(other, target);
+}
+
+function collectBlockingObstacleIds(
+  obstacles: readonly DeskObstacle[],
+  target: DeskItem,
+): string[] {
+  if (target.zone !== "board") return [];
+  const ids: string[] = [];
+  for (const obs of obstacles) {
+    if (
+      obs.layer > target.layer &&
+      isObstacleBlocking(obs) &&
+      doFootprintsOverlap(obs.hx, obs.hy, target.hx, target.hy)
+    ) {
+      ids.push(obs.id);
+    }
+  }
+  return ids;
+}
+
 export function evaluateItemPick(desk: DeskState, itemId: string): PickEvaluation {
   const target = desk.items.find((item) => item.id === itemId);
   if (!target) {
     return { canPick: false, blockerItemIds: [], blockerObstacleIds: [] };
   }
 
-  const blockerItemIds: string[] = [];
-  for (const other of desk.items) {
-    if (isOtherItemCoveringTarget(other, target)) {
-      blockerItemIds.push(other.id);
-    }
-  }
-
-  const blockerObstacleIds: string[] = [];
-  for (const obs of desk.obstacles) {
-    if (
-      obs.layer > target.layer &&
-      isObstacleBlocking(obs) &&
-      doFootprintsOverlap(obs.hx, obs.hy, target.hx, target.hy)
-    ) {
-      blockerObstacleIds.push(obs.id);
-    }
-  }
+  const blockerItemIds = desk.items
+    .filter((other) => isOtherItemCoveringTarget(other, target))
+    .map((other) => other.id);
+  const blockerObstacleIds = collectBlockingObstacleIds(desk.obstacles, target);
 
   return {
     canPick: blockerItemIds.length === 0 && blockerObstacleIds.length === 0,
@@ -100,92 +117,35 @@ export function revealFloatingStickyNotes(desk: DeskState): {
   };
 }
 
-function advanceSingleItemUrgency(
-  item: DeskItem,
-  isFloating: boolean,
-  tickCountdown: boolean,
-  activatedIds: string[],
-  expiredIds: string[],
-): DeskItem {
-  const cur = item.urgentSteps;
-  if (cur === undefined || cur === null) return item;
-
-  if (cur < 0) {
-    if (!isFloating) return item;
-    activatedIds.push(item.id);
-    return { ...item, urgentSteps: Math.abs(cur) };
-  }
-
-  if (!tickCountdown) return item;
-  const next = cur - 1;
-  if (next <= 0) {
-    expiredIds.push(item.id);
-    return { ...item, urgentSteps: null };
-  }
-  return { ...item, urgentSteps: next };
-}
-
-export function updateUrgentDeskItems(
-  desk: DeskState,
-  floatingIds: ReadonlySet<string>,
-  tickCountdown: boolean,
-): {
+export function decrementNappingDucks(desk: DeskState): {
   readonly desk: DeskState;
-  readonly activatedIds: readonly string[];
-  readonly expiredIds: readonly string[];
+  readonly wokenDuckIds: readonly string[];
 } {
-  const activatedIds: string[] = [];
-  const expiredIds: string[] = [];
-  let changed = false;
-
-  const nextItems = desk.items.map((item) => {
-    const updated = advanceSingleItemUrgency(
-      item,
-      floatingIds.has(item.id),
-      tickCountdown,
-      activatedIds,
-      expiredIds,
-    );
-    if (updated !== item) changed = true;
-    return updated;
-  });
-
-  return {
-    desk: changed ? { ...desk, items: nextItems } : desk,
-    activatedIds,
-    expiredIds,
-  };
-}
-
-export function decrementSleepingCats(desk: DeskState): {
-  readonly desk: DeskState;
-  readonly wokenCatIds: readonly string[];
-} {
-  const wokenCatIds: string[] = [];
+  const wokenDuckIds: string[] = [];
   let changed = false;
 
   const nextObstacles = desk.obstacles.map((obs) => {
-    if (obs.kind !== "sleeping_cat" || obs.remainingZzz <= 0) {
+    if (obs.kind !== "napping_duck" || obs.remainingZzz <= 0) {
       return obs;
     }
     changed = true;
     const nextZzz = obs.remainingZzz - 1;
     if (nextZzz === 0) {
-      wokenCatIds.push(obs.id);
+      wokenDuckIds.push(obs.id);
     }
     return { ...obs, remainingZzz: nextZzz };
   });
 
   if (!changed) {
-    return { desk, wokenCatIds: [] };
+    return { desk, wokenDuckIds: [] };
   }
   return {
     desk: { ...desk, obstacles: nextObstacles },
-    wokenCatIds,
+    wokenDuckIds,
   };
 }
 
-export function shuffleDeskItems(desk: DeskState, seed: number): DeskState {
+export function shufflePlayfieldItems(desk: DeskState, seed: number): DeskState {
   if (desk.items.length <= 1) {
     return desk;
   }
@@ -198,81 +158,7 @@ export function shuffleDeskItems(desk: DeskState, seed: number): DeskState {
   return { ...desk, items: nextItems };
 }
 
-function findTrayMatchedMagnetTarget(
-  tray: readonly TraySlot[],
-  trayCounts: ReadonlyMap<ItemId, number>,
-  deskCounts: ReadonlyMap<ItemId, number>,
-  wantTray: 1 | 2,
-): { readonly itemType: ItemId; readonly neededFromDesk: number } | null {
-  const need = 3 - wantTray;
-  const hit = tray.find(
-    (s) =>
-      (trayCounts.get(s.itemType) ?? 0) === wantTray && (deskCounts.get(s.itemType) ?? 0) >= need,
-  );
-  return hit ? { itemType: hit.itemType, neededFromDesk: need } : null;
-}
-
-function selectMagnetTargetType(
-  desk: DeskState,
-  tray: readonly TraySlot[],
-): { readonly itemType: ItemId; readonly neededFromDesk: number } | null {
-  const deskCounts = countTrayByType(desk.items.map((i) => i.itemType));
-  const trayCounts = countTrayByType(tray.map((s) => s.itemType));
-
-  const pairHit = findTrayMatchedMagnetTarget(tray, trayCounts, deskCounts, 2);
-  if (pairHit) return pairHit;
-  const singleHit = findTrayMatchedMagnetTarget(tray, trayCounts, deskCounts, 1);
-  if (singleHit) return singleHit;
-
-  for (const [itemType, count] of deskCounts.entries()) {
-    if (count >= 3) return { itemType, neededFromDesk: 3 };
-  }
-  return null;
-}
-
-function scoreMagnetCandidate(item: DeskItem, floatingIds: ReadonlySet<string>): number {
-  const urgScore = (item.urgentSteps ?? 0) > 0 ? 1000 : 0;
-  const floatScore = floatingIds.has(item.id) ? 100 : 0;
-  return urgScore + floatScore + item.layer;
-}
-
-export function extractMagnetTriplet(
-  desk: DeskState,
-  tray: readonly TraySlot[],
-  floatingIds: ReadonlySet<string>,
-): {
-  readonly itemType: ItemId;
-  readonly nextDesk: DeskState;
-  readonly nextTray: readonly TraySlot[];
-  readonly removedDeskItems: readonly DeskItem[];
-} | null {
-  const chosen = selectMagnetTargetType(desk, tray);
-  if (!chosen) return null;
-
-  const candidates = desk.items
-    .filter((i) => i.itemType === chosen.itemType)
-    .sort((a, b) => scoreMagnetCandidate(b, floatingIds) - scoreMagnetCandidate(a, floatingIds));
-
-  const picked = candidates.slice(0, chosen.neededFromDesk);
-  if (picked.length < chosen.neededFromDesk) return null;
-
-  const pickedSet = new Set(picked.map((i) => i.id));
-  let trayRemoveLeft = 3 - chosen.neededFromDesk;
-  const nextTray = tray.filter((slot) => {
-    if (slot.itemType === chosen.itemType && trayRemoveLeft > 0) {
-      trayRemoveLeft -= 1;
-      return false;
-    }
-    return true;
-  });
-
-  return {
-    itemType: chosen.itemType,
-    nextDesk: { ...desk, items: desk.items.filter((i) => !pickedSet.has(i.id)) },
-    nextTray,
-    removedDeskItems: picked,
-  };
-}
+export const shuffleDeskItems = shufflePlayfieldItems;
 
 function groupUncoveredByType(
   desk: DeskState,
@@ -331,7 +217,7 @@ function findSurfaceHint(
   }
   const topUncovered = desk.items
     .filter((i) => floatingIds.has(i.id))
-    .sort((a, b) => b.layer - a.layer);
+    .sort((a, b) => b.zIndex - a.zIndex);
   return topUncovered[0] ? [topUncovered[0].id] : [];
 }
 

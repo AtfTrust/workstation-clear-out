@@ -1,5 +1,5 @@
 {
-  "description": "《工位清个空》v3.0 准点下班大作战 · 手绘水彩风桌面叠层三消微信小游戏",
+  "description": "《云朵鸭鸭茶铺》v4.0 Rev.2 · 奶油薄荷蜜桃浅木等距治愈风微信小游戏",
   "packOptions": {
     "ignore": [],
     "include": []
@@ -17,6 +17,6 @@
   "compileType": "game",
   "libVersion": "3.5.0",
   "appid": "wx93db284072175f5a",
-  "projectname": "workstation-clear-out",
+  "projectname": "cloud-duck-teashop",
   "condition": {}
 }

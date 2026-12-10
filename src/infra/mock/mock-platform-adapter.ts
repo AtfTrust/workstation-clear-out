@@ -1,6 +1,8 @@
-import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV4 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
+  LEGACY_V2_SLOT_A_KEY,
+  LEGACY_V2_SLOT_B_KEY,
   SAVE_SLOT_A_KEY,
   SAVE_SLOT_B_KEY,
   resolveDualSlotLoad,
@@ -9,6 +11,7 @@ import {
 import type {
   IPlatformAdapter,
   LogLevel,
+  RectBox,
   RewardedAdResult,
   WindowMetrics,
 } from "../interfaces/platform-adapter";
@@ -16,6 +19,10 @@ import type {
 export interface MockAdapterOptions {
   readonly simulateAdMode?: "COMPLETE" | "NO_FILL" | "EARLY_CLOSE";
   readonly isDesktopWide?: boolean;
+  readonly windowWidth?: number;
+  readonly windowHeight?: number;
+  readonly pixelRatio?: number;
+  readonly menuButtonRect?: RectBox;
   readonly initialStorage?: Readonly<Record<string, string>>;
 }
 
@@ -24,7 +31,11 @@ const VIBRATE_COOLDOWN_MS = 80;
 export class MockPlatformAdapter implements IPlatformAdapter {
   private readonly storage = new Map<string, string>();
   private adMode: "COMPLETE" | "NO_FILL" | "EARLY_CLOSE";
-  private readonly isDesktopWide: boolean;
+  private readonly isDesktopWideFlag: boolean;
+  private windowWidth: number;
+  private windowHeight: number;
+  private pixelRatio: number;
+  private customMenuButtonRect: RectBox | null;
   private lastVibrateMs = -1000;
   private vibrateTriggeredCount = 0;
   private activeAdListenerCount = 0;
@@ -33,13 +44,17 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   private currentSeq = 0;
   private audioUnlocked = false;
   private bgmActive = false;
-  private currentBgmMood: BgmMood = "calm";
+  private currentBgmMood: BgmMood = "shop";
   private readonly playedCues: AudioCueId[] = [];
   private readonly reportedEvents: string[] = [];
 
   public constructor(options?: Readonly<MockAdapterOptions>) {
     this.adMode = options?.simulateAdMode ?? "COMPLETE";
-    this.isDesktopWide = options?.isDesktopWide ?? false;
+    this.isDesktopWideFlag = options?.isDesktopWide ?? false;
+    this.windowWidth = options?.windowWidth ?? (this.isDesktopWideFlag ? 1280 : 390);
+    this.windowHeight = options?.windowHeight ?? (this.isDesktopWideFlag ? 800 : 844);
+    this.pixelRatio = options?.pixelRatio ?? 2;
+    this.customMenuButtonRect = options?.menuButtonRect ?? null;
     if (options?.initialStorage) {
       for (const [k, v] of Object.entries(options.initialStorage)) {
         this.storage.set(k, v);
@@ -49,6 +64,16 @@ export class MockPlatformAdapter implements IPlatformAdapter {
 
   public setAdMode(mode: "COMPLETE" | "NO_FILL" | "EARLY_CLOSE"): void {
     this.adMode = mode;
+  }
+
+  public setMenuButtonRect(rect: Readonly<RectBox>): void {
+    this.customMenuButtonRect = { ...rect };
+  }
+
+  public setViewportSize(width: number, height: number, pixelRatio = this.pixelRatio): void {
+    this.windowWidth = width;
+    this.windowHeight = height;
+    this.pixelRatio = pixelRatio;
   }
 
   public injectRawKey(key: string, value: string): void {
@@ -75,6 +100,10 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     return [...this.playedCues];
   }
 
+  public getReportedEvents(): readonly string[] {
+    return [...this.reportedEvents];
+  }
+
   public isBgmRunning(): boolean {
     return this.bgmActive;
   }
@@ -83,17 +112,19 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     return this.currentBgmMood;
   }
 
-  public loadSave(): SaveV2 {
+  public loadSave(): SaveV4 {
     const resolved = resolveDualSlotLoad(
       this.readRawKey(SAVE_SLOT_A_KEY),
       this.readRawKey(SAVE_SLOT_B_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_A_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_B_KEY),
       this.readRawKey(LEGACY_V1_SAVE_KEY),
     );
     this.currentSeq = resolved.seq;
     return resolved.save;
   }
 
-  public writeSave(save: Readonly<SaveV2>): boolean {
+  public writeSave(save: Readonly<SaveV4>): boolean {
     if (!save.bgmEnabled) {
       this.bgmActive = false;
     }
@@ -103,24 +134,57 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     return true;
   }
 
-  public getWindowMetrics(): WindowMetrics {
-    if (this.isDesktopWide) {
+  public getMenuButtonRect(): RectBox {
+    if (this.customMenuButtonRect) {
+      return this.customMenuButtonRect;
+    }
+    const isWide = this.isDesktopWideFlag || this.windowWidth / this.windowHeight > 9 / 16 + 0.06;
+    if (isWide) {
       return {
-        windowWidth: 1280,
-        windowHeight: 800,
-        pixelRatio: 2,
-        safeArea: { left: 0, top: 0, width: 1280, height: 800, right: 1280, bottom: 800 },
-        capsuleRect: { left: 1180, top: 12, width: 87, height: 32, right: 1267, bottom: 44 },
-        isDesktopWide: true,
+        left: this.windowWidth - 100,
+        top: 12,
+        width: 87,
+        height: 32,
+        right: this.windowWidth - 13,
+        bottom: 44,
       };
     }
     return {
-      windowWidth: 390,
-      windowHeight: 844,
-      pixelRatio: 2,
-      safeArea: { left: 0, top: 47, width: 390, height: 763, right: 390, bottom: 810 },
-      capsuleRect: { left: 293, top: 51, width: 87, height: 32, right: 380, bottom: 83 },
-      isDesktopWide: false,
+      left: this.windowWidth - 99,
+      top: 48,
+      width: 87,
+      height: 32,
+      right: this.windowWidth - 12,
+      bottom: 80,
+    };
+  }
+
+  public getWindowMetrics(): WindowMetrics {
+    const isWide = this.isDesktopWideFlag || this.windowWidth / this.windowHeight > 9 / 16 + 0.06;
+    const safeArea = isWide
+      ? {
+          left: 0,
+          top: 0,
+          width: this.windowWidth,
+          height: this.windowHeight,
+          right: this.windowWidth,
+          bottom: this.windowHeight,
+        }
+      : {
+          left: 0,
+          top: 47,
+          width: this.windowWidth,
+          height: this.windowHeight - 81,
+          right: this.windowWidth,
+          bottom: this.windowHeight - 34,
+        };
+    return {
+      windowWidth: this.windowWidth,
+      windowHeight: this.windowHeight,
+      pixelRatio: this.pixelRatio,
+      safeArea,
+      capsuleRect: this.getMenuButtonRect(),
+      isDesktopWide: isWide,
     };
   }
 

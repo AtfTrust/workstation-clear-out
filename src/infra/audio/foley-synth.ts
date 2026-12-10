@@ -158,8 +158,14 @@ export function playFilteredNoise(
 }
 
 type LandingCue = "land_ceramic" | "land_soft" | "land_click" | "land_tin";
-type ToolCue = "shuffle_cards" | "hint_sparkle" | "undo_pop";
-type ThrillCue = "coin_chime" | "urgent_stamp" | "heartbeat_warn" | "combo_cheer" | "boss_wave";
+type ToolCue = "shuffle_cards" | "hint_sparkle" | "undo_pop" | "move_out_pop";
+type TeashopCue = "duck_quack" | "tea_bubble" | "sugar_chime" | "coin_chime";
+type CelebrationCue =
+  | "unlock_fanfare"
+  | "stage_clear"
+  | "combo_cheer"
+  | "boss_wave"
+  | "heartbeat_warn";
 
 function playLandingFoley(ctx: MinimalAudioContext, cueId: LandingCue, now: number): void {
   switch (cueId) {
@@ -194,42 +200,87 @@ function playMatchComboChord(ctx: MinimalAudioContext, now: number, pitch: numbe
 }
 
 function playToolFoley(ctx: MinimalAudioContext, cueId: ToolCue, now: number): void {
-  if (cueId === "shuffle_cards") {
-    for (let i = 0; i < 5; i += 1) {
-      const t = now + i * 0.036;
-      playFilteredNoise(ctx, t, 0.05, 950 + i * 280, 0.18);
-      playToneGlide(ctx, 440 + i * 85, 560 + i * 95, t, 0.065, 0.18, "triangle");
+  switch (cueId) {
+    case "shuffle_cards":
+      for (let i = 0; i < 5; i += 1) {
+        const t = now + i * 0.036;
+        playFilteredNoise(ctx, t, 0.05, 950 + i * 280, 0.18);
+        playToneGlide(ctx, 440 + i * 85, 560 + i * 95, t, 0.065, 0.18, "triangle");
+      }
+      playToneGlide(ctx, 783.99, 1046.5, now + 0.18, 0.22, 0.24, "sine");
+      return;
+    case "hint_sparkle":
+      playToneGlide(ctx, 1046.5, 1054, now, 0.16, 0.24, "sine");
+      playToneGlide(ctx, 1318.5, 1326, now + 0.055, 0.18, 0.25, "sine");
+      playToneGlide(ctx, 1567.98, 1580, now + 0.11, 0.24, 0.27, "sine");
+      return;
+    case "undo_pop":
+      playToneGlide(ctx, 760, 440, now, 0.12, 0.26, "sine");
+      playFilteredNoise(ctx, now, 0.05, 1300, 0.12);
+      return;
+    case "move_out_pop": {
+      const steps = [
+        [540, 680],
+        [660, 820],
+        [790, 980],
+      ] as const;
+      steps.forEach(([fromHz, toHz], idx) => {
+        const t = now + idx * 0.045;
+        playToneGlide(ctx, fromHz, toHz, t, 0.08, 0.24, "sine");
+        playFilteredNoise(ctx, t, 0.03, 1800 + idx * 240, 0.1);
+      });
+      return;
     }
-    playToneGlide(ctx, 783.99, 1046.5, now + 0.18, 0.22, 0.24, "sine");
-    return;
   }
-  if (cueId === "hint_sparkle") {
-    playToneGlide(ctx, 1046.5, 1054, now, 0.16, 0.24, "sine");
-    playToneGlide(ctx, 1318.5, 1326, now + 0.055, 0.18, 0.25, "sine");
-    playToneGlide(ctx, 1567.98, 1580, now + 0.11, 0.24, 0.27, "sine");
-    return;
-  }
-  playToneGlide(ctx, 760, 440, now, 0.12, 0.26, "sine");
-  playFilteredNoise(ctx, now, 0.05, 1300, 0.12);
 }
 
-function playThrillFoley(ctx: MinimalAudioContext, cueId: ThrillCue, now: number): void {
+function playTeashopFoley(ctx: MinimalAudioContext, cueId: TeashopCue, now: number): void {
   switch (cueId) {
+    case "duck_quack":
+      playFilteredNoise(ctx, now, 0.04, 1450, 0.13);
+      playToneGlide(ctx, 580, 740, now, 0.065, 0.25, "triangle");
+      playToneGlide(ctx, 740, 500, now + 0.058, 0.08, 0.23, "triangle");
+      playToneGlide(ctx, 1160, 1420, now + 0.008, 0.055, 0.14, "sine");
+      return;
+    case "tea_bubble":
+      playFilteredNoise(ctx, now, 0.028, 1750, 0.12);
+      playToneGlide(ctx, 420, 960, now, 0.065, 0.24, "sine");
+      playToneGlide(ctx, 620, 1240, now + 0.055, 0.07, 0.22, "sine");
+      return;
+    case "sugar_chime":
+      playToneGlide(ctx, 1567.98, 1580, now, 0.16, 0.24, "sine");
+      playToneGlide(ctx, 2093.0, 2108, now + 0.055, 0.2, 0.25, "sine");
+      playToneGlide(ctx, 2637.02, 2652, now + 0.11, 0.24, 0.22, "triangle");
+      return;
     case "coin_chime":
       playFilteredNoise(ctx, now, 0.03, 3400, 0.14);
       playToneGlide(ctx, 1318.5, 1325, now, 0.14, 0.26, "sine");
       playToneGlide(ctx, 1760.0, 1772, now + 0.065, 0.28, 0.28, "sine");
       playToneGlide(ctx, 2637.0, 2650, now + 0.065, 0.15, 0.12, "triangle");
       return;
-    case "urgent_stamp":
-      playFilteredNoise(ctx, now, 0.055, 780, 0.24);
-      playToneGlide(ctx, 190, 72, now, 0.14, 0.3, "triangle");
-      playToneGlide(ctx, 1480, 1465, now + 0.075, 0.22, 0.24, "sine");
+  }
+}
+
+function playArpeggioChime(
+  ctx: MinimalAudioContext,
+  notes: readonly number[],
+  stepSec: number,
+  now: number,
+): void {
+  notes.forEach((hz, idx) => {
+    const start = now + idx * stepSec;
+    playToneGlide(ctx, hz, hz * 1.006, start, 0.34, 0.27, "sine");
+    playToneGlide(ctx, hz * 0.5, hz * 0.5, start, 0.28, 0.13, "triangle");
+  });
+}
+
+function playCelebrationFoley(ctx: MinimalAudioContext, cueId: CelebrationCue, now: number): void {
+  switch (cueId) {
+    case "unlock_fanfare":
+      playArpeggioChime(ctx, [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98], 0.078, now);
       return;
-    case "heartbeat_warn":
-      playToneGlide(ctx, 118, 62, now, 0.11, 0.28, "sine");
-      playToneGlide(ctx, 108, 56, now + 0.14, 0.13, 0.25, "sine");
-      playFilteredNoise(ctx, now + 0.01, 0.02, 2400, 0.12);
+    case "stage_clear":
+      playArpeggioChime(ctx, [523.25, 659.25, 783.99, 1046.5], 0.072, now);
       return;
     case "combo_cheer": {
       const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
@@ -243,73 +294,43 @@ function playThrillFoley(ctx: MinimalAudioContext, cueId: ThrillCue, now: number
       playToneGlide(ctx, 392.0, 523.25, now, 0.16, 0.26, "triangle");
       playToneGlide(ctx, 523.25, 783.99, now + 0.13, 0.28, 0.28, "sine");
       return;
+    case "heartbeat_warn":
+      playToneGlide(ctx, 118, 62, now, 0.11, 0.28, "sine");
+      playToneGlide(ctx, 108, 56, now + 0.14, 0.13, 0.25, "sine");
+      playFilteredNoise(ctx, now + 0.01, 0.02, 2400, 0.12);
+      return;
   }
 }
 
-function playVictoryChime(ctx: MinimalAudioContext, fullFanfare: boolean, now: number): void {
-  const notes = fullFanfare
-    ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98]
-    : [523.25, 659.25, 783.99, 1046.5];
-  const step = fullFanfare ? 0.08 : 0.072;
-  notes.forEach((hz, idx) => {
-    playToneGlide(ctx, hz, hz * 1.006, now + idx * step, 0.36, 0.28, "sine");
-    playToneGlide(ctx, hz * 0.5, hz * 0.5, now + idx * step, 0.3, 0.13, "triangle");
-  });
-}
-
-function isLandingCue(cueId: AudioCueId): cueId is LandingCue {
-  return (
-    cueId === "land_ceramic" ||
-    cueId === "land_soft" ||
-    cueId === "land_click" ||
-    cueId === "land_tin"
-  );
-}
-
-function isToolCue(cueId: AudioCueId): cueId is ToolCue {
-  return cueId === "shuffle_cards" || cueId === "hint_sparkle" || cueId === "undo_pop";
-}
-
-function isThrillCue(cueId: AudioCueId): cueId is ThrillCue {
-  return (
-    cueId === "coin_chime" ||
-    cueId === "urgent_stamp" ||
-    cueId === "heartbeat_warn" ||
-    cueId === "combo_cheer" ||
-    cueId === "boss_wave"
-  );
-}
-
-export function synthesizeFoleyCue(
-  ctx: MinimalAudioContext,
-  cueId: AudioCueId,
-  comboStep = 0,
-): void {
-  if ((ctx.state === "suspended" || ctx.state === "interrupted") && ctx.resume) {
-    void ctx.resume();
-  }
-  const now = ctx.currentTime + 0.004;
-  const scaleIdx = Math.min(COMBO_SCALE_RATIOS.length - 1, Math.max(0, comboStep - 1));
-  const pitch = COMBO_SCALE_RATIOS[scaleIdx] ?? 1.0;
-
-  if (isLandingCue(cueId)) {
-    playLandingFoley(ctx, cueId, now);
-    return;
-  }
-  if (isToolCue(cueId)) {
-    playToolFoley(ctx, cueId, now);
-    return;
-  }
-  if (isThrillCue(cueId)) {
-    playThrillFoley(ctx, cueId, now);
-    return;
-  }
-  playBaseEventFoley(ctx, cueId, now, pitch);
-}
+const LANDING_CUES: ReadonlySet<string> = new Set([
+  "land_ceramic",
+  "land_soft",
+  "land_click",
+  "land_tin",
+]);
+const TOOL_CUES: ReadonlySet<string> = new Set([
+  "shuffle_cards",
+  "hint_sparkle",
+  "undo_pop",
+  "move_out_pop",
+]);
+const TEASHOP_CUES: ReadonlySet<string> = new Set([
+  "duck_quack",
+  "tea_bubble",
+  "sugar_chime",
+  "coin_chime",
+]);
+const CELEBRATION_CUES: ReadonlySet<string> = new Set([
+  "unlock_fanfare",
+  "stage_clear",
+  "combo_cheer",
+  "boss_wave",
+  "heartbeat_warn",
+]);
 
 function playBaseEventFoley(
   ctx: MinimalAudioContext,
-  cueId: Exclude<AudioCueId, LandingCue | ToolCue | ThrillCue>,
+  cueId: Exclude<AudioCueId, LandingCue | ToolCue | TeashopCue | CelebrationCue>,
   now: number,
   pitch: number,
 ): void {
@@ -332,23 +353,45 @@ function playBaseEventFoley(
       playFilteredNoise(ctx, now, 0.085, 2800, 0.2);
       playToneGlide(ctx, 880, 1240, now + 0.018, 0.09, 0.2, "sine");
       return;
-    case "cat_pat":
-      playToneGlide(ctx, 640, 920, now, 0.09, 0.24, "sine");
-      playFilteredNoise(ctx, now + 0.018, 0.045, 1350, 0.13);
-      return;
-    case "cat_purr":
-      playToneGlide(ctx, 440, 659.25, now, 0.16, 0.24, "sine");
-      playToneGlide(ctx, 659.25, 880, now + 0.1, 0.2, 0.22, "sine");
-      return;
     case "box_warn":
       playToneGlide(ctx, 280, 190, now, 0.1, 0.26, "triangle");
       playToneGlide(ctx, 250, 170, now + 0.13, 0.11, 0.22, "triangle");
       return;
-    case "clock_tick":
-      playVictoryChime(ctx, false, now);
-      return;
-    case "clock_out":
-      playVictoryChime(ctx, true, now);
-      return;
   }
+}
+
+export function synthesizeFoleyCue(
+  ctx: MinimalAudioContext,
+  cueId: AudioCueId,
+  comboStep = 0,
+): void {
+  if ((ctx.state === "suspended" || ctx.state === "interrupted") && ctx.resume) {
+    void ctx.resume();
+  }
+  const now = ctx.currentTime + 0.004;
+  const scaleIdx = Math.min(COMBO_SCALE_RATIOS.length - 1, Math.max(0, comboStep - 1));
+  const pitch = COMBO_SCALE_RATIOS[scaleIdx] ?? 1.0;
+
+  if (LANDING_CUES.has(cueId)) {
+    playLandingFoley(ctx, cueId as LandingCue, now);
+    return;
+  }
+  if (TOOL_CUES.has(cueId)) {
+    playToolFoley(ctx, cueId as ToolCue, now);
+    return;
+  }
+  if (TEASHOP_CUES.has(cueId)) {
+    playTeashopFoley(ctx, cueId as TeashopCue, now);
+    return;
+  }
+  if (CELEBRATION_CUES.has(cueId)) {
+    playCelebrationFoley(ctx, cueId as CelebrationCue, now);
+    return;
+  }
+  playBaseEventFoley(
+    ctx,
+    cueId as Exclude<AudioCueId, LandingCue | ToolCue | TeashopCue | CelebrationCue>,
+    now,
+    pitch,
+  );
 }

@@ -1,28 +1,33 @@
-# 《工位清个空》（`workstation-clear-out` v3.0「准点下班大作战」）
+# 《云朵鸭鸭茶铺》（`cloud-duck-teashop` v4.0 Rev.2）
 
-一款手绘水彩手账风 **职场主题叠层三消（Workplace Tile Match-3）** 微信小游戏与手机网页即点即玩作品。详细产品与数值定稿规范请查阅 [`docs/design-bible.md`](./docs/design-bible.md)。
+「奶油薄荷蜜桃 · 浅木等距治愈风」**双循环茶铺经营 + 叠层三消**微信小游戏与移动端 Web 即点即玩生产版本。详细视觉、数值与交互契约请查阅 [`docs/design-bible.md`](./docs/design-bible.md)。
 
-## 核心生态与差异化机制（v3.0）
+## 核心特性（v4.0 Rev.2）
 
-- **5 大职场晋升主题 × 16 关 = 80 关异形与多波次大关卡**：
-  - `主题一 · 实习隔间`（1–16，#16 晋升战「部门晨会大清场」双波次 81 块）
-  - `主题二 · 忙乱项目组`（17–32，引入盲盒黄便签 `?` 与 **三层档案夹 `A+B+C`**，#32 晋升战「甲方第八版方案」双波次 99 块）
-  - `主题三 · 茶水摸鱼角`（33–48，引入 **午休橘猫 `Z2..Z4`**，#48 晋升战「全组拼单大派送」双波次 117 块）
-  - `主题四 · 月底冲刺夜`（49–64，引入 **老板突发加急件 `A!`** 限 8 步清掉领红包 / 超时封锁 1 格 4 步，#64 晋升战「月底封账冲刺夜」三波次 189 块）
-  - `主题五 · 景观办公室`（65–80，全机制融合，#80 终极战「年终奖大满贯」三波次 189 块）+ **72 块「每日悬赏」**
-  - **6 种异形桌面轮廓**（标准阵、键盘阵、咖啡杯阵、双塔文件山、回字办公桌、猫脸阵）与独立设计表驱动的 **三玩家模型锯齿难度曲线**（冲高关 `spike` 与回血关 `breather` 交替）。
-- **24 种强关联职场物件 × 4 大套组顺子联动**：
-  - `早八续命组`、`案头公文组`、`数码装备组`、`摸鱼治愈组` 各 6 件水彩手绘物件；连续消除同套组触发项目奖金（`+¥30~¥60`）与人情味鼓励横幅，满 6/7 格绝境三消触发「绝地清场」救急奖。
-- **18:00 准点下班打卡钟、薪水经济与 4 道具严格库存**：
-  - 局内实时推进 `17:00 → 18:00` 工位时钟，最后 25 秒进入黄灯冲刺变奏（114 BPM + 心跳滴答），超时转加班红灯扣减准点奖金与星级（保底不死局）。
-  - 过关实发薪水（`底薪 + 准点奖 + 连消奖`）可用于 **首页 4 档工位装修升级**（折叠实习桌 → 暖光原木桌 → 双屏工学舱 → 落地窗总监台）或补充 **4 大救急道具**（`撤回` / `洗牌` / `凑三` / `扩格`）。
-  - 盒满 5–6 格或停顿 5 秒时，有库存的道具主动弹跳发光提醒；**零库存严格上锁置灰**（余额充足弹二段确认补货条，余额不足震动锁定禁用）。
-- **统一手绘水彩纸卡视觉、内置圆体字库与 32 小节三态 BGM**：
-  - 内置 `assets/fonts/wco-rounded.ttf`（`108.5 KB` 子集圆体字库，微信 `wx.loadFont` 与 Web `FontFace` 双端离线一致渲染）。
-  - `OverlayStack` 弹窗栈彻底消除嵌套弹窗覆盖卡死，选关地图真实持久化每关 `1–3 星` 与 Boss 皇冠标记。
-  - 纯 WebAudio 实时合成 32 小节四乐段三态 BGM（`calm` / `rush` / `boss`）与金币收银、急件盖章、打卡下班等材质拟音，总线上挂载 `-10 dB` 动态限幅防削波。
+- **四视图高保真奶油果冻视觉契约（单一事实源 `COZY_TOKENS`）**：
+  - 全程严格执行 **暖可可描边 `#5A3A28` 与零纯深色**铁律，锁定奶油面板 `#F7F1E5`、薄荷绿 `#7ED6A0 / #4BA371`、蜂蜜黄 `#FFD460 / #D6A127`、蜜桃粉 `#FFA6B8 / #D47288`、天空蓝 `#8AD4F5 / #4FA9D6` 与浅枫木 `#E8C79E ~ #B88958` 色板。
+  - 离线 `2x` Lanczos3 高清烘焙 `1512×2688` 等距茶铺底图（左锚安全窗口 `SafeSourceWindow` `x ∈ [8, 629], y ∈ [0, 1344]`）、`OPEN` 粉笔字仿射精灵与 30 帧紧致贴纸图集（枫木/薄荷/深可可三底色边缘环零白晕独立审计）。
+  - 随包分发 SIL OFL 1.1 开源圆体子集 `assets/fonts/wco-rounded.ttf`、`assets/fonts/OFL.txt` 与精确字宽表 `assets/configs/font-metrics.json`。
+- **双货币 6 货架 × 5 段升级 → 新品解锁经营闭环**：
+  - 「金币 + 方糖钻石」双货币经济驱动 6 大等距茶铺货架（`云朵奶茶吧`、`暖暖便当柜`、`咕噜矿泉水`、`冰爽饮料柜`、`星星甜品柜`、`咔滋零食架`）分段升级。
+  - 每升满 5 段提升货架与店铺等级，自动触发旋转蜂蜜光束「新品解锁」弹窗，逐步点亮全部 **18 款茶铺餐品贴纸**（饮品 / 便当 / 甜品 / 零食）与 **4 款门头庭院装饰**，并配套每日签到与今日任务闭环。
+- **三区叠层棋盘 + 7 格浅枫木托盘 + 并发竞态锁**：
+  - 棋盘由 **中央半格错位牌堆（`board`）+ 左右扇形盲叠区（`stack`）+ 中央 3 格移出暂存区（`hold`）+ 7 格内凹枫木托盘** 组成，底部配备 `撤回`、`洗牌`、`移出`（按 1/2/3 张自动水平居中）3 颗果冻道具钮。
+  - 状态机原生内置飞行途中高速连点 7 格硬上限锁、同花色实时归拢插入与动画期道具 `TOOL_BUSY` 竞态保护。
+  - 5 大茶铺章节 × 16 关 = **80 关 6 种茶铺异形牌阵**（标准金字塔、茶杯阵、便当格、双吧台、小庭院、鸭鸭阵），第 18 关精确锁定 `62 + 10 = 72` 张黄金基准布局，全 80 关通过零道具 DFS 100% 有解与三模型锯齿胜率审计。
+- **多机型微信胶囊动态退让与 23 组茶铺 WebAudio 合成拟音**：
+  - `PlatformAdapter.getMenuButtonRect()` 对接 `wx.getMenuButtonBoundingClientRect()`，由纯函数 `computeCozyLayout()` 动态保障全机型胶囊水平净空 `>= 17px`、升级抽屉距店长鸭脸底净空 `>= 35.0px`。
+  - 零外部音频包，纯 WebAudio 实时合成四态 32 小节 BGM（`shop / calm / rush / boss`）及软鸭鸣 `duck_quack`、奶茶气泡 `tea_bubble`、方糖清脆音 `sugar_chime`、三连轻弹 `move_out_pop`、新品解锁琶音 `unlock_fanfare` 等 23 组拟音。
 
-## 本地开发与 9 道验收门禁
+## 五层单向工程架构
+
+1. `src/configs/`：视觉几何单一事实源（`theme-tokens.ts`）与严格领域契约（`types.ts`）。
+2. `src/core/`：零外部依赖纯函数内核（`cozy-layout.ts`、`teashop-meta.ts`、`level-parser.ts`、`rules.ts`、`tray/tray-machine.ts`、`session-reducer.ts`、`constructive-builder.ts`、`solver.ts`、`daily.ts`、`save.ts`）。
+3. `src/infra/`：微信小游戏、Web 与单测 Mock 平台适配器（`interfaces/platform-adapter.ts`）及 WebAudio 拟音/BGM 合成器（`audio/`）。
+4. `src/render/`：Canvas 2D 四视图奶油果冻渲染器（`shop-view-painter.ts`、`upgrade-drawer-painter.ts`、`match3-view-painter.ts`、`unlock-modal-painter.ts`、`overlay-painter.ts`、`jelly-components.ts`、`stroke-text-cache.ts`）。
+5. `src/app/`：场景路由与 `OverlayStack` 多层弹窗栈编排（`game-app.ts`、`shop-controller.ts`、`play-controller.ts`）及微信 / Web 启动入口（`boot-wx.ts`、`boot-web.ts`）。
+
+## 本地开发与 13 道 CI 验收硬门禁
 
 环境要求：`Node.js >= 22.0.0`、`pnpm >= 9.12.0`。
 
@@ -31,13 +36,18 @@ pnpm install --frozen-lockfile
 pnpm run acceptance
 ```
 
-`pnpm run acceptance` 串行执行以下 9 项门禁校验：
-1. `pnpm run lint`：Biome 代码规范与单函数认知复杂度 `<= 10` 检查
-2. `pnpm run typecheck`：TypeScript 全严苛类型检查（含 `noUncheckedIndexedAccess` 与 `exactOptionalPropertyTypes`）
-3. `pnpm run check:arch`：`dependency-cruiser` 五层单向依赖边界检查
-4. `pnpm run schema:validate`：80 关多波次/异形关卡 Schema、三元组倍数与 24 种套组小物校验
-5. `pnpm run copy:lint`：反 AI 腔与空洞成语禁用词、按钮/提示/碎碎念字数硬门禁
-6. `pnpm run test:unit`：Vitest 领域核与全流程 UI 交互回归测试（覆盖率 `Statements >= 90%`、`Branches >= 85%`、`Functions >= 95%`）
-7. `pnpm run verify:levels`：80 关 100% 零道具 DFS 有解校验 + 独立曲线表 `difficulty-curve.json` 三模型（新手/贪心/策略）锯齿难度审计
-8. `pnpm run build:wx`：产出微信小游戏包 `build/wechatgame/` 与离线自包含 Web 预览包 `build/web/`
-9. `pnpm run check:bundle-budget`：微信主包总体积预算校验（当前实测 `0.645 MB <= 3.600 MB`）
+`pnpm run acceptance` 按序串行执行全部 **13 道自动化硬门禁**：
+
+1. `pnpm run lint`：Biome 代码规范、无 `console.log` 与单函数认知复杂度 `<= 10` 检查
+2. `pnpm run typecheck`：TypeScript 严格类型检查（`strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`）
+3. `pnpm run check:arch`：`dependency-cruiser` 五层单向依赖守卫、`src/core` 零外部依赖与运行时零 `zod`
+4. `pnpm run schema:validate`：80 关、6 货架、18 餐品、23 音效、图集 UV、字宽表 Schema 与 `assets/fonts/OFL.txt` 校验
+5. `pnpm run check:tokens`：源码/配置/贴纸像素零纯深色（`zeroRgb === 0`）与历史遗留标识符零残留扫描
+6. `pnpm run verify:stickers`：30 帧贴纸四角透明、实体探针不透明与浅枫木/薄荷绿/深可可三底色合成边缘环零白晕审计
+7. `pnpm run copy:lint`：货架短签 `2~3` 字、UI/设施/餐品/关卡标题 `2~5` 字、禁用词拦截与 `font-metrics.json` 100% 字形命中校验
+8. `pnpm run test:layout`：纯 Node 布局引擎 + `font-metrics.json` 多机型真机胶囊夹具几何断言（胶囊净空 `>= 17px`、店长鸭脸净空 `>= 35px`、零碰撞零溢出）
+9. `pnpm run test:unit`：Vitest 全路径单测与 `src/core/**/*.ts` 四维覆盖率硬阈值（`Lines >= 90%`、`Branches >= 85%`、`Functions >= 95%`、`Statements >= 90%`）
+10. `pnpm run verify:levels`：80 关三元组倍数、含左右扇形盲叠区零道具 DFS 100% 有解与三模型锯齿难度曲线审计
+11. `pnpm run build:wx`：`esbuild` 双端生产压缩打包产出微信包 `build/wechatgame/` 与移动端 Web 预览包 `build/web/`（含 `OFL.txt` 与防长按选词保护）
+12. `pnpm run check:bundle-budget`：零运行时外部依赖与微信主包体积预算硬门禁（`<= 1.200 MB`）
+13. `pnpm run verify:pixel-diff`：`@napi-rs/canvas` 离屏渲染 `@3x`（`1170×2532`）四视图生产帧并与 `v2_{shop,upgrade,match3,unlock}@3x.png` 黄金母版逐区域 RMSE 像素回归校验

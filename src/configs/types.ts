@@ -1,119 +1,244 @@
-export type ItemSuiteId = "tea_break" | "paperwork" | "digital_gear" | "cozy_slack";
+export type TeashopCategoryId = "drink" | "bento" | "dessert" | "snack";
 
-export type ItemId =
-  | "coffee_cup"
-  | "rubber_duck"
-  | "red_stamp"
-  | "desk_cactus"
-  | "earbuds"
-  | "sticky_note"
-  | "wireless_mouse"
-  | "stapler"
-  | "tape_roll"
-  | "soda_can"
-  | "clip_tin"
-  | "lucky_cat"
-  | "boba_tea"
-  | "egg_tart"
-  | "thermos_mug"
-  | "mint_candy"
-  | "urgent_contract"
-  | "id_badge"
-  | "usb_drive"
-  | "power_bank"
-  | "calculator"
-  | "eye_mask"
-  | "hand_cream"
-  | "cat_cushion";
+export type FilterCategoryId = "all" | TeashopCategoryId;
 
-export const ALL_ITEM_IDS: readonly ItemId[] = [
-  "coffee_cup",
-  "rubber_duck",
-  "red_stamp",
-  "desk_cactus",
-  "earbuds",
-  "sticky_note",
-  "wireless_mouse",
-  "stapler",
-  "tape_roll",
-  "soda_can",
-  "clip_tin",
-  "lucky_cat",
-  "boba_tea",
-  "egg_tart",
-  "thermos_mug",
-  "mint_candy",
-  "urgent_contract",
-  "id_badge",
-  "usb_drive",
-  "power_bank",
-  "calculator",
-  "eye_mask",
-  "hand_cream",
-  "cat_cushion",
+export const ALL_TEASHOP_CATEGORIES: readonly TeashopCategoryId[] = [
+  "drink",
+  "bento",
+  "dessert",
+  "snack",
 ];
 
-export const ITEM_SUITE_MAP: Readonly<Record<ItemId, ItemSuiteId>> = {
-  coffee_cup: "tea_break",
-  soda_can: "tea_break",
-  boba_tea: "tea_break",
-  egg_tart: "tea_break",
-  thermos_mug: "tea_break",
-  mint_candy: "tea_break",
-  red_stamp: "paperwork",
-  sticky_note: "paperwork",
-  stapler: "paperwork",
-  tape_roll: "paperwork",
-  clip_tin: "paperwork",
-  urgent_contract: "paperwork",
-  earbuds: "digital_gear",
-  wireless_mouse: "digital_gear",
-  id_badge: "digital_gear",
-  usb_drive: "digital_gear",
-  power_bank: "digital_gear",
-  calculator: "digital_gear",
-  rubber_duck: "cozy_slack",
-  desk_cactus: "cozy_slack",
-  lucky_cat: "cozy_slack",
-  eye_mask: "cozy_slack",
-  hand_cream: "cozy_slack",
-  cat_cushion: "cozy_slack",
+export type CoreItemId =
+  | "cloud_milktea"
+  | "warm_bento"
+  | "gulu_water"
+  | "star_cake"
+  | "crisp_snack"
+  | "duck_badge";
+
+export type ExpandedItemId =
+  | "pearl_latte"
+  | "lemon_tea"
+  | "mint_soda"
+  | "rice_ball"
+  | "egg_sandwich"
+  | "curry_box"
+  | "milk_pudding"
+  | "cream_puff"
+  | "honey_waffle"
+  | "cheese_cookie"
+  | "seaweed_roll"
+  | "sugar_cube";
+
+export type ItemId = CoreItemId | ExpandedItemId;
+
+export const CORE_ITEM_IDS: readonly CoreItemId[] = [
+  "cloud_milktea",
+  "warm_bento",
+  "gulu_water",
+  "star_cake",
+  "crisp_snack",
+  "duck_badge",
+];
+
+export const EXPANDED_ITEM_IDS: readonly ExpandedItemId[] = [
+  "pearl_latte",
+  "lemon_tea",
+  "mint_soda",
+  "rice_ball",
+  "egg_sandwich",
+  "curry_box",
+  "milk_pudding",
+  "cream_puff",
+  "honey_waffle",
+  "cheese_cookie",
+  "seaweed_roll",
+  "sugar_cube",
+];
+
+export const ALL_ITEM_IDS: readonly ItemId[] = [...CORE_ITEM_IDS, ...EXPANDED_ITEM_IDS];
+
+export const ITEM_CATEGORY_MAP: Readonly<Record<ItemId, TeashopCategoryId>> = {
+  cloud_milktea: "drink",
+  gulu_water: "drink",
+  pearl_latte: "drink",
+  lemon_tea: "drink",
+  mint_soda: "drink",
+  warm_bento: "bento",
+  rice_ball: "bento",
+  egg_sandwich: "bento",
+  curry_box: "bento",
+  star_cake: "dessert",
+  milk_pudding: "dessert",
+  cream_puff: "dessert",
+  honey_waffle: "dessert",
+  crisp_snack: "snack",
+  duck_badge: "snack",
+  cheese_cookie: "snack",
+  seaweed_roll: "snack",
+  sugar_cube: "snack",
 };
 
-export type PropKind = "undo" | "shuffle" | "magnet" | "expand";
+export type FacilityId = "teabar" | "bento" | "water" | "cooler" | "dessert" | "snack";
+
+export const ALL_FACILITY_IDS: readonly FacilityId[] = [
+  "teabar",
+  "bento",
+  "water",
+  "cooler",
+  "dessert",
+  "snack",
+];
+
+export type SegmentCount = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type FacilitySpriteId =
+  | "facility_teabar"
+  | "facility_bento"
+  | "facility_water"
+  | "facility_cooler"
+  | "facility_dessert"
+  | "facility_snack";
+
+export interface FacilityPreviewState {
+  readonly level: number;
+  readonly segmentsLit: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface FacilityConfig {
+  readonly id: FacilityId;
+  readonly name: string;
+  readonly shortTag: string;
+  readonly category: TeashopCategoryId;
+  readonly spriteId: FacilitySpriteId;
+  readonly segmentCosts: readonly [number, number, number, number, number];
+  readonly levelCostStep: number;
+  readonly maxLevel: number;
+  readonly unlockItemId: ItemId;
+  readonly milestoneItemIds: readonly ItemId[];
+  readonly sugarGemReward: number;
+  readonly coinBonusPerStage: number;
+  readonly defaultPreviewState: FacilityPreviewState;
+}
+
+export interface FacilityProgress {
+  readonly level: number;
+  readonly segmentsLit: SegmentCount;
+}
+
+export type ItemLandingCueId =
+  | "land_ceramic"
+  | "land_soft"
+  | "land_click"
+  | "land_tin"
+  | "tea_bubble";
+
+export interface TeashopItemConfig {
+  readonly id: ItemId;
+  readonly name: string;
+  readonly tagLine: string;
+  readonly category: TeashopCategoryId;
+  readonly facilityId: FacilityId;
+  readonly unlockByDefault: boolean;
+  readonly accentHex: string;
+  readonly foleyCue: ItemLandingCueId;
+  readonly priceCoins: number;
+}
+
+export type DecorId = "mint_awning" | "daisy_planter" | "honey_lamp" | "pond_float";
+
+export const ALL_DECOR_IDS: readonly DecorId[] = [
+  "mint_awning",
+  "daisy_planter",
+  "honey_lamp",
+  "pond_float",
+];
+
+export interface ShopDecorConfig {
+  readonly id: DecorId;
+  readonly name: string;
+  readonly tagLine: string;
+  readonly costCoins: number;
+  readonly costSugarGems: number;
+  readonly unlockedByDefault: boolean;
+  readonly accentHex: string;
+}
+
+export interface FacilitiesCatalog {
+  readonly facilities: readonly FacilityConfig[];
+  readonly items: readonly TeashopItemConfig[];
+  readonly decors: readonly ShopDecorConfig[];
+}
+
+export type PropKind = "undo" | "shuffle" | "moveOut";
+
+export const ALL_PROP_KINDS: readonly PropKind[] = ["undo", "shuffle", "moveOut"];
 
 export interface PropInventory {
   readonly undo: number;
   readonly shuffle: number;
-  readonly magnet: number;
-  readonly expand: number;
+  readonly moveOut: number;
 }
 
 export const PROP_PRICES: Readonly<Record<PropKind, number>> = {
   undo: 120,
   shuffle: 160,
-  magnet: 260,
-  expand: 300,
+  moveOut: 220,
 };
 
-export type WorkstationTier = 1 | 2 | 3 | 4;
+export const PROP_SUGAR_GEM_PRICES: Readonly<Record<PropKind, number>> = {
+  undo: 12,
+  shuffle: 15,
+  moveOut: 20,
+};
 
-export type CatPoseId = "paw" | "sleeping" | "curious" | "happy";
+export type ObstacleKind = "tray_rack" | "coaster" | "napping_duck";
 
-export type ObstacleKind = "monitor" | "coaster" | "sleeping_cat";
+export type ShapeMaskId =
+  | "standard_pyramid"
+  | "teacup"
+  | "bento_grid"
+  | "twin_counters"
+  | "courtyard"
+  | "duck_face";
+
+export const ALL_SHAPE_MASK_IDS: readonly ShapeMaskId[] = [
+  "standard_pyramid",
+  "teacup",
+  "bento_grid",
+  "twin_counters",
+  "courtyard",
+  "duck_face",
+];
 
 export type ChapterId = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type TutorialMode = "first_match" | "blocker_lesson" | "tray_pressure" | "undo_intro";
+
+export type TileZone = "board" | "stack" | "hold";
+
+export type StackSide = "left" | "right";
+
+export type TrayFlightState = "flying" | "landed";
 
 export interface DifficultyBand {
   readonly minBotWinRate: number;
   readonly maxBotWinRate: number;
 }
 
+export interface AsciiSideStacksConfig {
+  readonly left: readonly string[];
+  readonly right: readonly string[];
+}
+
+export type SideStackTokens = AsciiSideStacksConfig;
+
 export interface AsciiWaveConfig {
   readonly layers: readonly (readonly string[])[];
   readonly legend: Readonly<Record<string, ItemId>>;
+  readonly sideStackCount?: number;
+  readonly sideStacks?: AsciiSideStacksConfig;
 }
 
 export interface AsciiLevelConfig {
@@ -124,8 +249,9 @@ export interface AsciiLevelConfig {
   readonly title: string;
   readonly adProtected: boolean;
   readonly isBoss?: boolean;
-  readonly parTimeSec?: number;
-  readonly shapeTag?: string;
+  readonly shapeTag?: ShapeMaskId;
+  readonly sideStackCount?: number;
+  readonly sideStacks?: AsciiSideStacksConfig;
   readonly tutorialMode?: TutorialMode;
   readonly cols: number;
   readonly rows: number;
@@ -138,13 +264,19 @@ export interface AsciiLevelConfig {
 export interface DeskItem {
   readonly id: string;
   readonly itemType: ItemId;
+  readonly zone: TileZone;
+  readonly x: number;
+  readonly y: number;
+  readonly zIndex: number;
   readonly hx: number;
   readonly hy: number;
   readonly layer: number;
   readonly stickyCovered: boolean;
+  readonly stackSide?: StackSide;
+  readonly stackIndex?: number;
+  readonly holdSlotIndex?: number;
   readonly folderDepth?: number;
   readonly folderTotal?: number;
-  readonly urgentSteps?: number | null;
   readonly jitterAngleDeg: number;
   readonly jitterX: number;
   readonly jitterY: number;
@@ -177,80 +309,214 @@ export type AudioCueId =
   | "land_tin"
   | "match_drawer"
   | "sticky_peel"
-  | "cat_pat"
-  | "cat_purr"
   | "box_warn"
   | "shuffle_cards"
   | "hint_sparkle"
   | "undo_pop"
-  | "clock_tick"
-  | "clock_out"
+  | "move_out_pop"
   | "coin_chime"
-  | "urgent_stamp"
+  | "sugar_chime"
+  | "duck_quack"
+  | "tea_bubble"
+  | "unlock_fanfare"
+  | "stage_clear"
   | "heartbeat_warn"
   | "combo_cheer"
   | "boss_wave";
 
-export type BgmMood = "calm" | "rush" | "boss";
+export const ALL_AUDIO_CUE_IDS: readonly AudioCueId[] = [
+  "tap_float",
+  "blocked_wood",
+  "slide_cloth",
+  "land_ceramic",
+  "land_soft",
+  "land_click",
+  "land_tin",
+  "match_drawer",
+  "sticky_peel",
+  "box_warn",
+  "shuffle_cards",
+  "hint_sparkle",
+  "undo_pop",
+  "move_out_pop",
+  "coin_chime",
+  "sugar_chime",
+  "duck_quack",
+  "tea_bubble",
+  "unlock_fanfare",
+  "stage_clear",
+  "heartbeat_warn",
+  "combo_cheer",
+  "boss_wave",
+];
 
-export interface TrinketConfig {
-  readonly id: ItemId;
-  readonly suite: ItemSuiteId;
-  readonly name: string;
-  readonly note: string;
-  readonly atlasIndex: number;
-  readonly accentHex: string;
-  readonly foleyCue: "land_ceramic" | "land_soft" | "land_click" | "land_tin";
-  readonly defaultPos: {
-    readonly xRatio: number;
-    readonly yRatio: number;
-  };
+export type AudioTimbreId = "wood" | "soft" | "ceramic" | "click" | "tin" | "chime" | "bubble";
+
+export interface AudioCueConfig {
+  readonly cueId: AudioCueId;
+  readonly baseFreqHz: number;
+  readonly durationMs: number;
+  readonly timbre: AudioTimbreId;
+}
+
+export type BgmMood = "shop" | "calm" | "rush" | "boss";
+
+export type CozyViewId = "shop" | "upgrade" | "match3" | "unlock";
+
+export interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface LayoutRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export interface FontMetricsTable {
+  readonly fontFamily?: string;
+  readonly unitsPerEm: number;
+  readonly ascender: number;
+  readonly descender: number;
+  readonly defaultAdvanceWidth?: number;
+  readonly advanceWidths: Readonly<Record<string, number>>;
+}
+
+export type CozyAtlasId = "tiles" | "ui";
+
+export type TileExtraSpriteId = "cream_lid" | "napping_duck";
+
+export type UiSpriteId =
+  | FacilitySpriteId
+  | "unlock_ribbon_milktea"
+  | "mascot_peek_duck"
+  | "avatar_duck"
+  | "open_chalk";
+
+export type CozySpriteId = ItemId | TileExtraSpriteId | UiSpriteId;
+
+export const ALL_TILE_EXTRA_SPRITE_IDS: readonly TileExtraSpriteId[] = [
+  "cream_lid",
+  "napping_duck",
+];
+
+export const ALL_UI_SPRITE_IDS: readonly UiSpriteId[] = [
+  "facility_teabar",
+  "facility_bento",
+  "facility_water",
+  "facility_cooler",
+  "facility_dessert",
+  "facility_snack",
+  "unlock_ribbon_milktea",
+  "mascot_peek_duck",
+  "avatar_duck",
+  "open_chalk",
+];
+
+export const ALL_COZY_SPRITE_IDS: readonly CozySpriteId[] = [
+  ...ALL_ITEM_IDS,
+  ...ALL_TILE_EXTRA_SPRITE_IDS,
+  ...ALL_UI_SPRITE_IDS,
+];
+
+export type AtlasFrameKind = "sticker" | "chalk" | "avatar_crop";
+
+export interface AtlasFrameRect {
+  readonly atlas: CozyAtlasId;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly kind?: AtlasFrameKind;
+  readonly probes?: readonly (readonly [number, number])[];
+}
+
+export interface AtlasSheetMeta {
+  readonly file: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface CozyAtlasManifest {
+  readonly version: 4;
+  readonly backgroundShop2x: AtlasSheetMeta;
+  readonly sheets: Readonly<Record<CozyAtlasId, AtlasSheetMeta>>;
+  readonly frames: Readonly<Record<CozySpriteId, AtlasFrameRect>>;
 }
 
 export interface CopyCatalog {
   readonly gameTitle: string;
-  readonly startWork: string;
-  readonly stageSelect: string;
-  readonly upgradeDesk: string;
-  readonly dailyDesk: string;
-  readonly nextStage: string;
-  readonly stageClearTitle: string;
-  readonly clockOutTitle: string;
-  readonly pickTrinketPrompt: string;
-  readonly boxFullTitle: string;
-  readonly rewindThree: string;
-  readonly restartNow: string;
+  readonly openSign: string;
+  readonly shelfCooler: string;
+  readonly shelfTeabar: string;
+  readonly shelfWater: string;
+  readonly shelfBento: string;
+  readonly shelfDessert: string;
+  readonly shelfSnack: string;
+  readonly entryCheckIn: string;
+  readonly entryTask: string;
+  readonly dockDecor: string;
+  readonly dockUpgrade: string;
+  readonly dockShelf: string;
+  readonly playCta: string;
+  readonly tabDecor: string;
+  readonly tabUpgrade: string;
+  readonly filterAll: string;
+  readonly filterDrink: string;
+  readonly filterBento: string;
+  readonly filterDessert: string;
+  readonly filterSnack: string;
+  readonly upgradeAction: string;
+  readonly maxLevelLabel: string;
+  readonly decorEquip: string;
+  readonly decorEquipped: string;
+  readonly decorUnlock: string;
   readonly undoLabel: string;
   readonly shuffleLabel: string;
-  readonly magnetLabel: string;
-  readonly expandLabel: string;
-  readonly hintLabel: string;
-  readonly trayFullLessonHint: string;
+  readonly moveOutLabel: string;
+  readonly unlockTitle: string;
+  readonly unlockAccept: string;
+  readonly checkInTitle: string;
+  readonly checkInClaim: string;
+  readonly checkInDone: string;
+  readonly taskTitle: string;
+  readonly taskClaim: string;
+  readonly taskDone: string;
+  readonly taskGo: string;
+  readonly shelfModalTitle: string;
+  readonly itemUnlocked: string;
+  readonly itemLocked: string;
+  readonly stageSelectTitle: string;
+  readonly dailySpecial: string;
+  readonly startStage: string;
   readonly pauseTitle: string;
-  readonly resumeWork: string;
-  readonly howToPlay: string;
-  readonly backToDesk: string;
+  readonly resumeGame: string;
+  readonly backToShop: string;
   readonly bgmToggle: string;
   readonly soundToggle: string;
   readonly vibrationToggle: string;
   readonly reducedMotionToggle: string;
   readonly stateOn: string;
   readonly stateOff: string;
-  readonly cheatCard1: string;
-  readonly cheatCard2: string;
-  readonly cheatCard3: string;
-  readonly cheatDone: string;
+  readonly boxFullTitle: string;
+  readonly rescueMoveOut: string;
+  readonly restartStage: string;
+  readonly freeRescue: string;
+  readonly adQuotaEmpty: string;
+  readonly stageClearTitle: string;
+  readonly nextStage: string;
+  readonly perfectClear: string;
   readonly dailyStepsLabel: string;
-  readonly dailyOptimalLabel: string;
-  readonly allDoneBanner: string;
-  readonly shareTemplate: string;
-  readonly adFallbackExhausted: string;
-}
-
-export interface PlacedTrinket {
-  readonly id: ItemId;
-  readonly xRatio: number;
-  readonly yRatio: number;
+  readonly dailyGoalLabel: string;
+  readonly tutorialTap: string;
+  readonly tutorialUncover: string;
+  readonly tutorialMatch: string;
+  readonly tutorialTrayWarn: string;
+  readonly shareTitle: string;
 }
 
 export interface ActiveSessionRecord {
@@ -259,21 +525,29 @@ export interface ActiveSessionRecord {
   readonly actionLog: readonly string[];
 }
 
-export interface SaveV2 {
-  readonly schemaVersion: 2;
+export type DailyTaskId = "clear_1_stage" | "upgrade_2_segs" | "match_30_trios";
+
+export interface SaveV4 {
+  readonly schemaVersion: 4;
+  readonly coins: number;
+  readonly sugarGems: number;
+  readonly shopLevel: number;
+  readonly facilities: Readonly<Record<FacilityId, FacilityProgress>>;
+  readonly unlockedItems: readonly ItemId[];
+  readonly decorIds: readonly DecorId[];
+  readonly equippedDecorIds: readonly DecorId[];
+  readonly checkInDay: number;
+  readonly lastCheckInDate: string;
+  readonly taskClaimsByDate: Readonly<Record<string, readonly string[]>>;
+  readonly inventory: PropInventory;
   readonly unlockedLevelIndex: number;
   readonly completedLevelIds: readonly string[];
   readonly bestStarsByLevel: Readonly<Record<string, 1 | 2 | 3>>;
-  readonly coins: number;
-  readonly inventory: PropInventory;
-  readonly workstationTier: WorkstationTier;
-  readonly tutorialCompleted: boolean;
-  readonly placedTrinkets: readonly PlacedTrinket[];
-  readonly pendingTrinketChoices: readonly ItemId[];
   readonly dailyBestStepsByDate: Readonly<Record<string, number>>;
   readonly lastFreeFallbackDate: string;
   readonly freeFallbackUsedCount: number;
   readonly cumulativeActiveMs: number;
+  readonly tutorialCompleted: boolean;
   readonly bgmEnabled: boolean;
   readonly soundEnabled: boolean;
   readonly vibrationEnabled: boolean;
@@ -285,6 +559,8 @@ export interface SessionTelemetrySnapshot {
   readonly levelId: string;
   readonly elapsedMs: number;
   readonly stepCount: number;
+  readonly maxSlotOccupancy: number;
+  readonly reviveCount: number;
   readonly threeMinActiveReached: boolean;
   readonly firstCrisisProgressRatio: number | null;
   readonly rewardedAdStatus: "NONE" | "COMPLETED" | "NO_FILL_FREE_FALLBACK" | "CANCELLED";

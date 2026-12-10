@@ -1,670 +1,648 @@
-import {
-  type ActiveSessionRecord,
-  type AsciiLevelConfig,
-  type BgmMood,
-  type CopyCatalog,
-  type DeskItem,
-  type ItemId,
-  PROP_PRICES,
-  type PropKind,
-  type SaveV2,
-  type TrinketConfig,
+import type {
+  ActiveSessionRecord,
+  AsciiLevelConfig,
+  AudioCueId,
+  CozyAtlasManifest,
+  DeskItem,
+  FacilitiesCatalog,
+  FontMetricsTable,
+  ItemId,
+  LayoutRect,
+  PropKind,
+  SaveV4,
 } from "../configs/types";
-import { generateDailyDesk } from "../core/daily";
+import type { CozyLayoutRects } from "../core/cozy-layout";
 import {
-  SUITE_CHEER_LINES,
-  type VictorySettlement,
-  applyLevelVictoryToSave,
-  computeWorkClockStatus,
-  consumePropFromSave,
-  purchasePropWithCoins,
-} from "../core/meta";
-import { extractMagnetTriplet, findSmartHintItemIds } from "../core/rules";
-import {
+  type ClearingBatchState,
   type SessionEvent,
   type SessionState,
   createInitialSession,
-  getEffectiveTrayCapacity,
+  exportSessionTelemetry,
+  isSessionBusy,
   reduceSession,
-  replayActionLog,
 } from "../core/session-reducer";
-import { EXPANDED_TRAY_CAPACITY } from "../core/tray/tray-machine";
-import type { IPlatformAdapter } from "../infra/interfaces/platform-adapter";
-import { type StageLayout, getHalfGridCenter, getTraySlotCenter } from "../render/layout";
+import {
+  type StageVictorySettlement,
+  applyStageVictoryToSave,
+  consumePropFromSave,
+  purchasePropWithCurrency,
+} from "../core/teashop-meta";
+import type { TraySlot } from "../core/tray/tray-machine";
 import type {
-  BlockedBumpTween,
-  FlyingItemTween,
-  MatchBurstTween,
-  StickyPeelTween,
-} from "../render/tween";
-import type { TutorialDirector } from "./tutorial-director";
+  Match3ClearingTrioRender,
+  Match3ViewRenderOptions,
+} from "../render/match3-view-painter";
+import type { StageClearModalSummary } from "../render/overlay-painter";
+import { COZY_TWEEN_MS, type FlyingItemTween, type MatchBurstTween } from "../render/tween";
 
-export const COMBO_BANNER_DURATION_MS = 4500;
-export const CHEER_BANNER_DURATION_MS = 2800;
-export const COIN_REWIND_PRICE = 180;
+interface ActiveClearAnimation {
+  readonly itemType: ItemId;
+  readonly slotIndices: readonly number[];
+  readonly startMs: number;
+  readonly durationMs: number;
+}
 
-export type PlayClearModalOutcome = "NONE" | "BOX_FULL" | "STAGE_CLEAR" | "CLOCK_OUT";
+export interface PlayTickEffects {
+  readonly cues: readonly { readonly cueId: AudioCueId; readonly comboStep?: number }[];
+  readonly boxFullTriggered: boolean;
+  readonly stageClearedTriggered: boolean;
+  readonly triosClearedDelta: number;
+}
+
+export interface ToolInvokeOutcome {
+  readonly ok: boolean;
+  readonly reason?: "TOOL_BUSY" | "UNUSABLE" | "NO_FUNDS";
+  readonly nextSave: SaveV4;
+  readonly cueId: AudioCueId;
+}
+
+function findTileOriginPosition(
+  item: DeskItem,
+  layout: CozyLayoutRects,
+): { readonly x: number; readonly y: number } {
+  if (item.zone === "board") {
+    const found = layout.match3.boardTiles.find((bt) => bt.id === item.id);
+    if (found) {
+      return { x: found.rect.left, y: found.rect.top };
+    }
+  }
+  return {
+    x: layout.stageRect.left + item.x * layout.uScale,
+    y: layout.stageRect.top + item.y * layout.vScale,
+  };
+}
+
+function resolveSlotTargetOrigin(
+  slotIndex: number,
+  layout: CozyLayoutRects,
+): { readonly toX: number; readonly toY: number } {
+  const m3 = layout.match3;
+  const clampedIdx = Math.max(0, Math.min(m3.tray.slotTileRects.length - 1, slotIndex));
+  const slotRect: LayoutRect | undefined = m3.tray.slotTileRects[clampedIdx];
+  if (!slotRect) {
+    return { toX: m3.tray.containerRect.left + 8, toY: m3.tray.containerRect.top + 6 };
+  }
+  const cx = slotRect.left + slotRect.width / 2;
+  const cy = slotRect.top + slotRect.height / 2;
+  return {
+    toX: cx - m3.tileWidth / 2,
+    toY: cy - m3.tileHeight / 2,
+  };
+}
+
+function resolveLandingCueForItem(itemType: ItemId, catalog: FacilitiesCatalog): AudioCueId {
+  const cfg = catalog.items.find((it) => it.id === itemType);
+  return cfg?.foleyCue ?? "land_soft";
+}
+
+function collectMatchingSlotIndices(
+  prevTray: readonly TraySlot[],
+  batch: ClearingBatchState,
+): readonly number[] {
+  const idSet = new Set(batch.itemIds);
+  const indices: number[] = [];
+  for (let i = 0; i < prevTray.length; i++) {
+    const slot = prevTray[i];
+    if (slot && idSet.has(slot.itemId)) {
+      indices.push(i);
+    }
+  }
+  if (indices.length > 0) return indices;
+  return [
+    Math.max(0, batch.centerSlotIndex - 1),
+    batch.centerSlotIndex,
+    Math.min(6, batch.centerSlotIndex + 1),
+  ];
+}
+
+function isToolCurrentlyUsable(session: SessionState, prop: PropKind): boolean {
+  if (session.phase !== "PLAYING") return false;
+  if (prop === "undo") {
+    const last = session.history[session.history.length - 1];
+    if (!last || !session.tray.some((s) => s.itemId === last.itemId)) return false;
+    if (last.prevItem.zone === "hold") {
+      const holdCount = session.desk.items.filter((i) => i.zone === "hold").length;
+      return holdCount < 3;
+    }
+    return true;
+  }
+  if (prop === "shuffle") {
+    return session.desk.items.length > 1;
+  }
+  const hasHold = session.desk.items.some((i) => i.zone === "hold");
+  const hasLanded = session.tray.some((s) => s.flightState === "landed");
+  return !hasHold && hasLanded;
+}
+
+function spendOrBuyOneProp(
+  save: SaveV4,
+  prop: PropKind,
+  adProtected: boolean,
+): { readonly ok: boolean; readonly nextSave: SaveV4 } {
+  if (adProtected) {
+    return { ok: true, nextSave: save };
+  }
+  if (save.inventory[prop] > 0) {
+    return consumePropFromSave(save, prop);
+  }
+  const boughtCoins = purchasePropWithCurrency(save, prop, "coins");
+  if (boughtCoins.ok) {
+    return consumePropFromSave(boughtCoins.nextSave, prop);
+  }
+  const boughtGems = purchasePropWithCurrency(save, prop, "sugarGems");
+  if (boughtGems.ok) {
+    return consumePropFromSave(boughtGems.nextSave, prop);
+  }
+  return { ok: false, nextSave: save };
+}
+
+const TOOL_CUE_BY_PROP: Readonly<Record<PropKind, AudioCueId>> = {
+  undo: "undo_pop",
+  shuffle: "shuffle_cards",
+  moveOut: "move_out_pop",
+};
 
 export class PlayController {
-  public session: SessionState;
-  public activeDailyDate: string | null = null;
-  public dailyOptimalSteps = 72;
-  public lastSettlement: VictorySettlement | null = null;
+  private session: SessionState;
+  private dailyDate: string | null = null;
+  private flyingTweens: FlyingItemTween[] = [];
+  private activeClear: ActiveClearAnimation | null = null;
+  private burstTweens: MatchBurstTween[] = [];
+  private shuffleStartMs: number | null = null;
+  private trayWobbleStartMs: number | null = null;
+  private busyShake: { readonly tool: PropKind; readonly startMs: number } | null = null;
+  private blockedFeedback: { readonly itemId: string; readonly startMs: number } | null = null;
+  private lastClearSummary: StageClearModalSummary | null = null;
+  private victorySettled = false;
 
-  public flights: FlyingItemTween[] = [];
-  public peels: StickyPeelTween[] = [];
-  public bursts: MatchBurstTween[] = [];
-  public uncoverStartById = new Map<string, number>();
-  public bump: BlockedBumpTween | null = null;
-  public hintedIds: ReadonlySet<string> = new Set();
-  public hintUntilMs = 0;
-  public shuffleAnimStartMs = 0;
-  public boxJumpUntilMs = 0;
-  public comboBannerUntilMs = 0;
-  public comboBannerStreak = 0;
-  public cheerBannerText = "";
-  public cheerBannerUntilMs = 0;
-  public pendingPurchaseProp: PropKind | null = null;
-  public lastActionMs = 0;
-  private lastHeartbeatBucket = -1;
-
-  public constructor(initialLevel: AsciiLevelConfig, cumulativeMs: number) {
-    this.session = createInitialSession(initialLevel, cumulativeMs);
+  public constructor(initialLevel: AsciiLevelConfig, priorCumulativeMs = 0) {
+    this.session = createInitialSession(initialLevel, priorCumulativeMs);
   }
 
-  public resetVisualQueues(nowMs: number): void {
-    this.flights = [];
-    this.peels = [];
-    this.bursts = [];
-    this.uncoverStartById.clear();
-    this.bump = null;
-    this.hintedIds = new Set();
-    this.hintUntilMs = 0;
-    this.shuffleAnimStartMs = 0;
-    this.comboBannerUntilMs = 0;
-    this.comboBannerStreak = 0;
-    this.cheerBannerText = "";
-    this.cheerBannerUntilMs = 0;
-    this.pendingPurchaseProp = null;
-    this.lastActionMs = nowMs;
-    this.lastHeartbeatBucket = -1;
+  public getSession(): SessionState {
+    return this.session;
   }
 
-  public startCampaign(cfg: AsciiLevelConfig, cumulativeMs: number, nowMs: number): void {
-    this.activeDailyDate = null;
-    this.lastSettlement = null;
-    this.session = createInitialSession(cfg, cumulativeMs);
-    this.resetVisualQueues(nowMs);
+  public getDailyDate(): string | null {
+    return this.dailyDate;
   }
 
-  public startDaily(todayIso: string, cumulativeMs: number, nowMs: number): void {
-    const daily = generateDailyDesk(todayIso);
-    this.activeDailyDate = todayIso;
-    this.dailyOptimalSteps = daily.optimalSteps;
-    this.lastSettlement = null;
-    this.session = createInitialSession(daily.config, cumulativeMs);
-    this.resetVisualQueues(nowMs);
+  public getLastClearSummary(): StageClearModalSummary | null {
+    return this.lastClearSummary;
   }
 
-  public tryRestore(
-    rec: ActiveSessionRecord | null,
-    levels: readonly AsciiLevelConfig[],
-    cumulativeMs: number,
-    nowMs: number,
-  ): "NONE" | "PLAYING" | "BOX_FULL" {
-    if (!rec || rec.actionLog.length === 0) return "NONE";
-    if (rec.dailyDate) {
-      const daily = generateDailyDesk(rec.dailyDate);
-      this.activeDailyDate = rec.dailyDate;
-      this.dailyOptimalSteps = daily.optimalSteps;
-      this.session = replayActionLog(daily.config, rec.actionLog, cumulativeMs);
-    } else {
-      const cfg = levels.find((l) => l.id === rec.levelId);
-      if (!cfg) return "NONE";
-      this.activeDailyDate = null;
-      this.session = replayActionLog(cfg, rec.actionLog, cumulativeMs);
-    }
-    if (this.session.phase === "CLEARED" || this.session.stepCount === 0) {
-      return "NONE";
-    }
-    this.resetVisualQueues(nowMs);
-    return this.session.phase === "BOX_FULL" ? "BOX_FULL" : "PLAYING";
+  public getFlyingCount(): number {
+    return this.flyingTweens.length;
   }
 
-  public restart(nowMs: number): void {
-    this.resetVisualQueues(nowMs);
-    this.lastSettlement = null;
+  public isClearing(): boolean {
+    return this.activeClear !== null;
+  }
+
+  public getBusyShakeTool(): PropKind | null {
+    return this.busyShake?.tool ?? null;
+  }
+
+  private clearTransientAnimations(): void {
+    this.flyingTweens = [];
+    this.activeClear = null;
+    this.burstTweens = [];
+    this.shuffleStartMs = null;
+    this.trayWobbleStartMs = null;
+    this.busyShake = null;
+    this.blockedFeedback = null;
+    this.lastClearSummary = null;
+    this.victorySettled = false;
+  }
+
+  public startCampaignStage(config: AsciiLevelConfig, priorCumulativeMs: number): void {
+    this.clearTransientAnimations();
+    this.dailyDate = null;
+    this.session = createInitialSession(config, priorCumulativeMs);
+  }
+
+  public startDailyStage(
+    config: AsciiLevelConfig,
+    isoDate: string,
+    priorCumulativeMs: number,
+  ): void {
+    this.clearTransientAnimations();
+    this.dailyDate = isoDate;
+    this.session = createInitialSession(config, priorCumulativeMs);
+  }
+
+  public restoreReplayedSession(session: SessionState, dailyDate: string | null): void {
+    this.clearTransientAnimations();
+    this.dailyDate = dailyDate;
+    this.session = session;
+  }
+
+  public restartCurrentStage(): void {
+    this.clearTransientAnimations();
     this.session = reduceSession(this.session, { type: "RESTART" }).state;
   }
 
-  public resolveBgmMood(): BgmMood {
-    if (this.session.config.isBoss) return "boss";
-    const clock = computeWorkClockStatus(
-      this.session.elapsedMs,
-      this.session.config.parTimeSec ?? 120,
-    );
-    const effCap = getEffectiveTrayCapacity(this.session);
-    if (clock.phase === "rush" || this.session.tray.length >= effCap - 2) {
-      return "rush";
+  public buildActiveSessionRecord(): ActiveSessionRecord | null {
+    if (this.session.phase !== "PLAYING" || this.session.actionLog.length === 0) {
+      return null;
     }
-    return "calm";
+    return {
+      levelId: this.session.config.id,
+      dailyDate: this.dailyDate,
+      actionLog: this.session.actionLog,
+    };
+  }
+
+  private retargetActiveFlights(layout: CozyLayoutRects): void {
+    this.flyingTweens = this.flyingTweens.map((ft) => {
+      const idx = this.session.tray.findIndex((s) => s.itemId === ft.itemId);
+      if (idx < 0) return ft;
+      const target = resolveSlotTargetOrigin(idx, layout);
+      return { ...ft, toX: target.toX, toY: target.toY };
+    });
+  }
+
+  public tapTile(
+    itemId: string,
+    layout: CozyLayoutRects,
+    nowMs: number,
+  ): {
+    readonly accepted: boolean;
+    readonly cues: readonly AudioCueId[];
+    readonly vibrate: boolean;
+  } {
+    const targetItem = this.session.desk.items.find((i) => i.id === itemId);
+    const origin = targetItem ? findTileOriginPosition(targetItem, layout) : { x: 171, y: 240 };
+
+    const outcome = reduceSession(this.session, {
+      type: "TAP_ITEM",
+      itemId,
+      twoPhase: true,
+    });
+    this.session = outcome.state;
+
+    const cues: AudioCueId[] = [];
+    let accepted = false;
+    let vibrate = false;
+
+    for (const ev of outcome.events) {
+      if (ev.type === "ITEM_BLOCKED") {
+        this.blockedFeedback = { itemId, startMs: nowMs };
+        cues.push("blocked_wood");
+      } else if (ev.type === "SLOT_LOCKED_FULL") {
+        this.trayWobbleStartMs = nowMs;
+        cues.push("box_warn");
+      } else if (ev.type === "ITEM_SLID") {
+        accepted = true;
+        vibrate = true;
+        cues.push("tap_float");
+        this.retargetActiveFlights(layout);
+        const dest = resolveSlotTargetOrigin(ev.targetSlotIndex, layout);
+        this.flyingTweens.push({
+          itemId: ev.item.id,
+          itemType: ev.item.itemType,
+          fromX: origin.x,
+          fromY: origin.y,
+          toX: dest.toX,
+          toY: dest.toY,
+          startMs: nowMs,
+          durationMs: COZY_TWEEN_MS.flight,
+        });
+      } else if (ev.type === "STICKY_PEELED") {
+        cues.push("sticky_peel");
+      }
+    }
+
+    return { accepted, cues, vibrate };
+  }
+
+  private startClearVisualAndBurst(
+    prevTray: readonly TraySlot[],
+    batch: ClearingBatchState,
+    layout: CozyLayoutRects,
+    nowMs: number,
+  ): void {
+    const slotIndices = collectMatchingSlotIndices(prevTray, batch);
+    this.activeClear = {
+      itemType: batch.itemType,
+      slotIndices,
+      startMs: nowMs,
+      durationMs: COZY_TWEEN_MS.popBurst,
+    };
+
+    const m3 = layout.match3;
+    const midSlot = m3.tray.slotTileRects[batch.centerSlotIndex];
+    const cx = midSlot
+      ? midSlot.left + midSlot.width / 2
+      : m3.tray.containerRect.left + m3.tray.containerRect.width / 2;
+    const cy = midSlot
+      ? midSlot.top + midSlot.height / 2
+      : m3.tray.containerRect.top + m3.tray.containerRect.height / 2;
+
+    this.burstTweens.push({
+      x: cx,
+      y: cy,
+      startMs: nowMs,
+      durationMs: COZY_TWEEN_MS.burstParticles,
+    });
+  }
+
+  private collectPostEvents(
+    events: readonly SessionEvent[],
+    prevTray: readonly TraySlot[],
+    layout: CozyLayoutRects,
+    nowMs: number,
+    cues: { readonly cueId: AudioCueId; readonly comboStep?: number }[],
+  ): {
+    readonly boxFull: boolean;
+    readonly stageCleared: boolean;
+    readonly triosDelta: number;
+  } {
+    let boxFull = false;
+    let stageCleared = false;
+    let triosDelta = 0;
+
+    for (const ev of events) {
+      this.applyOnePostEvent(ev, prevTray, layout, nowMs, cues);
+      if (ev.type === "TRIPLET_CLEARED") triosDelta += 1;
+      if (ev.type === "BOX_FULL") boxFull = true;
+      if (ev.type === "DESK_CLEARED") stageCleared = true;
+    }
+    return { boxFull, stageCleared, triosDelta };
+  }
+
+  private applyOnePostEvent(
+    ev: SessionEvent,
+    prevTray: readonly TraySlot[],
+    layout: CozyLayoutRects,
+    nowMs: number,
+    cues: { readonly cueId: AudioCueId; readonly comboStep?: number }[],
+  ): void {
+    switch (ev.type) {
+      case "CLEAR_BATCH_STARTED":
+        this.startClearVisualAndBurst(prevTray, ev.batch, layout, nowMs);
+        cues.push({ cueId: "match_drawer", comboStep: this.session.comboStreak + 1 });
+        return;
+      case "TRIPLET_CLEARED":
+        if (ev.comboStreak >= 2) {
+          cues.push({ cueId: "combo_cheer", comboStep: ev.comboStreak });
+        }
+        return;
+      case "DUCK_WOKE":
+        cues.push({ cueId: "duck_quack" });
+        return;
+      case "STICKY_PEELED":
+        cues.push({ cueId: "sticky_peel" });
+        return;
+      case "BOSS_WAVE_ARRIVED":
+        cues.push({ cueId: "boss_wave" });
+        return;
+      case "BOX_FULL":
+        this.trayWobbleStartMs = nowMs;
+        cues.push({ cueId: "box_warn" });
+        return;
+      case "DESK_CLEARED":
+        cues.push({ cueId: "stage_clear" });
+        return;
+      default:
+        return;
+    }
+  }
+
+  private stepLandedFlights(
+    nowMs: number,
+    layout: CozyLayoutRects,
+    catalog: FacilitiesCatalog,
+    cues: { readonly cueId: AudioCueId; readonly comboStep?: number }[],
+  ): { readonly boxFull: boolean; readonly stageCleared: boolean; readonly triosDelta: number } {
+    const due: FlyingItemTween[] = [];
+    const remaining: FlyingItemTween[] = [];
+    for (const ft of this.flyingTweens) {
+      if (nowMs - ft.startMs >= ft.durationMs) {
+        due.push(ft);
+      } else {
+        remaining.push(ft);
+      }
+    }
+    this.flyingTweens = remaining;
+
+    let boxFull = false;
+    let stageCleared = false;
+    let triosDelta = 0;
+
+    for (const ft of due) {
+      const prevTray = this.session.tray;
+      const out = reduceSession(this.session, { type: "LAND_ITEM", itemId: ft.itemId });
+      this.session = out.state;
+      cues.push({ cueId: resolveLandingCueForItem(ft.itemType, catalog) });
+      const res = this.collectPostEvents(out.events, prevTray, layout, nowMs, cues);
+      boxFull = boxFull || res.boxFull;
+      stageCleared = stageCleared || res.stageCleared;
+      triosDelta += res.triosDelta;
+    }
+
+    return { boxFull, stageCleared, triosDelta };
+  }
+
+  private pruneExpiredVisuals(nowMs: number): void {
+    this.burstTweens = this.burstTweens.filter((b) => nowMs - b.startMs < b.durationMs);
+    if (this.shuffleStartMs !== null && nowMs - this.shuffleStartMs >= COZY_TWEEN_MS.shuffleFlip) {
+      this.shuffleStartMs = null;
+    }
+    if (this.trayWobbleStartMs !== null && nowMs - this.trayWobbleStartMs >= COZY_TWEEN_MS.wobble) {
+      this.trayWobbleStartMs = null;
+    }
+    if (this.busyShake !== null && nowMs - this.busyShake.startMs >= COZY_TWEEN_MS.toolShake) {
+      this.busyShake = null;
+    }
+    if (
+      this.blockedFeedback !== null &&
+      nowMs - this.blockedFeedback.startMs >= COZY_TWEEN_MS.wobble
+    ) {
+      this.blockedFeedback = null;
+    }
   }
 
   public tick(
-    dtMs: number,
+    deltaMs: number,
     nowMs: number,
-    isActivelyPlaying: boolean,
-    platform: IPlatformAdapter,
-  ): void {
-    this.flights = this.flights.filter((f) => nowMs - f.startMs < f.durationMs);
-    this.peels = this.peels.filter((p) => nowMs - p.startMs < p.durationMs);
-    this.bursts = this.bursts.filter((b) => nowMs - b.startMs < b.durationMs);
-    if (this.hintUntilMs > 0 && nowMs >= this.hintUntilMs) {
-      this.hintedIds = new Set();
-      this.hintUntilMs = 0;
+    layout: CozyLayoutRects,
+    catalog: FacilitiesCatalog,
+  ): PlayTickEffects {
+    if (deltaMs > 0 && this.session.phase === "PLAYING") {
+      this.session = reduceSession(this.session, { type: "TICK_ELAPSED", deltaMs }).state;
     }
-    if (!isActivelyPlaying) return;
 
-    this.session = reduceSession(this.session, { type: "TICK_ELAPSED", deltaMs: dtMs }).state;
-    const clock = computeWorkClockStatus(
-      this.session.elapsedMs,
-      this.session.config.parTimeSec ?? 120,
-    );
-    if (clock.phase === "rush" && clock.remainingSec <= 15) {
-      const bucket = Math.floor(clock.remainingSec / 5);
-      if (bucket !== this.lastHeartbeatBucket) {
-        this.lastHeartbeatBucket = bucket;
-        platform.playCue("heartbeat_warn");
-      }
+    const cues: { readonly cueId: AudioCueId; readonly comboStep?: number }[] = [];
+    const flightRes = this.stepLandedFlights(nowMs, layout, catalog, cues);
+    let boxFullTriggered = flightRes.boxFull;
+    let stageClearedTriggered = flightRes.stageCleared;
+    let triosClearedDelta = flightRes.triosDelta;
+
+    if (this.activeClear && nowMs - this.activeClear.startMs >= this.activeClear.durationMs) {
+      const prevTray = this.session.tray;
+      this.activeClear = null;
+      const out = reduceSession(this.session, { type: "FINISH_CLEAR" });
+      this.session = out.state;
+      const res = this.collectPostEvents(out.events, prevTray, layout, nowMs, cues);
+      boxFullTriggered = boxFullTriggered || res.boxFull;
+      stageClearedTriggered = stageClearedTriggered || res.stageCleared;
+      triosClearedDelta += res.triosDelta;
     }
-  }
 
-  private showCheer(text: string, nowMs: number): void {
-    this.cheerBannerText = text;
-    this.cheerBannerUntilMs = nowMs + CHEER_BANNER_DURATION_MS;
-  }
+    this.pruneExpiredVisuals(nowMs);
 
-  private recordNewlyUncovered(prevFloating: ReadonlySet<string>, nowMs: number): void {
-    for (const id of this.session.floatingIds) {
-      if (!prevFloating.has(id)) {
-        this.uncoverStartById.set(id, nowMs);
-      }
-    }
-  }
-
-  public executeDeskTap(
-    itemId: string,
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): { readonly nextSave: SaveV2; readonly modal: PlayClearModalOutcome } {
-    this.lastActionMs = nowMs;
-    this.pendingPurchaseProp = null;
-    const beforeItems = this.session.desk.items;
-    const prevFloating = this.session.floatingIds;
-    const outcome = reduceSession(this.session, { type: "TAP_ITEM", itemId });
-    this.session = outcome.state;
-    this.hintedIds = new Set();
-    this.recordNewlyUncovered(prevFloating, nowMs);
-
-    return this.applyOutcomeEvents(
-      outcome.events,
-      beforeItems,
-      save,
-      levels,
-      trinkets,
-      layout,
-      platform,
-      tutorial,
-      nowMs,
-    );
-  }
-
-  private applyOutcomeEvents(
-    events: readonly SessionEvent[],
-    beforeItems: readonly DeskItem[],
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): { readonly nextSave: SaveV2; readonly modal: PlayClearModalOutcome } {
-    let curSave = save;
-    let modal: PlayClearModalOutcome = "NONE";
-
-    for (const ev of events) {
-      const res = this.processSingleEvent(
-        ev,
-        beforeItems,
-        curSave,
-        levels,
-        trinkets,
-        layout,
-        platform,
-        tutorial,
-        nowMs,
-      );
-      curSave = res.nextSave;
-      if (res.modal !== "NONE") modal = res.modal;
-    }
-    return { nextSave: curSave, modal };
-  }
-
-  private processThrillBonusEvent(
-    ev: SessionEvent,
-    platform: IPlatformAdapter,
-    nowMs: number,
-  ): boolean {
-    switch (ev.type) {
-      case "SUITE_COMBO_BONUS":
-        platform.playCue("combo_cheer");
-        platform.playCue("coin_chime");
-        this.showCheer(`${SUITE_CHEER_LINES[ev.suite]} +¥${ev.bonusCoins}`, nowMs);
-        return true;
-      case "URGENT_ACTIVATED":
-        platform.playCue("urgent_stamp");
-        this.showCheer("老板塞急件！限8步清掉", nowMs);
-        return true;
-      case "URGENT_RESOLVED":
-        platform.playCue("coin_chime");
-        this.showCheer(`加急件办妥！红包 +¥${ev.bonusCoins}`, nowMs);
-        return true;
-      case "TRAY_SEALED":
-        platform.playCue("box_warn");
-        this.showCheer(`急件超时！封1格${ev.sealSteps}步`, nowMs);
-        return true;
-      case "CLUTCH_RESCUE":
-        platform.playCue("combo_cheer");
-        this.showCheer(`绝地清场！救急奖 +¥${ev.bonusCoins}`, nowMs);
-        return true;
-      case "BOSS_WAVE_ARRIVED":
-        platform.playCue("boss_wave");
-        this.showCheer(`第${ev.waveNumber}/${ev.totalWaves}波急件到！+¥${ev.bonusCoins}`, nowMs);
-        return true;
-      default:
-        return false;
-    }
-  }
-
-  private processSingleEvent(
-    ev: SessionEvent,
-    beforeItems: readonly DeskItem[],
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): { readonly nextSave: SaveV2; readonly modal: PlayClearModalOutcome } {
-    if (this.processThrillBonusEvent(ev, platform, nowMs)) {
-      return { nextSave: save, modal: "NONE" };
-    }
-    switch (ev.type) {
-      case "ITEM_BLOCKED":
-        platform.playCue("blocked_wood");
-        this.bump = {
-          itemId: ev.item.id,
-          blockerItemIds: ev.evaluation.blockerItemIds,
-          blockerObstacleIds: ev.evaluation.blockerObstacleIds,
-          startMs: nowMs,
-          durationMs: 440,
-        };
-        return { nextSave: save, modal: "NONE" };
-      case "ITEM_SLID":
-        this.enqueueFlight(ev.item, ev.targetSlotIndex, trinkets, layout, platform, nowMs);
-        tutorial.notifyUnmatchedTrayLand(this.session, nowMs);
-        if (this.session.tray.length >= getEffectiveTrayCapacity(this.session) - 1) {
-          platform.playCue("heartbeat_warn");
-        }
-        return { nextSave: save, modal: "NONE" };
-      case "TRIPLET_CLEARED":
-        this.enqueueMatchBurst(
-          ev.itemType,
-          ev.clearedSlotIndex,
-          ev.comboStreak,
-          trinkets,
-          layout,
-          platform,
-          nowMs,
-        );
-        return { nextSave: save, modal: "NONE" };
-      case "STICKY_PEELED":
-        this.enqueueStickyPeels(ev.itemIds, beforeItems, layout, platform, nowMs);
-        return { nextSave: save, modal: "NONE" };
-      case "CAT_WOKE":
-        platform.playCue("cat_purr");
-        return { nextSave: save, modal: "NONE" };
-      case "BOX_FULL":
-        return { nextSave: save, modal: this.handleBoxFull(platform) };
-      case "DESK_CLEARED":
-        return this.settleVictory(save, levels, trinkets, platform);
-      default:
-        return { nextSave: save, modal: "NONE" };
-    }
-  }
-
-  private enqueueFlight(
-    item: DeskItem,
-    slotIndex: number,
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    nowMs: number,
-  ): void {
-    const start = getHalfGridCenter(layout, item.hx, item.hy, item.layer);
-    const cap = this.session.trayCapacity;
-    const dest = getTraySlotCenter(layout, Math.max(0, Math.min(cap - 1, slotIndex)), cap);
-    const meta = trinkets.find((t) => t.id === item.itemType);
-    platform.playCue("tap_float");
-    platform.playCue(meta?.foleyCue ?? "land_soft");
-    this.flights.push({
-      itemId: item.id,
-      itemType: item.itemType,
-      fromX: start.x,
-      fromY: start.y,
-      toX: dest.x,
-      toY: dest.y,
-      startMs: nowMs,
-      durationMs: 260,
-    });
-  }
-
-  private enqueueStickyPeels(
-    peeledIds: readonly string[],
-    beforeItems: readonly DeskItem[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    nowMs: number,
-  ): void {
-    platform.playCue("sticky_peel");
-    for (const id of peeledIds) {
-      const found = beforeItems.find((i) => i.id === id);
-      if (found) {
-        const pt = getHalfGridCenter(layout, found.hx, found.hy, found.layer);
-        this.peels.push({ x: pt.x, y: pt.y, startMs: nowMs, durationMs: 420 });
-      }
-    }
-  }
-
-  private enqueueMatchBurst(
-    itemType: ItemId,
-    slotIndex: number,
-    comboStreak: number,
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    nowMs: number,
-  ): void {
-    this.boxJumpUntilMs = nowMs + 250;
-    this.comboBannerStreak = comboStreak;
-    this.comboBannerUntilMs = nowMs + COMBO_BANNER_DURATION_MS;
-    platform.playCue("match_drawer", comboStreak);
-    const meta = trinkets.find((t) => t.id === itemType);
-    const cap = this.session.trayCapacity;
-    const pt = getTraySlotCenter(layout, Math.max(0, Math.min(cap - 1, slotIndex)), cap);
-    this.bursts.push({
-      x: pt.x,
-      y: pt.y,
-      accentHex: meta?.accentHex ?? "#F29E4C",
-      comboStreak,
-      startMs: nowMs,
-      durationMs: 620,
-    });
-  }
-
-  private handleBoxFull(platform: IPlatformAdapter): PlayClearModalOutcome {
-    platform.playCue("box_warn");
-    const autoReset =
-      this.session.config.tutorialMode === "first_match" ||
-      this.session.config.tutorialMode === "blocker_lesson";
-    if (autoReset) {
-      this.session = reduceSession(this.session, { type: "RESTART" }).state;
-      return "NONE";
-    }
-    return "BOX_FULL";
-  }
-
-  private settleVictory(
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    platform: IPlatformAdapter,
-  ): { readonly nextSave: SaveV2; readonly modal: PlayClearModalOutcome } {
-    const settlement = applyLevelVictoryToSave(
-      save,
-      this.session.config,
-      levels,
-      trinkets,
-      this.activeDailyDate,
-      this.session.stepCount,
-      this.session.elapsedMs,
-      this.session.earnedCoins,
-      this.session.revivesUsed,
-    );
-    this.lastSettlement = settlement;
-    const nextSave: SaveV2 = {
-      ...settlement.nextSave,
-      cumulativeActiveMs: save.cumulativeActiveMs + this.session.elapsedMs,
+    return {
+      cues,
+      boxFullTriggered,
+      stageClearedTriggered,
+      triosClearedDelta,
     };
-    platform.writeSave(nextSave);
-    platform.playCue("coin_chime");
-
-    if (settlement.triggeredClockOut) {
-      platform.playCue("clock_out");
-      return { nextSave, modal: "CLOCK_OUT" };
-    }
-    platform.playCue("clock_tick");
-    return { nextSave, modal: "STAGE_CLEAR" };
   }
 
-  private isPropUsableInBoard(prop: PropKind): boolean {
-    switch (prop) {
-      case "undo":
-        return this.session.history.length > 0;
-      case "shuffle":
-        return this.session.desk.items.length > 1;
-      case "magnet":
-        return (
-          this.session.desk.items.length > 0 &&
-          extractMagnetTriplet(this.session.desk, this.session.tray, this.session.floatingIds) !==
-            null
-        );
-      case "expand":
-        return this.session.trayCapacity < EXPANDED_TRAY_CAPACITY;
-    }
-  }
-
-  private executeConfirmedProp(
-    prop: PropKind,
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): { readonly nextSave: SaveV2; readonly modal: PlayClearModalOutcome } {
-    this.lastActionMs = nowMs;
-    this.hintedIds = new Set();
-    const beforeItems = this.session.desk.items;
-    const prevFloating = this.session.floatingIds;
-
-    if (prop === "undo") {
-      this.session = reduceSession(this.session, { type: "UNDO", useFreeQuota: false }).state;
-      platform.playCue("undo_pop");
-      this.showCheer("已撤回上一步", nowMs);
-      return { nextSave: save, modal: "NONE" };
-    }
-    if (prop === "shuffle") {
-      this.session = reduceSession(this.session, { type: "SHUFFLE", useFreeQuota: false }).state;
-      this.shuffleAnimStartMs = nowMs;
-      platform.playCue("shuffle_cards");
-      this.showCheer("桌面已重新洗牌", nowMs);
-      return { nextSave: save, modal: "NONE" };
-    }
-    if (prop === "expand") {
-      this.session = reduceSession(this.session, { type: "EXPAND" }).state;
-      platform.playCue("combo_cheer");
-      this.showCheer("收纳盒扩至 8 格！", nowMs);
-      return { nextSave: save, modal: "NONE" };
+  public useTool(prop: PropKind, nowMs: number, save: SaveV4): ToolInvokeOutcome {
+    const actionType = prop === "undo" ? "UNDO" : prop === "shuffle" ? "SHUFFLE" : "MOVE_OUT";
+    if (isSessionBusy(this.session)) {
+      reduceSession(this.session, { type: actionType, useFreeQuota: false });
+      this.busyShake = { tool: prop, startMs: nowMs };
+      return { ok: false, reason: "TOOL_BUSY", nextSave: save, cueId: "blocked_wood" };
     }
 
-    const out = reduceSession(this.session, { type: "MAGNET" });
+    if (!isToolCurrentlyUsable(this.session, prop)) {
+      this.busyShake = { tool: prop, startMs: nowMs };
+      return { ok: false, reason: "UNUSABLE", nextSave: save, cueId: "blocked_wood" };
+    }
+
+    const payment = spendOrBuyOneProp(save, prop, this.session.config.adProtected);
+    if (!payment.ok) {
+      this.busyShake = { tool: prop, startMs: nowMs };
+      return { ok: false, reason: "NO_FUNDS", nextSave: save, cueId: "blocked_wood" };
+    }
+
+    const out = reduceSession(this.session, { type: actionType, useFreeQuota: false });
     this.session = out.state;
-    this.recordNewlyUncovered(prevFloating, nowMs);
-    this.showCheer("同事搭把手！清走一组", nowMs);
-    return this.applyOutcomeEvents(
-      out.events,
-      beforeItems,
-      save,
-      levels,
-      trinkets,
-      layout,
-      platform,
-      tutorial,
-      nowMs,
-    );
+    if (prop === "shuffle") {
+      this.shuffleStartMs = nowMs;
+    }
+    return {
+      ok: true,
+      nextSave: payment.nextSave,
+      cueId: TOOL_CUE_BY_PROP[prop],
+    };
   }
 
-  public handlePropTap(
-    prop: PropKind,
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): {
-    readonly nextSave: SaveV2;
-    readonly modal: PlayClearModalOutcome;
-    readonly toast: string;
-    readonly layoutChanged: boolean;
-  } {
-    if (this.session.phase !== "PLAYING") {
-      return { nextSave: save, modal: "NONE", toast: "", layoutChanged: false };
-    }
-
-    const hasStock = this.session.config.adProtected || save.inventory[prop] > 0;
-    if (!hasStock) {
-      platform.vibrateLight(nowMs);
-      platform.playCue("blocked_wood");
-      if (save.coins >= PROP_PRICES[prop]) {
-        this.pendingPurchaseProp = prop;
-        return { nextSave: save, modal: "NONE", toast: "", layoutChanged: false };
+  public rescueFromBoxFull(source: "COMPLETED" | "NO_FILL_FREE_FALLBACK"): boolean {
+    const hasHold = this.session.desk.items.some((i) => i.zone === "hold");
+    if (!hasHold && this.session.tray.length > 0) {
+      const moved = reduceSession(this.session, { type: "MOVE_OUT", useFreeQuota: false });
+      if (moved.state.phase === "PLAYING") {
+        this.session = moved.state;
+        return true;
       }
-      this.pendingPurchaseProp = null;
-      return {
-        nextSave: save,
-        modal: "NONE",
-        toast: "道具已用完，过关赚薪水补充",
-        layoutChanged: false,
-      };
     }
-
-    if (!this.isPropUsableInBoard(prop)) {
-      platform.playCue("blocked_wood");
-      return {
-        nextSave: save,
-        modal: "NONE",
-        toast: prop === "undo" ? "当前没有可撤回步骤" : "当前无需使用该道具",
-        layoutChanged: false,
-      };
+    const rewound = reduceSession(this.session, { type: "REWIND_THREE", source });
+    if (rewound.state.phase === "PLAYING") {
+      this.session = rewound.state;
+      return true;
     }
-
-    this.pendingPurchaseProp = null;
-    const consumed = this.session.config.adProtected
-      ? save
-      : consumePropFromSave(save, prop).nextSave;
-    const exec = this.executeConfirmedProp(
-      prop,
-      consumed,
-      levels,
-      trinkets,
-      layout,
-      platform,
-      tutorial,
-      nowMs,
-    );
-    return {
-      nextSave: exec.nextSave,
-      modal: exec.modal,
-      toast: "",
-      layoutChanged: prop === "expand",
-    };
+    return false;
   }
 
-  public confirmPropPurchaseAndUse(
-    prop: PropKind,
-    save: SaveV2,
-    levels: readonly AsciiLevelConfig[],
-    trinkets: readonly TrinketConfig[],
-    layout: StageLayout,
-    platform: IPlatformAdapter,
-    tutorial: TutorialDirector,
-    nowMs: number,
-  ): {
-    readonly nextSave: SaveV2;
-    readonly modal: PlayClearModalOutcome;
-    readonly toast: string;
-    readonly layoutChanged: boolean;
-  } {
-    this.pendingPurchaseProp = null;
-    const bought = purchasePropWithCoins(save, prop);
-    if (!bought.ok) {
-      platform.playCue("blocked_wood");
-      return {
-        nextSave: save,
-        modal: "NONE",
-        toast: "薪水不足，过关领薪水补充",
-        layoutChanged: false,
-      };
+  public settleVictoryIfNeeded(
+    save: SaveV4,
+    totalCampaignLevels: number,
+    catalog: FacilitiesCatalog,
+  ): StageVictorySettlement | null {
+    if (this.session.phase !== "CLEARED" || this.victorySettled) {
+      return null;
     }
-    platform.playCue("coin_chime");
-    if (!this.isPropUsableInBoard(prop)) {
-      platform.writeSave(bought.nextSave);
-      return {
-        nextSave: bought.nextSave,
-        modal: "NONE",
-        toast: "已补充 1 次道具入库",
-        layoutChanged: false,
-      };
-    }
-    const consumed = consumePropFromSave(bought.nextSave, prop).nextSave;
-    const exec = this.executeConfirmedProp(
-      prop,
-      consumed,
-      levels,
-      trinkets,
-      layout,
-      platform,
-      tutorial,
-      nowMs,
-    );
-    return {
-      nextSave: exec.nextSave,
-      modal: exec.modal,
-      toast: "",
-      layoutChanged: prop === "expand",
+    this.victorySettled = true;
+
+    const settlement = applyStageVictoryToSave(save, {
+      clearedLevel: this.session.config,
+      totalCampaignLevels,
+      dailyDate: this.dailyDate,
+      stepsUsed: this.session.stepCount,
+      sessionCoins: this.session.earnedCoins,
+      revivesUsed: this.session.revivesUsed,
+      maxSlotOccupancy: this.session.maxSlotOccupancy,
+      catalog,
+    });
+
+    const isDaily = this.dailyDate !== null;
+    const hasNextStage = !isDaily && this.session.config.index + 1 < totalCampaignLevels;
+    this.lastClearSummary = {
+      stageNumber: this.session.config.stageNumber || this.session.config.index + 1,
+      stageTitle: this.session.config.title,
+      isDaily,
+      hasNextStage,
+      starsEarned: settlement.starsEarned,
+      coinsAwarded: settlement.totalCoinsAwarded,
+      sugarGemsAwarded: settlement.sugarGemsAwarded,
     };
+
+    return settlement;
   }
 
-  public triggerSmartHint(copy: CopyCatalog, platform: IPlatformAdapter, nowMs: number): void {
-    if (this.session.phase !== "PLAYING" || this.session.desk.items.length === 0) return;
-    this.lastActionMs = nowMs;
-    const trayTypes = this.session.tray.map((s) => s.itemType);
-    const ids = findSmartHintItemIds(this.session.desk, this.session.floatingIds, trayTypes);
-    if (ids.length === 0) return;
-    this.hintedIds = new Set(ids);
-    this.hintUntilMs = nowMs + 2600;
-    platform.playCue("hint_sparkle");
-    if (!copy.hintLabel) return;
+  public getTelemetrySnapshot() {
+    return exportSessionTelemetry(this.session);
+  }
+
+  public buildMatch3RenderOptions(params: {
+    readonly save: SaveV4;
+    readonly highlightedItemId: string | null;
+    readonly nowMs: number;
+    readonly reducedMotion: boolean;
+    readonly pressedId: string | null;
+    readonly renderMockCapsule: boolean;
+    readonly manifest: CozyAtlasManifest | null;
+    readonly fontMetrics: FontMetricsTable;
+  }): Match3ViewRenderOptions {
+    const lockedIds = new Set<string>();
+    for (const item of this.session.desk.items) {
+      if (!this.session.floatingIds.has(item.id)) {
+        lockedIds.add(item.id);
+      }
+    }
+
+    const clearingTrio: Match3ClearingTrioRender | null = this.activeClear
+      ? {
+          itemType: this.activeClear.itemType,
+          slotIndices: this.activeClear.slotIndices,
+          elapsedMs: Math.max(0, params.nowMs - this.activeClear.startMs),
+        }
+      : null;
+
+    return {
+      desk: this.session.desk,
+      tray: this.session.tray,
+      lockedItemIds: lockedIds,
+      flyingTweens: this.flyingTweens,
+      clearingTrio,
+      burstTweens: this.burstTweens,
+      shuffleElapsedMs:
+        this.shuffleStartMs !== null ? Math.max(0, params.nowMs - this.shuffleStartMs) : null,
+      trayWobbleElapsedMs:
+        this.trayWobbleStartMs !== null ? Math.max(0, params.nowMs - this.trayWobbleStartMs) : null,
+      busyShake: this.busyShake
+        ? {
+            tool: this.busyShake.tool,
+            elapsedMs: Math.max(0, params.nowMs - this.busyShake.startMs),
+          }
+        : null,
+      blockedItemId: this.blockedFeedback?.itemId ?? null,
+      blockedElapsedMs: this.blockedFeedback
+        ? Math.max(0, params.nowMs - this.blockedFeedback.startMs)
+        : 0,
+      highlightedItemId: params.highlightedItemId,
+      inventory: params.save.inventory,
+      showToolBadges: !this.session.config.adProtected,
+      pressedId: params.pressedId,
+      nowMs: params.nowMs,
+      reducedMotion: params.reducedMotion,
+      renderMockCapsule: params.renderMockCapsule,
+      manifest: params.manifest,
+      fontMetrics: params.fontMetrics,
+    };
   }
 }

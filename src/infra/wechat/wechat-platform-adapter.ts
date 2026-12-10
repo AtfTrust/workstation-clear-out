@@ -1,6 +1,8 @@
-import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV4 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
+  LEGACY_V2_SLOT_A_KEY,
+  LEGACY_V2_SLOT_B_KEY,
   SAVE_SLOT_A_KEY,
   SAVE_SLOT_B_KEY,
   resolveDualSlotLoad,
@@ -11,6 +13,7 @@ import { type MinimalAudioContext, synthesizeFoleyCue } from "../audio/foley-syn
 import type {
   IPlatformAdapter,
   LogLevel,
+  RectBox,
   RewardedAdResult,
   WindowMetrics,
 } from "../interfaces/platform-adapter";
@@ -24,44 +27,20 @@ interface WxRewardedVideoAd {
   offError(cb: (err: { readonly errMsg: string }) => void): void;
 }
 
+interface WxWindowInfo {
+  readonly windowWidth: number;
+  readonly windowHeight: number;
+  readonly pixelRatio?: number;
+  readonly safeArea?: RectBox;
+}
+
 interface WxMiniGameGlobal {
   getStorageSync(key: string): string;
   setStorageSync(key: string, value: string): void;
   vibrateShort(opts: { readonly type: "light" | "medium" }): void;
-  getMenuButtonBoundingClientRect?(): {
-    readonly left: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-    readonly right: number;
-    readonly bottom: number;
-  };
-  getWindowInfo?(): {
-    readonly windowWidth: number;
-    readonly windowHeight: number;
-    readonly pixelRatio?: number;
-    readonly safeArea?: {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-      readonly right: number;
-      readonly bottom: number;
-    };
-  };
-  getSystemInfoSync?(): {
-    readonly windowWidth: number;
-    readonly windowHeight: number;
-    readonly pixelRatio?: number;
-    readonly safeArea?: {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-      readonly right: number;
-      readonly bottom: number;
-    };
-  };
+  getMenuButtonBoundingClientRect?(): Partial<RectBox> | null | undefined;
+  getWindowInfo?(): WxWindowInfo;
+  getSystemInfoSync?(): WxWindowInfo;
   createRewardedVideoAd?(opts: { readonly adUnitId: string }): WxRewardedVideoAd;
   createWebAudioContext?(): MinimalAudioContext;
   shareAppMessage?(opts: { readonly title: string }): void;
@@ -78,12 +57,56 @@ export interface WeChatAdapterConfig {
 const VIBRATE_COOLDOWN_MS = 80;
 const AD_TIMEOUT_MS = 8000;
 
+function createFallbackCapsuleRect(winW: number): RectBox {
+  return {
+    left: winW - 99,
+    top: 48,
+    width: 87,
+    height: 32,
+    right: winW - 12,
+    bottom: 80,
+  };
+}
+
+function readWxWindowInfo(): WxWindowInfo | undefined {
+  if (typeof wx === "undefined") return undefined;
+  try {
+    return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync?.();
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeCapsuleRect(raw: Partial<RectBox> | null | undefined, winW: number): RectBox {
+  if (
+    !raw ||
+    typeof raw.left !== "number" ||
+    typeof raw.top !== "number" ||
+    typeof raw.width !== "number" ||
+    typeof raw.height !== "number" ||
+    !Number.isFinite(raw.left) ||
+    !Number.isFinite(raw.top) ||
+    raw.width <= 0 ||
+    raw.height <= 0
+  ) {
+    return createFallbackCapsuleRect(winW);
+  }
+  return {
+    left: raw.left,
+    top: raw.top,
+    width: raw.width,
+    height: raw.height,
+    right: typeof raw.right === "number" ? raw.right : raw.left + raw.width,
+    bottom: typeof raw.bottom === "number" ? raw.bottom : raw.top + raw.height,
+  };
+}
+
 export class WeChatPlatformAdapter implements IPlatformAdapter {
   private readonly config: WeChatAdapterConfig;
   private rewardedAdSingleton: WxRewardedVideoAd | null = null;
   private audioCtx: MinimalAudioContext | null = null;
   private readonly bgm = new CozyBgmSequencer();
-  private cachedSave: SaveV2 | null = null;
+  private cachedSave: SaveV4 | null = null;
   private lastVibrateMs = -1000;
   private currentSeq = 0;
 
@@ -101,13 +124,15 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public loadSave(): SaveV2 {
+  public loadSave(): SaveV4 {
     if (this.cachedSave) {
       return this.cachedSave;
     }
     const resolved = resolveDualSlotLoad(
       this.readRawKey(SAVE_SLOT_A_KEY),
       this.readRawKey(SAVE_SLOT_B_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_A_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_B_KEY),
       this.readRawKey(LEGACY_V1_SAVE_KEY),
     );
     this.currentSeq = resolved.seq;
@@ -115,7 +140,7 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     return resolved.save;
   }
 
-  public writeSave(save: Readonly<SaveV2>): boolean {
+  public writeSave(save: Readonly<SaveV4>): boolean {
     this.cachedSave = save;
     if (!save.bgmEnabled) {
       this.bgm.silence(this.audioCtx);
@@ -131,11 +156,21 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public getWindowMetrics(): WindowMetrics {
-    if (typeof wx === "undefined") {
-      return createFallbackMetrics();
+  public getMenuButtonRect(): RectBox {
+    const info = readWxWindowInfo();
+    const winW = Math.max(320, info?.windowWidth ?? 390);
+    if (typeof wx === "undefined" || !wx.getMenuButtonBoundingClientRect) {
+      return createFallbackCapsuleRect(winW);
     }
-    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync?.();
+    try {
+      return normalizeCapsuleRect(wx.getMenuButtonBoundingClientRect(), winW);
+    } catch {
+      return createFallbackCapsuleRect(winW);
+    }
+  }
+
+  public getWindowMetrics(): WindowMetrics {
+    const info = readWxWindowInfo();
     const winW = Math.max(320, info?.windowWidth ?? 390);
     const winH = Math.max(568, info?.windowHeight ?? 844);
     const dpr = Math.min(3, Math.max(1, info?.pixelRatio ?? 2));
@@ -147,22 +182,12 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
       right: winW,
       bottom: winH - 24,
     };
-    const capsule = wx.getMenuButtonBoundingClientRect
-      ? wx.getMenuButtonBoundingClientRect()
-      : {
-          left: winW - 97,
-          top: 48,
-          width: 87,
-          height: 32,
-          right: winW - 10,
-          bottom: 80,
-        };
     return {
       windowWidth: winW,
       windowHeight: winH,
       pixelRatio: dpr,
       safeArea,
-      capsuleRect: capsule,
+      capsuleRect: this.getMenuButtonRect(),
       isDesktopWide: winW / winH > 9 / 16 + 0.06,
     };
   }
@@ -222,7 +247,7 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
         synthesizeFoleyCue(ctx, cueId, comboStep);
       }
     } catch {
-      // Ignore audio errors on muted/restricted devices
+      // Ignore audio errors on muted or restricted devices
     }
   }
 
@@ -318,15 +343,4 @@ export class WeChatPlatformAdapter implements IPlatformAdapter {
     if (this.config.isProductionBuild && level === "debug") return;
     this.reportEvent(`log_${level}_${event}`, payload);
   }
-}
-
-function createFallbackMetrics(): WindowMetrics {
-  return {
-    windowWidth: 390,
-    windowHeight: 844,
-    pixelRatio: 2,
-    safeArea: { left: 0, top: 47, width: 390, height: 763, right: 390, bottom: 810 },
-    capsuleRect: { left: 293, top: 51, width: 87, height: 32, right: 380, bottom: 83 },
-    isDesktopWide: false,
-  };
 }

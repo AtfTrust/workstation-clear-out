@@ -1,13 +1,6 @@
-import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, LayoutRect, SaveV4 } from "../../configs/types";
 
-export interface RectBox {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+export type RectBox = LayoutRect;
 
 export interface WindowMetrics {
   readonly windowWidth: number;
@@ -31,8 +24,9 @@ export type RewardedAdResult =
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface IPlatformAdapter {
-  loadSave(): SaveV2;
-  writeSave(save: Readonly<SaveV2>): boolean;
+  loadSave(): SaveV4;
+  writeSave(save: Readonly<SaveV4>): boolean;
+  getMenuButtonRect(): RectBox;
   getWindowMetrics(): WindowMetrics;
   prefersReducedMotion(): boolean;
   vibrateLight(nowMs: number): boolean;
@@ -51,3 +45,5 @@ export interface IPlatformAdapter {
     payload?: Readonly<Record<string, number | string | boolean | null>>,
   ): void;
 }
+
+export type PlatformAdapter = IPlatformAdapter;

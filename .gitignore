@@ -5,6 +5,7 @@ local/
 profiles/
 coverage/
 build/web/
+build/qa/
 .env
 .env.local
 private.*.key

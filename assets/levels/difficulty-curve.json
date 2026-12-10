@@ -21,702 +21,702 @@
     "stageNumber": 3,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.763,
-    "minWin": 0.668,
-    "maxWin": 0.858,
-    "minTypes": 8
+    "targetWin": 0.745,
+    "minWin": 0.65,
+    "maxWin": 0.84,
+    "minTypes": 6
   },
   {
     "stageNumber": 4,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.754,
-    "minWin": 0.659,
-    "maxWin": 0.849,
-    "minTypes": 8
+    "targetWin": 0.738,
+    "minWin": 0.643,
+    "maxWin": 0.833,
+    "minTypes": 6
   },
   {
     "stageNumber": 5,
     "chapter": 1,
     "role": "spike",
-    "targetWin": 0.665,
-    "minWin": 0.57,
-    "maxWin": 0.76,
-    "minTypes": 8
+    "targetWin": 0.656,
+    "minWin": 0.561,
+    "maxWin": 0.751,
+    "minTypes": 6
   },
   {
     "stageNumber": 6,
     "chapter": 1,
     "role": "breather",
-    "targetWin": 0.822,
-    "minWin": 0.727,
-    "maxWin": 0.917,
-    "minTypes": 8
+    "targetWin": 0.798,
+    "minWin": 0.703,
+    "maxWin": 0.893,
+    "minTypes": 6
   },
   {
     "stageNumber": 7,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.728,
-    "minWin": 0.633,
-    "maxWin": 0.823,
-    "minTypes": 8
+    "targetWin": 0.716,
+    "minWin": 0.621,
+    "maxWin": 0.811,
+    "minTypes": 6
   },
   {
     "stageNumber": 8,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.719,
-    "minWin": 0.624,
-    "maxWin": 0.814,
-    "minTypes": 8
+    "targetWin": 0.709,
+    "minWin": 0.614,
+    "maxWin": 0.804,
+    "minTypes": 6
   },
   {
     "stageNumber": 9,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.711,
-    "minWin": 0.616,
-    "maxWin": 0.806,
-    "minTypes": 8
+    "targetWin": 0.701,
+    "minWin": 0.606,
+    "maxWin": 0.796,
+    "minTypes": 6
   },
   {
     "stageNumber": 10,
     "chapter": 1,
-    "role": "normal",
-    "targetWin": 0.702,
-    "minWin": 0.607,
-    "maxWin": 0.797,
-    "minTypes": 8
+    "role": "spike",
+    "targetWin": 0.619,
+    "minWin": 0.524,
+    "maxWin": 0.714,
+    "minTypes": 6
   },
   {
     "stageNumber": 11,
     "chapter": 1,
-    "role": "spike",
-    "targetWin": 0.613,
-    "minWin": 0.518,
-    "maxWin": 0.708,
-    "minTypes": 8
+    "role": "breather",
+    "targetWin": 0.762,
+    "minWin": 0.667,
+    "maxWin": 0.857,
+    "minTypes": 6
   },
   {
     "stageNumber": 12,
     "chapter": 1,
-    "role": "breather",
-    "targetWin": 0.77,
-    "minWin": 0.675,
-    "maxWin": 0.865,
-    "minTypes": 8
+    "role": "normal",
+    "targetWin": 0.679,
+    "minWin": 0.584,
+    "maxWin": 0.774,
+    "minTypes": 6
   },
   {
     "stageNumber": 13,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.676,
-    "minWin": 0.581,
-    "maxWin": 0.771,
-    "minTypes": 8
+    "targetWin": 0.672,
+    "minWin": 0.577,
+    "maxWin": 0.767,
+    "minTypes": 6
   },
   {
     "stageNumber": 14,
     "chapter": 1,
     "role": "normal",
-    "targetWin": 0.667,
-    "minWin": 0.572,
-    "maxWin": 0.762,
-    "minTypes": 8
+    "targetWin": 0.665,
+    "minWin": 0.57,
+    "maxWin": 0.76,
+    "minTypes": 6
   },
   {
     "stageNumber": 15,
     "chapter": 1,
     "role": "gauntlet",
-    "targetWin": 0.604,
-    "minWin": 0.509,
-    "maxWin": 0.699,
-    "minTypes": 8
+    "targetWin": 0.607,
+    "minWin": 0.512,
+    "maxWin": 0.702,
+    "minTypes": 6
   },
   {
     "stageNumber": 16,
     "chapter": 1,
     "role": "boss",
-    "targetWin": 0.52,
-    "minWin": 0.36,
-    "maxWin": 0.64,
-    "minTypes": 8
+    "targetWin": 0.54,
+    "minWin": 0.4,
+    "maxWin": 0.66,
+    "minTypes": 6
   },
   {
     "stageNumber": 17,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.66,
-    "minWin": 0.565,
-    "maxWin": 0.755,
-    "minTypes": 11
+    "targetWin": 0.57,
+    "minWin": 0.475,
+    "maxWin": 0.665,
+    "minTypes": 6
   },
   {
     "stageNumber": 18,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.651,
-    "minWin": 0.556,
-    "maxWin": 0.746,
-    "minTypes": 11
+    "targetWin": 0.78,
+    "minWin": 0.58,
+    "maxWin": 0.96,
+    "minTypes": 6
   },
   {
     "stageNumber": 19,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.643,
-    "minWin": 0.548,
-    "maxWin": 0.738,
-    "minTypes": 11
+    "targetWin": 0.558,
+    "minWin": 0.463,
+    "maxWin": 0.653,
+    "minTypes": 6
   },
   {
     "stageNumber": 20,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.634,
-    "minWin": 0.539,
-    "maxWin": 0.729,
-    "minTypes": 11
+    "targetWin": 0.552,
+    "minWin": 0.457,
+    "maxWin": 0.647,
+    "minTypes": 6
   },
   {
     "stageNumber": 21,
     "chapter": 2,
     "role": "spike",
-    "targetWin": 0.545,
-    "minWin": 0.45,
-    "maxWin": 0.64,
-    "minTypes": 11
+    "targetWin": 0.471,
+    "minWin": 0.376,
+    "maxWin": 0.566,
+    "minTypes": 6
   },
   {
     "stageNumber": 22,
     "chapter": 2,
     "role": "breather",
-    "targetWin": 0.702,
-    "minWin": 0.607,
-    "maxWin": 0.797,
-    "minTypes": 11
+    "targetWin": 0.615,
+    "minWin": 0.52,
+    "maxWin": 0.71,
+    "minTypes": 6
   },
   {
     "stageNumber": 23,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.608,
-    "minWin": 0.513,
-    "maxWin": 0.703,
-    "minTypes": 11
+    "targetWin": 0.534,
+    "minWin": 0.439,
+    "maxWin": 0.629,
+    "minTypes": 6
   },
   {
     "stageNumber": 24,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.599,
-    "minWin": 0.504,
-    "maxWin": 0.694,
-    "minTypes": 11
+    "targetWin": 0.528,
+    "minWin": 0.433,
+    "maxWin": 0.623,
+    "minTypes": 6
   },
   {
     "stageNumber": 25,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.591,
-    "minWin": 0.496,
-    "maxWin": 0.686,
-    "minTypes": 11
+    "targetWin": 0.522,
+    "minWin": 0.427,
+    "maxWin": 0.617,
+    "minTypes": 6
   },
   {
     "stageNumber": 26,
     "chapter": 2,
-    "role": "normal",
-    "targetWin": 0.582,
-    "minWin": 0.487,
-    "maxWin": 0.677,
-    "minTypes": 11
+    "role": "spike",
+    "targetWin": 0.441,
+    "minWin": 0.346,
+    "maxWin": 0.536,
+    "minTypes": 6
   },
   {
     "stageNumber": 27,
     "chapter": 2,
-    "role": "spike",
-    "targetWin": 0.493,
-    "minWin": 0.398,
-    "maxWin": 0.588,
-    "minTypes": 11
+    "role": "breather",
+    "targetWin": 0.585,
+    "minWin": 0.49,
+    "maxWin": 0.68,
+    "minTypes": 6
   },
   {
     "stageNumber": 28,
     "chapter": 2,
-    "role": "breather",
-    "targetWin": 0.65,
-    "minWin": 0.555,
-    "maxWin": 0.745,
-    "minTypes": 11
+    "role": "normal",
+    "targetWin": 0.504,
+    "minWin": 0.409,
+    "maxWin": 0.599,
+    "minTypes": 6
   },
   {
     "stageNumber": 29,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.556,
-    "minWin": 0.461,
-    "maxWin": 0.651,
-    "minTypes": 11
+    "targetWin": 0.498,
+    "minWin": 0.403,
+    "maxWin": 0.593,
+    "minTypes": 6
   },
   {
     "stageNumber": 30,
     "chapter": 2,
     "role": "normal",
-    "targetWin": 0.547,
-    "minWin": 0.452,
-    "maxWin": 0.642,
-    "minTypes": 11
+    "targetWin": 0.492,
+    "minWin": 0.397,
+    "maxWin": 0.587,
+    "minTypes": 6
   },
   {
     "stageNumber": 31,
     "chapter": 2,
     "role": "gauntlet",
-    "targetWin": 0.484,
-    "minWin": 0.389,
-    "maxWin": 0.579,
-    "minTypes": 11
+    "targetWin": 0.436,
+    "minWin": 0.341,
+    "maxWin": 0.531,
+    "minTypes": 6
   },
   {
     "stageNumber": 32,
     "chapter": 2,
     "role": "boss",
-    "targetWin": 0.4,
-    "minWin": 0.24,
-    "maxWin": 0.52,
-    "minTypes": 11
+    "targetWin": 0.37,
+    "minWin": 0.23,
+    "maxWin": 0.49,
+    "minTypes": 6
   },
   {
     "stageNumber": 33,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.54,
-    "minWin": 0.445,
-    "maxWin": 0.635,
-    "minTypes": 13
+    "targetWin": 0.44,
+    "minWin": 0.345,
+    "maxWin": 0.535,
+    "minTypes": 7
   },
   {
     "stageNumber": 34,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.531,
-    "minWin": 0.436,
-    "maxWin": 0.626,
-    "minTypes": 13
+    "targetWin": 0.435,
+    "minWin": 0.34,
+    "maxWin": 0.53,
+    "minTypes": 7
   },
   {
     "stageNumber": 35,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.523,
-    "minWin": 0.428,
-    "maxWin": 0.618,
-    "minTypes": 13
+    "targetWin": 0.429,
+    "minWin": 0.334,
+    "maxWin": 0.524,
+    "minTypes": 7
   },
   {
     "stageNumber": 36,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.514,
-    "minWin": 0.419,
-    "maxWin": 0.609,
-    "minTypes": 13
+    "targetWin": 0.424,
+    "minWin": 0.329,
+    "maxWin": 0.519,
+    "minTypes": 7
   },
   {
     "stageNumber": 37,
     "chapter": 3,
     "role": "spike",
-    "targetWin": 0.425,
-    "minWin": 0.33,
-    "maxWin": 0.52,
-    "minTypes": 13
+    "targetWin": 0.344,
+    "minWin": 0.249,
+    "maxWin": 0.439,
+    "minTypes": 7
   },
   {
     "stageNumber": 38,
     "chapter": 3,
     "role": "breather",
-    "targetWin": 0.582,
-    "minWin": 0.487,
-    "maxWin": 0.677,
-    "minTypes": 13
+    "targetWin": 0.488,
+    "minWin": 0.393,
+    "maxWin": 0.583,
+    "minTypes": 7
   },
   {
     "stageNumber": 39,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.488,
-    "minWin": 0.393,
-    "maxWin": 0.583,
-    "minTypes": 13
+    "targetWin": 0.408,
+    "minWin": 0.313,
+    "maxWin": 0.503,
+    "minTypes": 7
   },
   {
     "stageNumber": 40,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.479,
-    "minWin": 0.384,
-    "maxWin": 0.574,
-    "minTypes": 13
+    "targetWin": 0.403,
+    "minWin": 0.308,
+    "maxWin": 0.498,
+    "minTypes": 7
   },
   {
     "stageNumber": 41,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.471,
-    "minWin": 0.376,
-    "maxWin": 0.566,
-    "minTypes": 13
+    "targetWin": 0.397,
+    "minWin": 0.302,
+    "maxWin": 0.492,
+    "minTypes": 7
   },
   {
     "stageNumber": 42,
     "chapter": 3,
-    "role": "normal",
-    "targetWin": 0.462,
-    "minWin": 0.367,
-    "maxWin": 0.557,
-    "minTypes": 13
+    "role": "spike",
+    "targetWin": 0.317,
+    "minWin": 0.222,
+    "maxWin": 0.412,
+    "minTypes": 7
   },
   {
     "stageNumber": 43,
     "chapter": 3,
-    "role": "spike",
-    "targetWin": 0.373,
-    "minWin": 0.278,
-    "maxWin": 0.468,
-    "minTypes": 13
+    "role": "breather",
+    "targetWin": 0.462,
+    "minWin": 0.367,
+    "maxWin": 0.557,
+    "minTypes": 7
   },
   {
     "stageNumber": 44,
     "chapter": 3,
-    "role": "breather",
-    "targetWin": 0.53,
-    "minWin": 0.435,
-    "maxWin": 0.625,
-    "minTypes": 13
+    "role": "normal",
+    "targetWin": 0.381,
+    "minWin": 0.286,
+    "maxWin": 0.476,
+    "minTypes": 7
   },
   {
     "stageNumber": 45,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.436,
-    "minWin": 0.341,
-    "maxWin": 0.531,
-    "minTypes": 13
+    "targetWin": 0.376,
+    "minWin": 0.281,
+    "maxWin": 0.471,
+    "minTypes": 7
   },
   {
     "stageNumber": 46,
     "chapter": 3,
     "role": "normal",
-    "targetWin": 0.427,
-    "minWin": 0.332,
-    "maxWin": 0.522,
-    "minTypes": 13
+    "targetWin": 0.371,
+    "minWin": 0.276,
+    "maxWin": 0.466,
+    "minTypes": 7
   },
   {
     "stageNumber": 47,
     "chapter": 3,
     "role": "gauntlet",
-    "targetWin": 0.364,
-    "minWin": 0.269,
-    "maxWin": 0.459,
-    "minTypes": 13
+    "targetWin": 0.315,
+    "minWin": 0.22,
+    "maxWin": 0.41,
+    "minTypes": 7
   },
   {
     "stageNumber": 48,
     "chapter": 3,
     "role": "boss",
-    "targetWin": 0.28,
-    "minWin": 0.12,
-    "maxWin": 0.4,
-    "minTypes": 13
+    "targetWin": 0.25,
+    "minWin": 0.11,
+    "maxWin": 0.37,
+    "minTypes": 7
   },
   {
     "stageNumber": 49,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.42,
-    "minWin": 0.325,
-    "maxWin": 0.515,
-    "minTypes": 15
+    "targetWin": 0.32,
+    "minWin": 0.225,
+    "maxWin": 0.415,
+    "minTypes": 8
   },
   {
     "stageNumber": 50,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.411,
-    "minWin": 0.316,
-    "maxWin": 0.506,
-    "minTypes": 15
+    "targetWin": 0.315,
+    "minWin": 0.22,
+    "maxWin": 0.41,
+    "minTypes": 8
   },
   {
     "stageNumber": 51,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.403,
-    "minWin": 0.308,
-    "maxWin": 0.498,
-    "minTypes": 15
+    "targetWin": 0.311,
+    "minWin": 0.216,
+    "maxWin": 0.406,
+    "minTypes": 8
   },
   {
     "stageNumber": 52,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.394,
-    "minWin": 0.299,
-    "maxWin": 0.489,
-    "minTypes": 15
+    "targetWin": 0.306,
+    "minWin": 0.211,
+    "maxWin": 0.401,
+    "minTypes": 8
   },
   {
     "stageNumber": 53,
     "chapter": 4,
     "role": "spike",
-    "targetWin": 0.305,
-    "minWin": 0.21,
-    "maxWin": 0.4,
-    "minTypes": 15
+    "targetWin": 0.226,
+    "minWin": 0.131,
+    "maxWin": 0.321,
+    "minTypes": 8
   },
   {
     "stageNumber": 54,
     "chapter": 4,
     "role": "breather",
-    "targetWin": 0.462,
-    "minWin": 0.367,
-    "maxWin": 0.557,
-    "minTypes": 15
+    "targetWin": 0.372,
+    "minWin": 0.277,
+    "maxWin": 0.467,
+    "minTypes": 8
   },
   {
     "stageNumber": 55,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.368,
-    "minWin": 0.273,
-    "maxWin": 0.463,
-    "minTypes": 15
+    "targetWin": 0.292,
+    "minWin": 0.197,
+    "maxWin": 0.387,
+    "minTypes": 8
   },
   {
     "stageNumber": 56,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.359,
-    "minWin": 0.264,
-    "maxWin": 0.454,
-    "minTypes": 15
+    "targetWin": 0.287,
+    "minWin": 0.192,
+    "maxWin": 0.382,
+    "minTypes": 8
   },
   {
     "stageNumber": 57,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.351,
-    "minWin": 0.256,
-    "maxWin": 0.446,
-    "minTypes": 15
+    "targetWin": 0.283,
+    "minWin": 0.188,
+    "maxWin": 0.378,
+    "minTypes": 8
   },
   {
     "stageNumber": 58,
     "chapter": 4,
-    "role": "normal",
-    "targetWin": 0.342,
-    "minWin": 0.247,
-    "maxWin": 0.437,
-    "minTypes": 15
+    "role": "spike",
+    "targetWin": 0.203,
+    "minWin": 0.108,
+    "maxWin": 0.298,
+    "minTypes": 8
   },
   {
     "stageNumber": 59,
     "chapter": 4,
-    "role": "spike",
-    "targetWin": 0.253,
-    "minWin": 0.158,
-    "maxWin": 0.348,
-    "minTypes": 15
+    "role": "breather",
+    "targetWin": 0.348,
+    "minWin": 0.253,
+    "maxWin": 0.443,
+    "minTypes": 8
   },
   {
     "stageNumber": 60,
     "chapter": 4,
-    "role": "breather",
-    "targetWin": 0.41,
-    "minWin": 0.315,
-    "maxWin": 0.505,
-    "minTypes": 15
+    "role": "normal",
+    "targetWin": 0.269,
+    "minWin": 0.174,
+    "maxWin": 0.364,
+    "minTypes": 8
   },
   {
     "stageNumber": 61,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.316,
-    "minWin": 0.221,
-    "maxWin": 0.411,
-    "minTypes": 15
+    "targetWin": 0.264,
+    "minWin": 0.169,
+    "maxWin": 0.359,
+    "minTypes": 8
   },
   {
     "stageNumber": 62,
     "chapter": 4,
     "role": "normal",
-    "targetWin": 0.307,
-    "minWin": 0.212,
-    "maxWin": 0.402,
-    "minTypes": 15
+    "targetWin": 0.259,
+    "minWin": 0.164,
+    "maxWin": 0.354,
+    "minTypes": 8
   },
   {
     "stageNumber": 63,
     "chapter": 4,
     "role": "gauntlet",
-    "targetWin": 0.244,
-    "minWin": 0.149,
-    "maxWin": 0.339,
-    "minTypes": 15
+    "targetWin": 0.205,
+    "minWin": 0.11,
+    "maxWin": 0.3,
+    "minTypes": 8
   },
   {
     "stageNumber": 64,
     "chapter": 4,
     "role": "boss",
-    "targetWin": 0.16,
-    "minWin": 0.02,
-    "maxWin": 0.28,
-    "minTypes": 15
+    "targetWin": 0.14,
+    "minWin": 0.03,
+    "maxWin": 0.26,
+    "minTypes": 8
   },
   {
     "stageNumber": 65,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.3,
-    "minWin": 0.205,
-    "maxWin": 0.395,
-    "minTypes": 16
+    "targetWin": 0.24,
+    "minWin": 0.145,
+    "maxWin": 0.335,
+    "minTypes": 8
   },
   {
     "stageNumber": 66,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.291,
-    "minWin": 0.196,
-    "maxWin": 0.386,
-    "minTypes": 16
+    "targetWin": 0.236,
+    "minWin": 0.141,
+    "maxWin": 0.331,
+    "minTypes": 8
   },
   {
     "stageNumber": 67,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.283,
-    "minWin": 0.188,
-    "maxWin": 0.378,
-    "minTypes": 16
+    "targetWin": 0.232,
+    "minWin": 0.137,
+    "maxWin": 0.327,
+    "minTypes": 8
   },
   {
     "stageNumber": 68,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.274,
-    "minWin": 0.179,
-    "maxWin": 0.369,
-    "minTypes": 16
+    "targetWin": 0.228,
+    "minWin": 0.133,
+    "maxWin": 0.323,
+    "minTypes": 8
   },
   {
     "stageNumber": 69,
     "chapter": 5,
     "role": "spike",
-    "targetWin": 0.185,
-    "minWin": 0.09,
-    "maxWin": 0.28,
-    "minTypes": 16
+    "targetWin": 0.149,
+    "minWin": 0.054,
+    "maxWin": 0.244,
+    "minTypes": 8
   },
   {
     "stageNumber": 70,
     "chapter": 5,
     "role": "breather",
-    "targetWin": 0.342,
-    "minWin": 0.247,
-    "maxWin": 0.437,
-    "minTypes": 16
+    "targetWin": 0.295,
+    "minWin": 0.2,
+    "maxWin": 0.39,
+    "minTypes": 8
   },
   {
     "stageNumber": 71,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.248,
-    "minWin": 0.153,
-    "maxWin": 0.343,
-    "minTypes": 16
+    "targetWin": 0.216,
+    "minWin": 0.121,
+    "maxWin": 0.311,
+    "minTypes": 8
   },
   {
     "stageNumber": 72,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.239,
-    "minWin": 0.144,
-    "maxWin": 0.334,
-    "minTypes": 16
+    "targetWin": 0.212,
+    "minWin": 0.117,
+    "maxWin": 0.307,
+    "minTypes": 8
   },
   {
     "stageNumber": 73,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.231,
-    "minWin": 0.136,
-    "maxWin": 0.326,
-    "minTypes": 16
+    "targetWin": 0.208,
+    "minWin": 0.113,
+    "maxWin": 0.303,
+    "minTypes": 8
   },
   {
     "stageNumber": 74,
     "chapter": 5,
-    "role": "normal",
-    "targetWin": 0.222,
-    "minWin": 0.127,
-    "maxWin": 0.317,
-    "minTypes": 16
+    "role": "spike",
+    "targetWin": 0.129,
+    "minWin": 0.034,
+    "maxWin": 0.224,
+    "minTypes": 8
   },
   {
     "stageNumber": 75,
     "chapter": 5,
-    "role": "spike",
-    "targetWin": 0.133,
-    "minWin": 0.038,
-    "maxWin": 0.228,
-    "minTypes": 16
+    "role": "breather",
+    "targetWin": 0.275,
+    "minWin": 0.18,
+    "maxWin": 0.37,
+    "minTypes": 8
   },
   {
     "stageNumber": 76,
-    "chapter": 5,
-    "role": "breather",
-    "targetWin": 0.29,
-    "minWin": 0.195,
-    "maxWin": 0.385,
-    "minTypes": 16
-  },
-  {
-    "stageNumber": 77,
     "chapter": 5,
     "role": "normal",
     "targetWin": 0.196,
     "minWin": 0.101,
     "maxWin": 0.291,
-    "minTypes": 16
+    "minTypes": 8
+  },
+  {
+    "stageNumber": 77,
+    "chapter": 5,
+    "role": "normal",
+    "targetWin": 0.192,
+    "minWin": 0.097,
+    "maxWin": 0.287,
+    "minTypes": 8
   },
   {
     "stageNumber": 78,
     "chapter": 5,
     "role": "normal",
-    "targetWin": 0.187,
-    "minWin": 0.092,
-    "maxWin": 0.282,
-    "minTypes": 16
+    "targetWin": 0.188,
+    "minWin": 0.093,
+    "maxWin": 0.283,
+    "minTypes": 8
   },
   {
     "stageNumber": 79,
     "chapter": 5,
     "role": "gauntlet",
-    "targetWin": 0.124,
-    "minWin": 0.029,
-    "maxWin": 0.219,
-    "minTypes": 16
+    "targetWin": 0.134,
+    "minWin": 0.039,
+    "maxWin": 0.229,
+    "minTypes": 8
   },
   {
     "stageNumber": 80,
     "chapter": 5,
     "role": "boss",
-    "targetWin": 0.06,
-    "minWin": 0.02,
-    "maxWin": 0.18,
-    "minTypes": 16
+    "targetWin": 0.08,
+    "minWin": 0.03,
+    "maxWin": 0.2,
+    "minTypes": 8
   }
 ]

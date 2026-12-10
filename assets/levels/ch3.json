@@ -4,1111 +4,1225 @@
     "index": 32,
     "chapter": 3,
     "stageNumber": 33,
-    "title": "橘猫占键盘",
+    "title": "便当叠两层",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". K . . B .",
-        "K J? H? K B D",
-        ". . . B F C",
-        "J . B J I+I+H L",
-        "B . . . J? .",
-        ". H K C . F"
+        ". F . . A A",
+        "A B C G E G",
+        "G D F D+B G E",
+        "E B C? E C? G",
+        ". . E F? D+D+D ."
       ],
       [
-        ". . G . .",
-        ". I G D D",
-        ". E A A E",
-        "K L F . .",
-        ". G C . M"
+        "F F . C A",
+        ". . G D A",
+        "B E D C .",
+        "D G A . B"
       ],
       [
-        ". . . . . .",
-        "H F L . . .",
-        "H . J . H .",
-        ". . Z2 E . .",
-        ". . A M . .",
-        ". . . . M ."
+        ". B . . . .",
+        ". G . . B E",
+        ". B A C . G",
+        ". . D F . .",
+        ". . C F . ."
       ],
       [
-        ". . . . .",
-        ". F K . .",
-        ". . G B G",
-        "G F J . .",
-        ". . . . ."
+        ". C C . B",
+        ". C F B .",
+        "E A F . .",
+        ". . F . ."
       ]
     ],
     "legend": {
-      "A": "cat_cushion",
-      "B": "desk_cactus",
-      "C": "mint_candy",
-      "D": "hand_cream",
-      "E": "rubber_duck",
-      "F": "egg_tart",
-      "G": "thermos_mug",
-      "H": "boba_tea",
-      "I": "lucky_cat",
-      "J": "soda_can",
-      "K": "coffee_cup",
-      "L": "eye_mask",
-      "M": "usb_drive"
+      "A": "mint_soda",
+      "B": "rice_ball",
+      "C": "pearl_latte",
+      "D": "crisp_snack",
+      "E": "sugar_cube",
+      "F": "lemon_tea",
+      "G": "duck_badge"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.445,
-      "maxBotWinRate": 0.635
+      "minBotWinRate": 0.345,
+      "maxBotWinRate": 0.535
     },
-    "parTimeSec": 114,
-    "shapeTag": "cat_face"
+    "shapeTag": "duck_face",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "C",
+        "F",
+        "F",
+        "A"
+      ],
+      "right": [
+        "B",
+        "C",
+        "B",
+        "E"
+      ]
+    }
   },
   {
     "id": "stage-034",
     "index": 33,
     "chapter": 3,
     "stageNumber": 34,
-    "title": "茶水间拼单",
+    "title": "金黄厚蛋卷",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "E . J J J .",
-        ". B F N O A",
-        ". P? . P? C .",
-        ". Q . N+M+Q P? C",
-        ". . C O Q M",
-        "F . . . D ."
+        ". A . B G D",
+        ". E? . A D .",
+        "C F? B+B+A F C .",
+        "E G C E? D G",
+        ". E+F F . . E"
       ],
       [
-        ". . F O .",
-        "R P E . .",
-        ". D G N D",
-        "B M . . G",
-        ". R . . E"
+        "B . E F A",
+        "D A F C .",
+        "A F C G E",
+        ". . G D ."
       ],
       [
-        ". . . A P .",
-        ". I . . . .",
-        ". . . . H L",
-        "K . G Z2 H .",
-        ". R K K . .",
-        ". . . . . ."
+        "F . F . . .",
+        ". . B F D .",
+        ". B C F C .",
+        ". . D B A D",
+        ". . . C . ."
       ],
       [
-        ". . . . .",
-        ". . I . .",
-        "A H L B .",
-        "I . L . P",
-        ". . . . ."
+        "G F . . .",
+        ". . E A .",
+        ". G E A .",
+        "G G C . B"
       ]
     ],
     "legend": {
-      "A": "lucky_cat",
-      "B": "thermos_mug",
-      "C": "desk_cactus",
-      "D": "hand_cream",
-      "E": "mint_candy",
-      "F": "coffee_cup",
-      "G": "eye_mask",
-      "H": "boba_tea",
-      "I": "rubber_duck",
-      "J": "egg_tart",
-      "K": "soda_can",
-      "L": "cat_cushion",
-      "M": "calculator",
-      "N": "sticky_note",
-      "O": "stapler",
-      "P": "id_badge",
-      "Q": "urgent_contract",
-      "R": "clip_tin"
+      "A": "egg_sandwich",
+      "B": "gulu_water",
+      "C": "duck_badge",
+      "D": "crisp_snack",
+      "E": "rice_ball",
+      "F": "mint_soda",
+      "G": "warm_bento"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.436,
-      "maxBotWinRate": 0.626
+      "minBotWinRate": 0.34,
+      "maxBotWinRate": 0.53
     },
-    "parTimeSec": 114
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "A",
+        "E",
+        "A",
+        "A"
+      ],
+      "right": [
+        "E",
+        "B",
+        "D",
+        "E"
+      ]
+    }
   },
   {
     "id": "stage-035",
     "index": 34,
     "chapter": 3,
     "stageNumber": 35,
-    "title": "珍珠吸不动",
+    "title": "芝士融化啦",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "G . . J K .",
-        ". K I? H+F+F M .",
-        "K B M E . I",
-        ". B E I? B J",
-        ". . I? M . .",
-        ". I . E . ."
+        "F . B C C A",
+        "H E B E G? .",
+        "F G+H B E C H",
+        "G? F D F+F+D H .",
+        ". D G A A? A"
       ],
       [
-        ". . L . K",
-        "L H C A .",
-        "A F C A E",
-        ". K . . I",
-        ". . L H ."
+        ". F G . .",
+        ". H E D F",
+        "C A H B D",
+        ". C B D ."
       ],
       [
-        ". . . . . .",
-        ". . E . . .",
-        "E . D D . .",
-        ". J G G M B",
-        "F . . C . B",
-        ". . . . . ."
+        ". . . . . H",
+        "E A . . . .",
+        ". E A D . B",
+        ". C . C H .",
+        ". A . G G ."
       ],
       [
-        ". . . . .",
-        ". M . . .",
-        "M F Z2 F .",
-        ". . D . K",
-        ". . . B ."
+        ". B . D .",
+        ". C E E .",
+        ". C H . .",
+        ". . . F ."
       ]
     ],
     "legend": {
-      "A": "mint_candy",
-      "B": "rubber_duck",
-      "C": "boba_tea",
-      "D": "egg_tart",
-      "E": "thermos_mug",
-      "F": "cat_cushion",
-      "G": "eye_mask",
-      "H": "desk_cactus",
-      "I": "hand_cream",
-      "J": "coffee_cup",
-      "K": "lucky_cat",
-      "L": "soda_can",
-      "M": "earbuds"
+      "A": "sugar_cube",
+      "B": "curry_box",
+      "C": "rice_ball",
+      "D": "crisp_snack",
+      "E": "duck_badge",
+      "F": "lemon_tea",
+      "G": "warm_bento",
+      "H": "cloud_milktea"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.428,
-      "maxBotWinRate": 0.618
+      "minBotWinRate": 0.334,
+      "maxBotWinRate": 0.524
     },
-    "parTimeSec": 114,
-    "shapeTag": "keyboard"
+    "shapeTag": "teacup",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "G",
+        "A",
+        "B",
+        "D"
+      ],
+      "right": [
+        "F",
+        "G",
+        "E",
+        "B"
+      ]
+    }
   },
   {
     "id": "stage-036",
     "index": 35,
     "chapter": 3,
     "stageNumber": 36,
-    "title": "午睡敷眼罩",
+    "title": "冰爽鲜柠茶",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". M . I . .",
-        "K+D+G M H H . A?",
-        ". O F . . .",
-        "B . G? F A? .",
-        ". G H . . A?",
-        ". B I I F ."
+        ". . C . A? D",
+        ". B H H A B?",
+        ". E+A B? F C+C+D .",
+        "A B? G F . E",
+        ". B D . F H"
       ],
       [
-        ". R . C .",
-        ". . S . D",
-        "J . S S L",
-        ". B . . D",
-        "K O . C ."
+        "G H . C G",
+        "E G G E .",
+        ". B A F .",
+        "B . H F ."
       ],
       [
-        ". . N E . .",
-        "P . P L . .",
-        ". K N J L R",
-        ". Q O Q N P",
-        "A . J C . .",
+        ". . B G . .",
+        ". . E D E .",
+        ". A C D B .",
+        ". A A D . .",
         ". . . . . ."
       ],
       [
-        ". . . . .",
-        ". . A M .",
-        ". A Z2 . .",
-        ". Q R E .",
-        ". . . E ."
+        ". . . C .",
+        ". G F . .",
+        ". D H A .",
+        ". . B E C"
+      ],
+      [
+        ". . . . . .",
+        ". . H D F .",
+        ". B . C B .",
+        ". . C E . .",
+        ". . . . . ."
       ]
     ],
     "legend": {
-      "A": "egg_tart",
-      "B": "coffee_cup",
-      "C": "thermos_mug",
-      "D": "hand_cream",
-      "E": "lucky_cat",
-      "F": "desk_cactus",
-      "G": "rubber_duck",
-      "H": "boba_tea",
-      "I": "mint_candy",
-      "J": "soda_can",
-      "K": "eye_mask",
-      "L": "cat_cushion",
-      "M": "usb_drive",
-      "N": "sticky_note",
-      "O": "earbuds",
-      "P": "stapler",
-      "Q": "clip_tin",
-      "R": "id_badge",
-      "S": "calculator"
+      "A": "cheese_cookie",
+      "B": "sugar_cube",
+      "C": "lemon_tea",
+      "D": "mint_soda",
+      "E": "pearl_latte",
+      "F": "rice_ball",
+      "G": "curry_box",
+      "H": "gulu_water"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.419,
-      "maxBotWinRate": 0.609
+      "minBotWinRate": 0.329,
+      "maxBotWinRate": 0.519
     },
-    "parTimeSec": 118,
-    "shapeTag": "coffee"
+    "shapeTag": "bento_grid",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "F",
+        "G",
+        "D",
+        "H"
+      ],
+      "right": [
+        "G",
+        "F",
+        "H",
+        "E"
+      ]
+    }
   },
   {
     "id": "stage-037",
     "index": 36,
     "chapter": 3,
     "stageNumber": 37,
-    "title": "猫压着合同",
+    "title": "饭团排排摆",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "N . K . . .",
-        ". O . . I A?",
-        "I . . . G N",
-        "L C? . . H K+Q+I",
-        "P C . . A? A?",
-        ". N . . C G"
+        ". G F? J D? A",
+        "H+B+D I . . E+I G",
+        ". E? . . D? E",
+        "A . . . F .",
+        "E B . . . B"
       ],
       [
-        "B . . F .",
-        ". O . Q J",
-        ". . . H F",
-        ". O . D D",
-        "J G . D E"
+        "F J C C E",
+        "H J . B I",
+        "H C . H F",
+        "E G . I ."
       ],
       [
-        ". . M P . .",
-        "B P . . C .",
-        ". E B Q L .",
-        ". M Z2 E F .",
-        ". . H . A .",
-        ". . . J . ."
+        "H D . . . .",
+        ". . D B I .",
+        ". G F D . H",
+        "I C F . A D",
+        ". . . . . ."
       ],
       [
-        ". . N . .",
-        "C N K . .",
-        ". N A A .",
-        ". L M C .",
-        ". . . . ."
+        "F . . . .",
+        ". . B J .",
+        ". . A . I",
+        ". . C G ."
+      ],
+      [
+        ". . . . . .",
+        ". B J . . .",
+        ". D E E C .",
+        ". B E F . .",
+        ". . F . . ."
       ]
     ],
     "legend": {
-      "A": "soda_can",
-      "B": "boba_tea",
-      "C": "mint_candy",
-      "D": "coffee_cup",
-      "E": "desk_cactus",
-      "F": "eye_mask",
-      "G": "hand_cream",
-      "H": "cat_cushion",
-      "I": "egg_tart",
-      "J": "lucky_cat",
-      "K": "thermos_mug",
-      "L": "rubber_duck",
-      "M": "sticky_note",
-      "N": "power_bank",
-      "O": "usb_drive",
-      "P": "clip_tin",
-      "Q": "calculator"
+      "A": "seaweed_roll",
+      "B": "warm_bento",
+      "C": "mint_soda",
+      "D": "crisp_snack",
+      "E": "duck_badge",
+      "F": "pearl_latte",
+      "G": "curry_box",
+      "H": "gulu_water",
+      "I": "cheese_cookie",
+      "J": "cloud_milktea"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.33,
-      "maxBotWinRate": 0.52
+      "minBotWinRate": 0.249,
+      "maxBotWinRate": 0.439
     },
-    "parTimeSec": 118,
-    "shapeTag": "twin_towers"
+    "shapeTag": "twin_counters",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "B",
+        "A",
+        "J",
+        "I"
+      ],
+      "right": [
+        "G",
+        "A",
+        "D",
+        "I"
+      ]
+    }
   },
   {
     "id": "stage-038",
     "index": 37,
     "chapter": 3,
     "stageNumber": 38,
-    "title": "微波炉叮饭",
+    "title": "薄荷气泡水",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "E L O F R A",
-        "B . L N? E+I+Q F",
-        "Q I . . E P",
-        "G B? . . K .",
-        ". N? N? I+Q+Q . Q",
-        ". . C K . C"
+        ". . . C+F+C . C",
+        "F B B C G+G+G A",
+        "C C? . . A+A F?",
+        "D . B F? . .",
+        "B D . D G F?"
       ],
       [
-        "O H J J N",
-        ". M H C J",
-        ". O . P P",
-        ". L B R .",
-        ". . H . ."
+        "E E . D .",
+        ". B . G .",
+        "A E . C E",
+        "E . D F A"
       ],
       [
         ". . . . . .",
-        ". M . . . .",
-        ". F . D . .",
-        ". R K D A .",
-        ". . D . . .",
+        ". . F E B .",
+        ". C G A . .",
+        ". F . D A .",
         ". . . . . ."
       ],
       [
-        ". . . . .",
-        ". G N G .",
-        ". . Z2 A .",
-        ". N M Q .",
-        ". . . . ."
+        ". D F G .",
+        ". G B C .",
+        ". B D E .",
+        ". . . D ."
+      ],
+      [
+        ". . . . . .",
+        ". F G A . .",
+        ". A E D C .",
+        ". . C F D .",
+        ". . . . . ."
       ]
     ],
     "legend": {
-      "A": "coffee_cup",
-      "B": "rubber_duck",
-      "C": "lucky_cat",
-      "D": "thermos_mug",
-      "E": "boba_tea",
-      "F": "egg_tart",
-      "G": "desk_cactus",
-      "H": "soda_can",
-      "I": "eye_mask",
-      "J": "mint_candy",
-      "K": "cat_cushion",
-      "L": "hand_cream",
-      "M": "usb_drive",
-      "N": "power_bank",
-      "O": "earbuds",
-      "P": "urgent_contract",
-      "Q": "wireless_mouse",
-      "R": "sticky_note"
+      "A": "warm_bento",
+      "B": "cloud_milktea",
+      "C": "curry_box",
+      "D": "pearl_latte",
+      "E": "lemon_tea",
+      "F": "mint_soda",
+      "G": "crisp_snack"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.487,
-      "maxBotWinRate": 0.677
+      "minBotWinRate": 0.393,
+      "maxBotWinRate": 0.583
     },
-    "parTimeSec": 118,
-    "shapeTag": "courtyard"
+    "shapeTag": "courtyard",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "F",
+        "G",
+        "G",
+        "D"
+      ],
+      "right": [
+        "G",
+        "B",
+        "E",
+        "C"
+      ]
+    }
   },
   {
     "id": "stage-039",
     "index": 38,
     "chapter": 3,
     "stageNumber": 39,
-    "title": "分装下午茶",
+    "title": "脆卷嘎嘣脆",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". . . . I .",
-        "M A? I H I H",
-        "B C M+C+I A? D G",
-        "D B . I? . H",
-        "C D . A? J+E+M .",
-        ". I . D H G"
+        "E E . . F G",
+        "C . . E+H+C D H",
+        "A+H . F F? B .",
+        "D+B+G F? G? C H C",
+        ". . D G? A ."
       ],
       [
-        "A M . . .",
-        "D C E . H",
-        "D . J C L",
-        ". B E . F",
-        ". H G L F"
+        ". G A C .",
+        "D . E . .",
+        "G B E C .",
+        "D G F F D"
+      ],
+      [
+        ". F F . A .",
+        ". . B B H .",
+        ". . A B . G",
+        ". F C C A .",
+        "C . H G . ."
+      ],
+      [
+        ". . D . .",
+        ". B E . G",
+        ". H B D .",
+        ". . . . ."
       ],
       [
         ". . . . . .",
-        ". . . M . .",
-        ". . . L . .",
-        ". . F J K .",
-        ". . . K . .",
-        ". . . . A ."
-      ],
-      [
-        ". . . . .",
-        ". M E . .",
-        ". E Z2 K .",
-        ". . A . .",
-        ". E . C ."
+        ". H . . . .",
+        ". . A . . .",
+        ". . E A . .",
+        ". . . . . ."
       ]
     ],
     "legend": {
-      "A": "boba_tea",
-      "B": "rubber_duck",
-      "C": "thermos_mug",
-      "D": "eye_mask",
-      "E": "hand_cream",
-      "F": "coffee_cup",
-      "G": "egg_tart",
-      "H": "lucky_cat",
-      "I": "cat_cushion",
-      "J": "mint_candy",
-      "K": "desk_cactus",
-      "L": "soda_can",
-      "M": "usb_drive"
+      "A": "curry_box",
+      "B": "cheese_cookie",
+      "C": "warm_bento",
+      "D": "crisp_snack",
+      "E": "mint_soda",
+      "F": "egg_sandwich",
+      "G": "sugar_cube",
+      "H": "cloud_milktea"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.393,
-      "maxBotWinRate": 0.583
+      "minBotWinRate": 0.313,
+      "maxBotWinRate": 0.503
     },
-    "parTimeSec": 118,
-    "shapeTag": "cat_face"
+    "shapeTag": "duck_face",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "E",
+        "A",
+        "G",
+        "E"
+      ],
+      "right": [
+        "G",
+        "B",
+        "D",
+        "H"
+      ]
+    }
   },
   {
     "id": "stage-040",
     "index": 39,
     "chapter": 3,
     "stageNumber": 40,
-    "title": "薄荷糖提神",
+    "title": "满格热便当",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "P J . . F .",
-        ". L K G F P",
-        "D A I? A E E",
-        ". O? O+C+N I? A B",
-        "H O C? I? . P",
-        ". . N K+N+C . ."
+        ". C D D? C? .",
+        "D? H A H+E C? G",
+        "D F E+G+A D? . .",
+        "A F C . A .",
+        ". G G A+B+E . B"
       ],
       [
-        ". . J L .",
-        ". C J L .",
-        "A M K B I",
-        ". G G D C",
-        ". E M . O"
+        "G C A B .",
+        ". A B H D",
+        ". E F B C",
+        ". E H G ."
       ],
       [
-        ". . H . . .",
-        ". . C I N O",
-        ". . . Z2 N .",
-        ". . D B . .",
-        ". . M . . .",
-        ". . I . A ."
+        "B . C H . .",
+        ". F . F . .",
+        ". E H D C .",
+        ". . H . G .",
+        ". F . . . ."
       ],
       [
-        ". . O . .",
         ". . . . .",
-        ". A N . .",
-        ". . F . .",
-        ". . H . ."
+        "D . D . E",
+        ". . B E F",
+        ". . A G ."
+      ],
+      [
+        ". . . C . .",
+        ". . A . . .",
+        ". . C H C .",
+        ". F D . . .",
+        ". . B . . ."
       ]
     ],
     "legend": {
-      "A": "boba_tea",
-      "B": "cat_cushion",
-      "C": "egg_tart",
-      "D": "mint_candy",
-      "E": "lucky_cat",
-      "F": "rubber_duck",
-      "G": "soda_can",
-      "H": "hand_cream",
-      "I": "coffee_cup",
-      "J": "desk_cactus",
-      "K": "eye_mask",
-      "L": "thermos_mug",
-      "M": "stapler",
-      "N": "sticky_note",
-      "O": "tape_roll",
-      "P": "wireless_mouse"
+      "A": "cheese_cookie",
+      "B": "seaweed_roll",
+      "C": "lemon_tea",
+      "D": "sugar_cube",
+      "E": "mint_soda",
+      "F": "gulu_water",
+      "G": "curry_box",
+      "H": "duck_badge"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.384,
-      "maxBotWinRate": 0.574
+      "minBotWinRate": 0.308,
+      "maxBotWinRate": 0.498
     },
-    "parTimeSec": 122
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "B",
+        "D",
+        "D",
+        "C"
+      ],
+      "right": [
+        "F",
+        "G",
+        "E",
+        "H"
+      ]
+    }
   },
   {
     "id": "stage-041",
     "index": 40,
     "chapter": 3,
     "stageNumber": 41,
-    "title": "偷摸捏黄鸭",
+    "title": "草莓甜奶泡",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        "K . . J? N? .",
-        "J? . G Q Q Q",
-        "G E+B+D N? . D D",
-        ". F C C . .",
-        ". O K J? C O",
-        ". J I+I+N . N ."
+        ". E? . G C+B C",
+        "G . B G+A+F F A",
+        ". . E? F? C G",
+        "G D E? D+A+C B .",
+        ". . F? B C ."
       ],
       [
-        "I . G . E",
-        "M M B B E",
-        ". F H H L",
-        "O . R . J",
-        ". . R . ."
+        ". . D F C",
+        "D A G F .",
+        ". E D A E",
+        ". E . . ."
+      ],
+      [
+        ". G . E B .",
+        ". C . C C G",
+        ". . A E F .",
+        ". . . B . .",
+        ". D . E C ."
+      ],
+      [
+        "A F . A .",
+        ". A A B D",
+        ". D F F F",
+        ". . E . ."
       ],
       [
         ". . . . . .",
-        ". J H K M .",
-        "P Q . . P .",
-        ". . R L . .",
-        ". . A L . .",
-        ". N N Q Q ."
-      ],
-      [
-        ". . . F .",
-        ". . A . .",
-        ". . Z3 A .",
-        ". . . P .",
-        ". . . . ."
+        ". . . F . .",
+        ". . D . . .",
+        ". . G B B .",
+        ". . A . . ."
       ]
     ],
     "legend": {
-      "A": "thermos_mug",
-      "B": "eye_mask",
-      "C": "coffee_cup",
-      "D": "cat_cushion",
-      "E": "rubber_duck",
-      "F": "desk_cactus",
-      "G": "boba_tea",
-      "H": "mint_candy",
-      "I": "soda_can",
-      "J": "hand_cream",
-      "K": "egg_tart",
-      "L": "lucky_cat",
-      "M": "stapler",
-      "N": "calculator",
-      "O": "red_stamp",
-      "P": "power_bank",
-      "Q": "usb_drive",
-      "R": "sticky_note"
+      "A": "lemon_tea",
+      "B": "warm_bento",
+      "C": "rice_ball",
+      "D": "mint_soda",
+      "E": "egg_sandwich",
+      "F": "curry_box",
+      "G": "cheese_cookie"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.376,
-      "maxBotWinRate": 0.566
+      "minBotWinRate": 0.302,
+      "maxBotWinRate": 0.492
     },
-    "parTimeSec": 122,
-    "shapeTag": "keyboard"
+    "shapeTag": "teacup",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "B",
+        "C",
+        "B",
+        "E"
+      ],
+      "right": [
+        "B",
+        "E",
+        "A",
+        "C"
+      ]
+    }
   },
   {
     "id": "stage-042",
     "index": 41,
     "chapter": 3,
     "stageNumber": 42,
-    "title": "护手霜借用",
+    "title": "华夫甜滋滋",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". . D? H O .",
-        ". . . I K? .",
-        "M . . O J M",
-        "A+M+G D I J I .",
-        ". D G O G C",
-        ". K K? B+N+J B ."
+        ". F C . H H",
+        ". . C H A? C",
+        ". E C A? D+B .",
+        "D E E? B? D+G+A .",
+        "E D+B+A H G . B?"
       ],
       [
-        "D? . I O O",
-        "F K? N . A",
-        "B E H H A",
-        ". . E E .",
-        ". . L L D"
+        "A . C D .",
+        ". G F F A",
+        ". E F G .",
+        "G . C E H"
       ],
       [
         ". . . . . .",
-        ". C . . . O",
-        ". L Z3 N . F",
-        ". . C F K .",
-        ". . . G . .",
-        ". . . K . ."
+        ". . H . . G",
+        ". . B B B .",
+        ". A . G F .",
+        ". . . F A ."
       ],
       [
-        ". . . . .",
-        "G . I J .",
-        ". D J G .",
-        ". J . I .",
-        ". . . . ."
+        ". . H A F",
+        ". B . A H",
+        ". E E C .",
+        ". F . C ."
+      ],
+      [
+        ". . . E . .",
+        ". . B . . .",
+        ". B G B A .",
+        ". . . F . .",
+        ". . A . . ."
       ]
     ],
     "legend": {
-      "A": "cat_cushion",
-      "B": "rubber_duck",
-      "C": "eye_mask",
-      "D": "mint_candy",
-      "E": "thermos_mug",
-      "F": "hand_cream",
-      "G": "desk_cactus",
-      "H": "coffee_cup",
-      "I": "lucky_cat",
-      "J": "boba_tea",
-      "K": "egg_tart",
-      "L": "soda_can",
-      "M": "stapler",
-      "N": "wireless_mouse",
-      "O": "earbuds"
+      "A": "cheese_cookie",
+      "B": "egg_sandwich",
+      "C": "rice_ball",
+      "D": "duck_badge",
+      "E": "cloud_milktea",
+      "F": "pearl_latte",
+      "G": "warm_bento",
+      "H": "sugar_cube"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.367,
-      "maxBotWinRate": 0.557
+      "minBotWinRate": 0.222,
+      "maxBotWinRate": 0.412
     },
-    "parTimeSec": 122,
-    "shapeTag": "coffee"
+    "shapeTag": "bento_grid",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "B",
+        "G",
+        "D",
+        "H"
+      ],
+      "right": [
+        "D",
+        "C",
+        "D",
+        "D"
+      ]
+    }
   },
   {
     "id": "stage-043",
     "index": 42,
     "chapter": 3,
     "stageNumber": 43,
-    "title": "保温杯泡茶",
+    "title": "曲奇热焙香",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". K? E+J+J . K Q",
-        "I . . . A .",
-        "P+E+B . . . B .",
-        "D J . . N? .",
-        "Q O . . B N?",
-        ". . . . K? N?"
+        ". G? G+B+D G? G E",
+        "D A . . G? E",
+        "E D? . . E F",
+        "C F . . A+A .",
+        "G A? . . C+D+F ."
       ],
       [
-        ". E I . D",
-        ". F . A A",
-        "H M . L K",
-        "C O . L D",
-        ". H . L P"
+        "G . A F D",
+        "B C . G A",
+        "E C . A C",
+        ". D . . G"
       ],
       [
-        ". O . . . .",
-        ". . . F . M",
-        ". G Z3 H . .",
-        ". . C P . N",
-        "N . M Q I .",
-        ". J . . C ."
+        ". . . . . .",
+        "A D F . C D",
+        "D D B F A .",
+        ". E B B . G",
+        ". F . B . ."
       ],
       [
-        ". . . B .",
-        "G B J K .",
-        ". K J G .",
-        ". . N F B",
+        ". . E . .",
+        ". F E B .",
+        ". C A F E",
         ". . . . ."
+      ],
+      [
+        ". . F . . .",
+        ". D E . G .",
+        ". B E F . .",
+        ". . . C . .",
+        ". . . . . ."
       ]
     ],
     "legend": {
-      "A": "thermos_mug",
-      "B": "mint_candy",
-      "C": "lucky_cat",
-      "D": "coffee_cup",
-      "E": "eye_mask",
-      "F": "hand_cream",
-      "G": "desk_cactus",
-      "H": "soda_can",
-      "I": "boba_tea",
-      "J": "cat_cushion",
-      "K": "egg_tart",
-      "L": "rubber_duck",
-      "M": "clip_tin",
-      "N": "id_badge",
-      "O": "earbuds",
-      "P": "usb_drive",
-      "Q": "urgent_contract"
+      "A": "seaweed_roll",
+      "B": "lemon_tea",
+      "C": "mint_soda",
+      "D": "warm_bento",
+      "E": "gulu_water",
+      "F": "egg_sandwich",
+      "G": "cheese_cookie"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.278,
-      "maxBotWinRate": 0.468
+      "minBotWinRate": 0.367,
+      "maxBotWinRate": 0.557
     },
-    "parTimeSec": 122,
-    "shapeTag": "twin_towers"
+    "shapeTag": "twin_counters",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "B",
+        "G",
+        "F",
+        "E"
+      ],
+      "right": [
+        "D",
+        "C",
+        "A",
+        "A"
+      ]
+    }
   },
   {
     "id": "stage-044",
     "index": 43,
     "chapter": 3,
     "stageNumber": 44,
-    "title": "猫打呼噜声",
+    "title": "泉水冰冰凉",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". E A . K .",
-        "A A P B N? D",
-        "L K? . . Q .",
-        "E U? . . B+E+Q F",
-        ". N? N? U? O+U+Q G",
-        ". . S P I+I+P D"
+        "D+A . C D? F A+B+E",
+        "F? F? C A+A+F D? .",
+        "H B . . G D",
+        "A G G D? H H",
+        "F D C+B C? . D"
       ],
       [
-        ". M J . .",
-        "G M S L C",
-        ". O . T N",
-        "T K B T .",
-        "F D S H F"
+        ". B B F C",
+        "E E . H D",
+        "D F . B G",
+        "G G G C H"
       ],
       [
         ". . . . . .",
-        ". N J J G .",
-        ". . Z3 C . .",
-        ". R O R . .",
-        ". . L . . .",
+        ". A E C C .",
+        ". C F E . .",
+        ". G E H H .",
         ". . . . . ."
       ],
       [
-        ". . . . .",
-        ". . N H .",
-        ". R H C .",
-        ". I M . .",
-        ". . . . ."
+        ". . F . .",
+        ". F D G .",
+        ". E D B .",
+        ". . A . ."
+      ],
+      [
+        ". . . . . .",
+        ". . . C . .",
+        ". A C F B .",
+        ". . . D . .",
+        ". . . . . ."
       ]
     ],
     "legend": {
-      "A": "lucky_cat",
-      "B": "cat_cushion",
-      "C": "eye_mask",
-      "D": "egg_tart",
-      "E": "coffee_cup",
-      "F": "boba_tea",
-      "G": "desk_cactus",
-      "H": "soda_can",
-      "I": "thermos_mug",
-      "J": "mint_candy",
-      "K": "rubber_duck",
-      "L": "hand_cream",
-      "M": "usb_drive",
-      "N": "id_badge",
-      "O": "sticky_note",
-      "P": "tape_roll",
-      "Q": "red_stamp",
-      "R": "power_bank",
-      "S": "clip_tin",
-      "T": "calculator",
-      "U": "stapler"
+      "A": "mint_soda",
+      "B": "warm_bento",
+      "C": "sugar_cube",
+      "D": "egg_sandwich",
+      "E": "seaweed_roll",
+      "F": "duck_badge",
+      "G": "crisp_snack",
+      "H": "curry_box"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.435,
-      "maxBotWinRate": 0.625
+      "minBotWinRate": 0.286,
+      "maxBotWinRate": 0.476
     },
-    "parTimeSec": 126,
-    "shapeTag": "courtyard"
+    "shapeTag": "courtyard",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "H",
+        "B",
+        "E",
+        "F"
+      ],
+      "right": [
+        "A",
+        "H",
+        "E",
+        "C"
+      ]
+    }
   },
   {
     "id": "stage-045",
     "index": 44,
     "chapter": 3,
     "stageNumber": 45,
-    "title": "零食藏抽屉",
+    "title": "三层食盒满",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". R . . R .",
-        "S S D L+D+G N I",
-        "E? A G? E? M M",
-        "G? J? A N+I+M J .",
-        "R H O N+I+J E? .",
-        ". . Q H K ."
+        ". H+G . . F+D G",
+        "A F D? F? . A?",
+        "A? D? G E D B",
+        "H+G+E B A? F . H+H+B",
+        ". . . G F ."
       ],
       [
-        "C G . H .",
-        ". P P . S",
-        "O A P L O",
-        ". C L D F",
-        ". . . . ."
+        "C D A B .",
+        "E . C A F",
+        "A E C D .",
+        "E . H . E"
       ],
       [
-        ". . G . . .",
-        "J . . . . .",
-        "E B B K K E",
-        ". J Z3 B F .",
-        "E . . . . .",
+        ". . . D . H",
+        ". A G G . .",
+        "D A C B B .",
+        ". A H F C .",
+        ". . . C C ."
+      ],
+      [
+        ". . . G .",
+        ". D B . D",
+        ". . D . E",
+        ". F . C ."
+      ],
+      [
+        ". . . H . .",
+        ". . B A . .",
+        ". A F F . .",
+        ". . . . D .",
         ". . . . . ."
-      ],
-      [
-        ". . . . .",
-        ". Q . . .",
-        ". . G Q .",
-        ". . F C J",
-        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "thermos_mug",
-      "B": "mint_candy",
-      "C": "boba_tea",
-      "D": "hand_cream",
-      "E": "eye_mask",
-      "F": "rubber_duck",
-      "G": "coffee_cup",
-      "H": "egg_tart",
-      "I": "cat_cushion",
-      "J": "lucky_cat",
-      "K": "desk_cactus",
-      "L": "soda_can",
-      "M": "power_bank",
-      "N": "usb_drive",
-      "O": "calculator",
-      "P": "clip_tin",
-      "Q": "wireless_mouse",
-      "R": "id_badge",
-      "S": "red_stamp"
+      "A": "rice_ball",
+      "B": "cheese_cookie",
+      "C": "warm_bento",
+      "D": "pearl_latte",
+      "E": "cloud_milktea",
+      "F": "gulu_water",
+      "G": "curry_box",
+      "H": "sugar_cube"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.341,
-      "maxBotWinRate": 0.531
+      "minBotWinRate": 0.281,
+      "maxBotWinRate": 0.471
     },
-    "parTimeSec": 126,
-    "shapeTag": "cat_face"
+    "shapeTag": "duck_face",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "E",
+        "B",
+        "E",
+        "H"
+      ],
+      "right": [
+        "F",
+        "C",
+        "G",
+        "F"
+      ]
+    }
   },
   {
     "id": "stage-046",
     "index": 45,
     "chapter": 3,
     "stageNumber": 46,
-    "title": "靠垫软乎乎",
+    "title": "果茶加满冰",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". . H I . I",
-        ". . I F? B G",
-        "K . M M L H",
-        "A+N+B I? K K F? L+I+C",
-        ". D? D? M B .",
-        ". L+L+F . D? F ."
+        "F C D A H? A",
+        "G H+E+A B C D .",
+        "F H B G? C B+H",
+        "G F G? G? H? F",
+        "B . H+A+B D+A A? D"
       ],
       [
-        ". . F . L",
-        "J J N H G",
-        "A D O O .",
-        ". D C C .",
-        ". O A . K"
+        ". B . E C",
+        ". E F A C",
+        "H F B G .",
+        "H . . E C"
       ],
       [
-        ". . B . . .",
+        ". . . . . A",
+        ". E G D G F",
+        ". . F D E G",
+        ". . E G . .",
+        ". A A . . ."
+      ],
+      [
+        ". . . C .",
+        ". . C H .",
+        ". C B H .",
+        ". . . . ."
+      ],
+      [
         ". . . . . .",
-        ". F . N E .",
-        "L . I E G .",
-        ". M . . . .",
-        ". E . D . ."
-      ],
-      [
-        ". . M . .",
-        ". B . M .",
-        ". . Z3 J .",
-        ". K . K .",
-        ". . . B ."
+        ". . H . . .",
+        ". . D F . .",
+        ". . . . E .",
+        ". . . G . ."
       ]
     ],
     "legend": {
-      "A": "boba_tea",
-      "B": "lucky_cat",
-      "C": "soda_can",
-      "D": "eye_mask",
-      "E": "coffee_cup",
-      "F": "cat_cushion",
-      "G": "thermos_mug",
-      "H": "mint_candy",
-      "I": "desk_cactus",
-      "J": "egg_tart",
-      "K": "rubber_duck",
-      "L": "hand_cream",
-      "M": "sticky_note",
-      "N": "earbuds",
-      "O": "clip_tin"
+      "A": "mint_soda",
+      "B": "duck_badge",
+      "C": "sugar_cube",
+      "D": "crisp_snack",
+      "E": "pearl_latte",
+      "F": "egg_sandwich",
+      "G": "curry_box",
+      "H": "rice_ball"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.332,
-      "maxBotWinRate": 0.522
+      "minBotWinRate": 0.276,
+      "maxBotWinRate": 0.466
     },
-    "parTimeSec": 126
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "A",
+        "A",
+        "B",
+        "G"
+      ],
+      "right": [
+        "H",
+        "D",
+        "D",
+        "E"
+      ]
+    }
   },
   {
     "id": "stage-047",
     "index": 46,
     "chapter": 3,
     "stageNumber": 47,
-    "title": "躲进楼梯间",
+    "title": "浓香满吧台",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". E K? F+H+H J .",
-        ". E? K? L F .",
-        "P C+O+H F E? O .",
-        "M . K? L P .",
-        "G M N . Q C",
-        ". J . S+G+L E? ."
+        "I? C? C N? . .",
+        "N? K K H+D+J M B",
+        ". . F+G+I G I? .",
+        "K E+L C J J G",
+        ". A N? D+F K H"
       ],
       [
-        "L . O . .",
-        ". . C Q N",
-        ". N Q P .",
-        "K D D B S",
-        ". L A B ."
+        "F G H I C",
+        "L D I . J",
+        "D C E E G",
+        ". A . M ."
+      ],
+      [
+        ". M B . F .",
+        ". L N C N .",
+        ". . J . D .",
+        ". . K B L .",
+        ". A . E . ."
+      ],
+      [
+        ". N . G .",
+        ". J F H .",
+        ". . F H .",
+        ". . . . ."
       ],
       [
         ". . . . . .",
-        ". . . G B D",
-        "E . R R R .",
-        ". . I A I .",
-        ". . . . J .",
+        ". L M M . .",
+        ". . A M . .",
+        ". . . E . .",
         ". . . . . ."
-      ],
-      [
-        ". . M A .",
-        ". I S K .",
-        ". L Z3 . K",
-        ". . . . E",
-        ". . . . ."
       ]
     ],
     "legend": {
-      "A": "eye_mask",
-      "B": "hand_cream",
-      "C": "desk_cactus",
-      "D": "soda_can",
-      "E": "egg_tart",
-      "F": "rubber_duck",
-      "G": "boba_tea",
-      "H": "coffee_cup",
-      "I": "thermos_mug",
-      "J": "mint_candy",
-      "K": "lucky_cat",
-      "L": "cat_cushion",
-      "M": "power_bank",
-      "N": "id_badge",
-      "O": "clip_tin",
-      "P": "stapler",
-      "Q": "usb_drive",
-      "R": "red_stamp",
-      "S": "urgent_contract"
+      "A": "cheese_cookie",
+      "B": "lemon_tea",
+      "C": "curry_box",
+      "D": "pearl_latte",
+      "E": "mint_soda",
+      "F": "rice_ball",
+      "G": "warm_bento",
+      "H": "gulu_water",
+      "I": "sugar_cube",
+      "J": "crisp_snack",
+      "K": "cloud_milktea",
+      "L": "duck_badge",
+      "M": "egg_sandwich",
+      "N": "seaweed_roll"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.269,
-      "maxBotWinRate": 0.459
+      "minBotWinRate": 0.22,
+      "maxBotWinRate": 0.41
     },
-    "parTimeSec": 126,
-    "shapeTag": "keyboard"
+    "shapeTag": "teacup",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "A",
+        "I",
+        "K",
+        "E"
+      ],
+      "right": [
+        "H",
+        "L",
+        "D",
+        "A"
+      ]
+    }
   },
   {
     "id": "stage-048",
     "index": 47,
     "chapter": 3,
     "stageNumber": 48,
-    "title": "全组拼单大派送",
+    "title": "便当大满贯",
     "adProtected": false,
     "cols": 6,
-    "rows": 6,
+    "rows": 5,
     "layers": [
       [
-        ". . . D? . .",
-        ". H . B? H .",
-        "L+E+E K? K? C+C+C H .",
-        ". E? D D? F G",
-        "C . A? A+L+L B? .",
-        "O N N I J+I+K ."
+        "H C+A . H I? .",
+        ". F D+F+E . E .",
+        ". . I? A? D? .",
+        "A? G D? . D? G?",
+        ". . G? . . ."
       ],
       [
-        ". M I . C",
-        "M G . J .",
-        "B? . F F .",
-        ". O A O .",
-        ". . . N ."
+        ". A . C C",
+        ". . . . F",
+        ". . B B .",
+        "H E I . G"
       ],
       [
-        ". . . . . .",
-        ". K . J . .",
-        ". . Z3 L B .",
-        ". G . M K .",
-        ". . K B . .",
-        ". . . L . ."
+        ". E I . . .",
+        ". E B D . .",
+        ". . D H B .",
+        ". . I . G .",
+        ". C . . . ."
       ],
       [
-        ". . . . .",
-        ". E E . .",
-        ". E L . .",
-        ". B . C .",
+        ". . H . .",
+        ". C . C .",
+        ". H A . F",
         ". . . . ."
       ]
     ],
     "legend": {
-      "A": "egg_tart",
-      "B": "hand_cream",
-      "C": "rubber_duck",
-      "D": "soda_can",
-      "E": "lucky_cat",
-      "F": "eye_mask",
-      "G": "cat_cushion",
-      "H": "desk_cactus",
-      "I": "mint_candy",
-      "J": "boba_tea",
-      "K": "thermos_mug",
-      "L": "coffee_cup",
-      "M": "tape_roll",
-      "N": "earbuds",
-      "O": "sticky_note"
+      "A": "gulu_water",
+      "B": "cheese_cookie",
+      "C": "sugar_cube",
+      "D": "curry_box",
+      "E": "lemon_tea",
+      "F": "rice_ball",
+      "G": "mint_soda",
+      "H": "crisp_snack",
+      "I": "cloud_milktea"
     },
     "difficultyBand": {
-      "minBotWinRate": 0.12,
-      "maxBotWinRate": 0.4
+      "minBotWinRate": 0.11,
+      "maxBotWinRate": 0.37
     },
     "isBoss": true,
-    "parTimeSec": 190,
-    "shapeTag": "coffee",
+    "shapeTag": "bento_grid",
+    "sideStackCount": 4,
+    "sideStacks": {
+      "left": [
+        "I",
+        "G",
+        "E",
+        "F"
+      ],
+      "right": [
+        "B",
+        "A",
+        "B",
+        "F"
+      ]
+    },
     "extraWaves": [
       {
         "layers": [
           [
-            "S E . C . K",
-            "P I? N . I? C",
-            "O? . M I? P H+Q+M",
-            "D . D C E .",
-            "O? N? P M D .",
-            "B O? B . N ."
+            ". . . E I K",
+            ". . F? D . G",
+            ". K I? F? A .",
+            "E H+B+I F? C? A C",
+            ". G B C J ."
           ],
           [
-            ". B S . .",
-            "Q F Z3 R .",
-            "K E R . H",
-            "J L G S .",
-            ". A G F R"
+            "D? H C . .",
+            "G K I J .",
+            ". J B? C .",
+            ". . . . F"
           ],
           [
-            ". G H . . .",
-            ". A . Q J .",
-            ". . . A L .",
-            ". . L K . .",
-            ". . J . F .",
-            ". . . . . ."
+            ". K . . . .",
+            "I . B . . .",
+            ". E K B D .",
+            ". F F D I .",
+            ". . G . G ."
           ]
         ],
         "legend": {
-          "A": "mint_candy",
-          "B": "egg_tart",
-          "C": "rubber_duck",
-          "D": "desk_cactus",
-          "E": "boba_tea",
-          "F": "lucky_cat",
-          "G": "cat_cushion",
-          "H": "thermos_mug",
-          "I": "hand_cream",
-          "J": "coffee_cup",
-          "K": "eye_mask",
-          "L": "soda_can",
-          "M": "clip_tin",
-          "N": "tape_roll",
-          "O": "red_stamp",
-          "P": "sticky_note",
-          "Q": "id_badge",
-          "R": "earbuds",
-          "S": "stapler"
+          "A": "rice_ball",
+          "B": "lemon_tea",
+          "C": "egg_sandwich",
+          "D": "cloud_milktea",
+          "E": "gulu_water",
+          "F": "cheese_cookie",
+          "G": "mint_soda",
+          "H": "pearl_latte",
+          "I": "warm_bento",
+          "J": "curry_box",
+          "K": "duck_badge"
+        },
+        "sideStackCount": 4,
+        "sideStacks": {
+          "left": [
+            "D",
+            "G",
+            "A",
+            "H"
+          ],
+          "right": [
+            "C",
+            "B",
+            "K",
+            "D"
+          ]
         }
       }
     ]

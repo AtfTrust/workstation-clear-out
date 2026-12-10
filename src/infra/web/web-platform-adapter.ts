@@ -1,6 +1,8 @@
-import type { AudioCueId, BgmMood, SaveV2 } from "../../configs/types";
+import type { AudioCueId, BgmMood, SaveV4 } from "../../configs/types";
 import {
   LEGACY_V1_SAVE_KEY,
+  LEGACY_V2_SLOT_A_KEY,
+  LEGACY_V2_SLOT_B_KEY,
   SAVE_SLOT_A_KEY,
   SAVE_SLOT_B_KEY,
   resolveDualSlotLoad,
@@ -11,6 +13,7 @@ import { type MinimalAudioContext, synthesizeFoleyCue } from "../audio/foley-syn
 import type {
   IPlatformAdapter,
   LogLevel,
+  RectBox,
   RewardedAdResult,
   WindowMetrics,
 } from "../interfaces/platform-adapter";
@@ -68,9 +71,9 @@ export class WebPlatformAdapter implements IPlatformAdapter {
   private audioUnlocked = false;
   private htmlAudioPrimed = false;
   private lastDucked = false;
-  private lastMood: BgmMood = "calm";
+  private lastMood: BgmMood = "shop";
   private readonly bgm = new CozyBgmSequencer();
-  private cachedSave: SaveV2 | null = null;
+  private cachedSave: SaveV4 | null = null;
   private lastVibrateMs = -1000;
   private currentSeq = 0;
 
@@ -82,13 +85,15 @@ export class WebPlatformAdapter implements IPlatformAdapter {
     }
   }
 
-  public loadSave(): SaveV2 {
+  public loadSave(): SaveV4 {
     if (this.cachedSave) {
       return this.cachedSave;
     }
     const resolved = resolveDualSlotLoad(
       this.readRawKey(SAVE_SLOT_A_KEY),
       this.readRawKey(SAVE_SLOT_B_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_A_KEY),
+      this.readRawKey(LEGACY_V2_SLOT_B_KEY),
       this.readRawKey(LEGACY_V1_SAVE_KEY),
     );
     this.currentSeq = resolved.seq;
@@ -96,7 +101,7 @@ export class WebPlatformAdapter implements IPlatformAdapter {
     return resolved.save;
   }
 
-  public writeSave(save: Readonly<SaveV2>): boolean {
+  public writeSave(save: Readonly<SaveV4>): boolean {
     this.cachedSave = save;
     if (!save.bgmEnabled) {
       this.bgm.silence(this.audioCtx);
@@ -109,6 +114,22 @@ export class WebPlatformAdapter implements IPlatformAdapter {
     } catch {
       return false;
     }
+  }
+
+  public getMenuButtonRect(): RectBox {
+    const g = getBrowserGlobal();
+    const winW = Math.max(320, g.innerWidth ?? 390);
+    const winH = Math.max(568, g.innerHeight ?? 844);
+    const isWide = winW / winH > 9 / 16 + 0.06;
+    const top = isWide ? 16 : 48;
+    return {
+      left: winW - 99,
+      top,
+      width: 87,
+      height: 32,
+      right: winW - 12,
+      bottom: top + 32,
+    };
   }
 
   public getWindowMetrics(): WindowMetrics {
@@ -130,14 +151,7 @@ export class WebPlatformAdapter implements IPlatformAdapter {
         right: winW,
         bottom: winH - 12,
       },
-      capsuleRect: {
-        left: winW - 97,
-        top: isWide ? 16 : 24,
-        width: 87,
-        height: 32,
-        right: winW - 10,
-        bottom: isWide ? 48 : 56,
-      },
+      capsuleRect: this.getMenuButtonRect(),
       isDesktopWide: isWide,
     };
   }

@@ -1,23 +1,20 @@
 import {
   ALL_ITEM_IDS,
   type AsciiLevelConfig,
+  type AsciiSideStacksConfig,
   type AsciiWaveConfig,
   type ChapterId,
-  ITEM_SUITE_MAP,
+  ITEM_CATEGORY_MAP,
   type ItemId,
-  type ItemSuiteId,
+  type ShapeMaskId,
+  type StackSide,
+  type TeashopCategoryId,
 } from "../configs/types";
 import { SeededPRNG } from "./prng/seeded-prng";
 import { doFootprintsOverlap } from "./rules";
 import { type TraySlot, insertIntoTray } from "./tray/tray-machine";
 
-export type ShapeMaskId =
-  | "standard"
-  | "keyboard"
-  | "coffee"
-  | "twin_towers"
-  | "courtyard"
-  | "cat_face";
+export type { ShapeMaskId };
 
 export interface WaveConstructiveSpec {
   readonly cols: number;
@@ -25,12 +22,14 @@ export interface WaveConstructiveSpec {
   readonly layerCount: number;
   readonly triplets: number;
   readonly typeCount: number;
-  readonly preferredSuites?: readonly ItemSuiteId[];
+  readonly sideStackCount?: number;
+  readonly exactPyramid?: boolean;
+  readonly fixedItemPool?: readonly ItemId[];
+  readonly preferredCategories?: readonly TeashopCategoryId[];
   readonly shapeMask?: ShapeMaskId;
   readonly obstacles: readonly string[];
   readonly stickyCount: number;
   readonly folderCount?: number;
-  readonly urgentCount?: number;
   readonly interleaveWidth: number;
   readonly mixRatio?: number;
   readonly chainDepthBias: number;
@@ -45,21 +44,28 @@ export interface ConstructiveSpec extends WaveConstructiveSpec {
   readonly title: string;
   readonly adProtected: boolean;
   readonly isBoss?: boolean;
-  readonly parTimeSec?: number;
   readonly extraWaveSpecs?: readonly WaveConstructiveSpec[];
 }
 
-interface LayerSlot {
+interface ConstructiveSlot {
+  readonly zone: "board" | "stack";
   readonly col: number;
   readonly row: number;
   readonly layer: number;
   readonly hx: number;
   readonly hy: number;
+  readonly stackSide?: StackSide;
+  readonly stackIndex?: number;
   capacity: number;
 }
 
+interface ObstaclePlacement {
+  readonly slot: ConstructiveSlot;
+  readonly token: string;
+}
+
 interface AssignedEntry {
-  readonly slot: LayerSlot;
+  readonly slot: ConstructiveSlot;
   readonly key: string;
   readonly sheetOrder: number;
   readonly initiallyCovered: boolean;
@@ -84,12 +90,6 @@ const KEYS = [
   "P",
   "Q",
   "R",
-  "S",
-  "T",
-  "U",
-  "V",
-  "W",
-  "X",
 ] as const;
 
 type MaskPredicate = (
@@ -103,18 +103,32 @@ type MaskPredicate = (
 ) => boolean;
 
 const SHAPE_MASK_PREDICATES: Readonly<Record<ShapeMaskId, MaskPredicate>> = {
-  standard: () => true,
-  twin_towers: (_col, row, _cMax, _rMax, layer, nx) =>
+  standard_pyramid: () => true,
+  teacup: (col, row, cMax, rMax, layer) =>
+    !(row === rMax - 1 && (col === 0 || (col === cMax - 1 && layer > 0))),
+  bento_grid: (col, row, cMax, rMax, layer) =>
+    layer >= 2 || !(row === Math.floor(rMax / 2) && (col === 0 || col === cMax - 1)),
+  twin_counters: (_col, row, _cMax, _rMax, layer, nx) =>
     layer >= 2 || Math.abs(nx) >= 0.14 || row === 0,
   courtyard: (_col, _row, _cMax, _rMax, layer, nx, ny) => {
     const radial = Math.max(Math.abs(nx), Math.abs(ny));
-    return layer >= 2 ? radial <= 0.28 : radial >= 0.18;
+    return layer >= 2 ? radial <= 0.38 : radial >= 0.16;
   },
-  keyboard: (col, row, cMax, rMax) => !(row === rMax - 1 && (col === 0 || col === cMax - 1)),
-  coffee: (col, row, cMax, rMax, layer) => !(row === rMax - 1 && col === cMax - 1 && layer === 0),
-  cat_face: (_col, row, _cMax, _rMax, layer, nx) =>
-    !(row === 0 && Math.abs(nx) < 0.18 && layer === 0),
+  duck_face: (col, row, cMax, rMax, layer, nx) =>
+    !(row === 0 && Math.abs(nx) < 0.18 && layer === 0) &&
+    !(row === rMax - 1 && (col === 0 || col === cMax - 1) && layer === 0),
 };
+
+function passesExactPyramidInset(
+  col: number,
+  row: number,
+  cMax: number,
+  rMax: number,
+  layer: number,
+): boolean {
+  const inset = Math.floor(layer / 2);
+  return col >= inset && col < cMax - inset && row >= inset && row < rMax - inset;
+}
 
 function passesShapeMask(
   shape: ShapeMaskId,
@@ -123,7 +137,9 @@ function passesShapeMask(
   cMax: number,
   rMax: number,
   layer: number,
+  exactPyramid: boolean,
 ): boolean {
+  if (exactPyramid) return passesExactPyramidInset(col, row, cMax, rMax, layer);
   if (cMax <= 3 || rMax <= 3) return true;
   const nx = (col + 0.5) / cMax - 0.5;
   const ny = (row + 0.5) / rMax - 0.5;
@@ -135,17 +151,26 @@ function enumerateSingleLayerSlots(
   rows: number,
   layer: number,
   shape: ShapeMaskId,
-): LayerSlot[] {
+  exactPyramid: boolean,
+): ConstructiveSlot[] {
   const isOdd = layer % 2 === 1;
   const cMax = isOdd ? cols - 1 : cols;
   const rMax = isOdd ? rows - 1 : rows;
   const off = isOdd ? 1 : 0;
-  const out: LayerSlot[] = [];
+  const out: ConstructiveSlot[] = [];
 
   for (let row = 0; row < rMax; row += 1) {
     for (let col = 0; col < cMax; col += 1) {
-      if (passesShapeMask(shape, col, row, cMax, rMax, layer)) {
-        out.push({ col, row, layer, hx: col * 2 + off, hy: row * 2 + off, capacity: 1 });
+      if (passesShapeMask(shape, col, row, cMax, rMax, layer, exactPyramid)) {
+        out.push({
+          zone: "board",
+          col,
+          row,
+          layer,
+          hx: col * 2 + off,
+          hy: row * 2 + off,
+          capacity: 1,
+        });
       }
     }
   }
@@ -157,47 +182,112 @@ function enumerateMaskedLayerSlots(
   rows: number,
   layerCount: number,
   shape: ShapeMaskId,
-): LayerSlot[] {
-  const slots: LayerSlot[] = [];
+  exactPyramid: boolean,
+): ConstructiveSlot[] {
+  const slots: ConstructiveSlot[] = [];
   for (let layer = 0; layer < layerCount; layer += 1) {
-    slots.push(...enumerateSingleLayerSlots(cols, rows, layer, shape));
+    slots.push(...enumerateSingleLayerSlots(cols, rows, layer, shape, exactPyramid));
   }
   return slots;
 }
 
-function allocateFolderCapacities(
-  itemSlots: readonly LayerSlot[],
-  wantFolders: number,
-  physicalSlotsNeeded: number,
-  totalItems: number,
-  prng: SeededPRNG,
-): boolean {
-  const baseCandidates = prng.shuffle(itemSlots.filter((s) => s.layer === 0));
-  let extraAllocated = 0;
-  for (let i = 0; i < wantFolders && i < baseCandidates.length; i += 1) {
-    const fSlot = baseCandidates[i];
-    if (fSlot && physicalSlotsNeeded + extraAllocated + 2 <= totalItems) {
-      fSlot.capacity = 3;
-      extraAllocated += 2;
+function createSideStackSlots(sideStackCount: number): ConstructiveSlot[] {
+  const out: ConstructiveSlot[] = [];
+  for (const side of ["left", "right"] as const) {
+    for (let i = 0; i < sideStackCount; i += 1) {
+      out.push({
+        zone: "stack",
+        col: -1,
+        row: -1,
+        layer: i,
+        hx: -10,
+        hy: -10,
+        stackSide: side,
+        stackIndex: i,
+        capacity: 1,
+      });
     }
   }
-  return physicalSlotsNeeded + extraAllocated === totalItems;
+  return out;
 }
 
-function selectPyramidAndFolders(
+function planFolderCapacities(wantFolders: number, boardItemsTotal: number): number[] {
+  const capacities: number[] = [];
+  let extraUsed = 0;
+  for (let i = 0; i < wantFolders; i += 1) {
+    const delta = i % 2 === 0 ? 2 : 1;
+    if (boardItemsTotal - (extraUsed + delta) >= 3) {
+      capacities.push(1 + delta);
+      extraUsed += delta;
+    }
+  }
+  return capacities;
+}
+
+function applyPlannedFolders(
+  boardItemSlots: readonly ConstructiveSlot[],
+  folderCapacities: readonly number[],
+  prng: SeededPRNG,
+): boolean {
+  if (folderCapacities.length === 0) return true;
+  const baseCandidates = prng.shuffle(boardItemSlots.filter((s) => s.layer === 0));
+  if (baseCandidates.length < folderCapacities.length) return false;
+  for (let i = 0; i < folderCapacities.length; i += 1) {
+    const slot = baseCandidates[i];
+    const cap = folderCapacities[i];
+    if (slot && cap) slot.capacity = cap;
+  }
+  return true;
+}
+
+function pickObstacleSlots(
+  chosen: readonly ConstructiveSlot[],
+  layerCount: number,
+  obstacles: readonly string[],
+): { readonly obstacleSlots: ObstaclePlacement[]; readonly usedSet: Set<ConstructiveSlot> } | null {
+  const topLayer = Math.max(0, layerCount - 1);
+  const upperPool = chosen.filter((s) => s.layer >= Math.max(1, topLayer - 1));
+  const obstacleSlots: ObstaclePlacement[] = [];
+  const usedSet = new Set<ConstructiveSlot>();
+
+  for (const token of obstacles) {
+    const pick = upperPool.find((s) => !usedSet.has(s)) ?? chosen.find((s) => !usedSet.has(s));
+    if (!pick) return null;
+    usedSet.add(pick);
+    obstacleSlots.push({ slot: pick, token });
+  }
+  return { obstacleSlots, usedSet };
+}
+
+function selectPyramidStacksAndFolders(
   spec: WaveConstructiveSpec,
   prng: SeededPRNG,
 ): {
-  readonly itemSlots: LayerSlot[];
-  readonly obstacleSlots: Array<{ readonly slot: LayerSlot; readonly token: string }>;
+  readonly itemSlots: ConstructiveSlot[];
+  readonly obstacleSlots: ObstaclePlacement[];
+  readonly sideStackCount: number;
 } | null {
-  const shape = spec.shapeMask ?? "standard";
-  const all = enumerateMaskedLayerSlots(spec.cols, spec.rows, spec.layerCount, shape);
-  const wantFolders = Math.max(0, spec.folderCount ?? 0);
+  const sideStackCount = Math.max(0, Math.min(5, spec.sideStackCount ?? 0));
   const totalItems = spec.triplets * 3;
-  const physicalSlotsNeeded = Math.max(3, totalItems - wantFolders * 2);
+  const boardItemsTotal = totalItems - sideStackCount * 2;
+  if (boardItemsTotal < 3) return null;
 
-  if (physicalSlotsNeeded + spec.obstacles.length > all.length) return null;
+  const folderCapacities = planFolderCapacities(
+    Math.max(0, spec.folderCount ?? 0),
+    boardItemsTotal,
+  );
+  const extraFolderItems = folderCapacities.reduce((acc, cap) => acc + (cap - 1), 0);
+  const physicalBoardSlotsNeeded = boardItemsTotal - extraFolderItems;
+
+  const shape = spec.shapeMask ?? "standard_pyramid";
+  const all = enumerateMaskedLayerSlots(
+    spec.cols,
+    spec.rows,
+    spec.layerCount,
+    shape,
+    spec.exactPyramid ?? false,
+  );
+  if (physicalBoardSlotsNeeded + spec.obstacles.length > all.length) return null;
 
   const centerHx = spec.cols - 1;
   const centerHy = spec.rows - 1;
@@ -208,38 +298,38 @@ function selectPyramidAndFolders(
   });
   scored.sort((a, b) => b.score - a.score);
 
-  const chosen = scored.slice(0, physicalSlotsNeeded + spec.obstacles.length).map((s) => s.slot);
-  const topLayer = Math.max(0, spec.layerCount - 1);
-  const upperPool = chosen.filter((s) => s.layer >= Math.max(1, topLayer - 1));
+  const chosen = scored
+    .slice(0, physicalBoardSlotsNeeded + spec.obstacles.length)
+    .map((s) => s.slot);
+  const pickedObs = pickObstacleSlots(chosen, spec.layerCount, spec.obstacles);
+  if (!pickedObs) return null;
 
-  const obstacleSlots: Array<{ readonly slot: LayerSlot; readonly token: string }> = [];
-  const usedSet = new Set<LayerSlot>();
-  for (const token of spec.obstacles) {
-    const pick = upperPool.find((s) => !usedSet.has(s)) ?? chosen.find((s) => !usedSet.has(s));
-    if (!pick) return null;
-    usedSet.add(pick);
-    obstacleSlots.push({ slot: pick, token });
-  }
+  const boardItemSlots = chosen.filter((s) => !pickedObs.usedSet.has(s));
+  if (!applyPlannedFolders(boardItemSlots, folderCapacities, prng)) return null;
 
-  const itemSlots = chosen.filter((s) => !usedSet.has(s));
-  if (!allocateFolderCapacities(itemSlots, wantFolders, physicalSlotsNeeded, totalItems, prng)) {
-    return null;
-  }
-  return { itemSlots, obstacleSlots };
+  return {
+    itemSlots: [...boardItemSlots, ...createSideStackSlots(sideStackCount)],
+    obstacleSlots: pickedObs.obstacleSlots,
+    sideStackCount,
+  };
 }
 
 function selectThemedItemPool(
   typeCount: number,
-  preferredSuites: readonly ItemSuiteId[] | undefined,
+  preferredCategories: readonly TeashopCategoryId[] | undefined,
+  fixedItemPool: readonly ItemId[] | undefined,
   prng: SeededPRNG,
 ): ItemId[] {
+  if (fixedItemPool && fixedItemPool.length >= 3) {
+    return [...fixedItemPool].slice(0, Math.min(ALL_ITEM_IDS.length, fixedItemPool.length));
+  }
   const clamped = Math.max(3, Math.min(ALL_ITEM_IDS.length, typeCount));
-  if (!preferredSuites || preferredSuites.length === 0) {
+  if (!preferredCategories || preferredCategories.length === 0) {
     return prng.shuffle([...ALL_ITEM_IDS]).slice(0, clamped);
   }
-  const suiteSet = new Set(preferredSuites);
-  const primary = prng.shuffle(ALL_ITEM_IDS.filter((id) => suiteSet.has(ITEM_SUITE_MAP[id])));
-  const secondary = prng.shuffle(ALL_ITEM_IDS.filter((id) => !suiteSet.has(ITEM_SUITE_MAP[id])));
+  const catSet = new Set(preferredCategories);
+  const primary = prng.shuffle(ALL_ITEM_IDS.filter((id) => catSet.has(ITEM_CATEGORY_MAP[id])));
+  const secondary = prng.shuffle(ALL_ITEM_IDS.filter((id) => !catSet.has(ITEM_CATEGORY_MAP[id])));
   return [...primary, ...secondary].slice(0, clamped);
 }
 
@@ -321,7 +411,7 @@ function computeTripletsClearedTimeline(
   for (let i = 0; i < keysSeq.length; i += 1) {
     timeline.push(cleared);
     const key = keysSeq[i] ?? "A";
-    const itemType = legend[key] ?? "coffee_cup";
+    const itemType = legend[key] ?? "cloud_milktea";
     const res = insertIntoTray(slots, { itemId: `sim_${i}`, itemType });
     if (res.isFullDeadlock) return [];
     slots = res.slots;
@@ -330,21 +420,46 @@ function computeTripletsClearedTimeline(
   return timeline;
 }
 
-function isSlotCoveredAtStep(
-  target: LayerSlot,
-  activeSlots: ReadonlyMap<LayerSlot, number>,
-  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
-  clearedBeforeStep: number,
+function isStackSlotCovered(
+  target: ConstructiveSlot,
+  activeSlots: ReadonlyMap<ConstructiveSlot, number>,
+): boolean {
+  const targetIdx = target.stackIndex ?? 0;
+  for (const [other, rem] of activeSlots.entries()) {
+    if (
+      rem > 0 &&
+      other.zone === "stack" &&
+      other.stackSide === target.stackSide &&
+      (other.stackIndex ?? 0) > targetIdx
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isBoardSlotCoveredByItem(
+  target: ConstructiveSlot,
+  activeSlots: ReadonlyMap<ConstructiveSlot, number>,
 ): boolean {
   for (const [other, rem] of activeSlots.entries()) {
     if (
       rem > 0 &&
+      other.zone === "board" &&
       other.layer > target.layer &&
       doFootprintsOverlap(other.hx, other.hy, target.hx, target.hy)
     ) {
       return true;
     }
   }
+  return false;
+}
+
+function isBoardSlotCoveredByObstacle(
+  target: ConstructiveSlot,
+  obstacles: readonly ObstaclePlacement[],
+  clearedBeforeStep: number,
+): boolean {
   for (const obs of obstacles) {
     const zzz = obs.token.startsWith("Z") ? Number.parseInt(obs.token.slice(1), 10) : 999;
     if (
@@ -358,14 +473,29 @@ function isSlotCoveredAtStep(
   return false;
 }
 
-function coversLowerActiveSlot(
-  candidate: LayerSlot,
-  activeSlots: ReadonlyMap<LayerSlot, number>,
+function isSlotCoveredAtStep(
+  target: ConstructiveSlot,
+  activeSlots: ReadonlyMap<ConstructiveSlot, number>,
+  obstacles: readonly ObstaclePlacement[],
+  clearedBeforeStep: number,
 ): boolean {
+  if (target.zone === "stack") return isStackSlotCovered(target, activeSlots);
+  return (
+    isBoardSlotCoveredByItem(target, activeSlots) ||
+    isBoardSlotCoveredByObstacle(target, obstacles, clearedBeforeStep)
+  );
+}
+
+function coversLowerActiveSlot(
+  candidate: ConstructiveSlot,
+  activeSlots: ReadonlyMap<ConstructiveSlot, number>,
+): boolean {
+  if (candidate.zone === "stack") return (candidate.stackIndex ?? 0) > 0;
   if ((activeSlots.get(candidate) ?? 0) > 1) return true;
   for (const [other, rem] of activeSlots.entries()) {
     if (
       rem > 0 &&
+      other.zone === "board" &&
       candidate.layer > other.layer &&
       doFootprintsOverlap(candidate.hx, candidate.hy, other.hx, other.hy)
     ) {
@@ -376,11 +506,11 @@ function coversLowerActiveSlot(
 }
 
 function chooseNextPeelSlot(
-  uncovered: readonly LayerSlot[],
-  active: ReadonlyMap<LayerSlot, number>,
+  uncovered: readonly ConstructiveSlot[],
+  active: ReadonlyMap<ConstructiveSlot, number>,
   chainDepthBias: number,
   prng: SeededPRNG,
-): LayerSlot {
+): ConstructiveSlot {
   const digging = uncovered.filter((s) => coversLowerActiveSlot(s, active));
   return digging.length > 0 && prng.nextFloat() < chainDepthBias
     ? prng.pick(digging)
@@ -388,21 +518,21 @@ function chooseNextPeelSlot(
 }
 
 function assignKeysAlongPeelOrder(
-  itemSlots: readonly LayerSlot[],
-  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
+  itemSlots: readonly ConstructiveSlot[],
+  obstacles: readonly ObstaclePlacement[],
   keysSeq: readonly string[],
   clearedTimeline: readonly number[],
   chainDepthBias: number,
   prng: SeededPRNG,
 ): AssignedEntry[] | null {
-  const active = new Map<LayerSlot, number>();
-  const pickedCount = new Map<LayerSlot, number>();
+  const active = new Map<ConstructiveSlot, number>();
+  const pickedCount = new Map<ConstructiveSlot, number>();
   for (const s of itemSlots) {
     active.set(s, s.capacity);
     pickedCount.set(s, 0);
   }
 
-  const initiallyCovered = new Set<LayerSlot>(
+  const initiallyCovered = new Set<ConstructiveSlot>(
     itemSlots.filter((s) => isSlotCoveredAtStep(s, active, obstacles, 0)),
   );
   const assigned: AssignedEntry[] = [];
@@ -440,11 +570,7 @@ function writeGridCell(
   if (rowArr) rowArr[col] = token;
 }
 
-function formatSingleSlotToken(
-  entries: readonly AssignedEntry[],
-  useSticky: boolean,
-  useUrgent: boolean,
-): string {
+function formatSingleSlotToken(entries: readonly AssignedEntry[], useSticky: boolean): string {
   if (entries.length > 1) {
     return [...entries]
       .sort((a, b) => a.sheetOrder - b.sheetOrder)
@@ -452,9 +578,7 @@ function formatSingleSlotToken(
       .join("+");
   }
   const baseKey = entries[0]?.key ?? "A";
-  if (useUrgent) return `${baseKey}!`;
-  if (useSticky) return `${baseKey}?`;
-  return baseKey;
+  return useSticky ? `${baseKey}?` : baseKey;
 }
 
 function createBlankAsciiGrids(cols: number, rows: number, layerCount: number): string[][][] {
@@ -466,9 +590,12 @@ function createBlankAsciiGrids(cols: number, rows: number, layerCount: number): 
   });
 }
 
-function groupEntriesBySlot(assigned: readonly AssignedEntry[]): Map<LayerSlot, AssignedEntry[]> {
-  const bySlot = new Map<LayerSlot, AssignedEntry[]>();
+function groupBoardEntriesBySlot(
+  assigned: readonly AssignedEntry[],
+): Map<ConstructiveSlot, AssignedEntry[]> {
+  const bySlot = new Map<ConstructiveSlot, AssignedEntry[]>();
   for (const entry of assigned) {
+    if (entry.slot.zone !== "board") continue;
     const list = bySlot.get(entry.slot) ?? [];
     list.push(entry);
     bySlot.set(entry.slot, list);
@@ -484,37 +611,42 @@ function renderAsciiLayers(
   cols: number,
   rows: number,
   layerCount: number,
-  obstacles: ReadonlyArray<{ readonly slot: LayerSlot; readonly token: string }>,
+  obstacles: readonly ObstaclePlacement[],
   assigned: readonly AssignedEntry[],
   stickyBudget: number,
-  urgentBudget: number,
 ): string[][] {
   const grids = createBlankAsciiGrids(cols, rows, layerCount);
   for (const obs of obstacles) {
     writeGridCell(grids, obs.slot.layer, obs.slot.col, obs.slot.row, obs.token);
   }
 
-  const bySlot = groupEntriesBySlot(assigned);
-
+  const bySlot = groupBoardEntriesBySlot(assigned);
   let stickiesLeft = stickyBudget;
-  let urgentsLeft = urgentBudget;
+
   for (const slot of [...bySlot.keys()].reverse()) {
     const entries = bySlot.get(slot) ?? [];
-    const eligible = isEligibleSpecialTile(entries);
-    const useUrgent = eligible && urgentsLeft > 0;
-    const useSticky = eligible && !useUrgent && stickiesLeft > 0;
-    urgentsLeft -= useUrgent ? 1 : 0;
+    const useSticky = isEligibleSpecialTile(entries) && stickiesLeft > 0;
     stickiesLeft -= useSticky ? 1 : 0;
-    writeGridCell(
-      grids,
-      slot.layer,
-      slot.col,
-      slot.row,
-      formatSingleSlotToken(entries, useSticky, useUrgent),
-    );
+    writeGridCell(grids, slot.layer, slot.col, slot.row, formatSingleSlotToken(entries, useSticky));
   }
 
   return grids.map((g) => g.map((r) => r.join(" ")));
+}
+
+function renderSideStacks(
+  assigned: readonly AssignedEntry[],
+  sideStackCount: number,
+): AsciiSideStacksConfig | undefined {
+  if (sideStackCount <= 0) return undefined;
+  const left = Array.from({ length: sideStackCount }, () => "A");
+  const right = Array.from({ length: sideStackCount }, () => "A");
+  for (const entry of assigned) {
+    if (entry.slot.zone !== "stack") continue;
+    const idx = entry.slot.stackIndex ?? 0;
+    if (entry.slot.stackSide === "left") left[idx] = entry.key;
+    if (entry.slot.stackSide === "right") right[idx] = entry.key;
+  }
+  return { left, right };
 }
 
 function pruneUnusedLegend(
@@ -531,10 +663,15 @@ function pruneUnusedLegend(
 
 export function buildConstructiveWave(spec: WaveConstructiveSpec): AsciiWaveConfig | null {
   const prng = new SeededPRNG(spec.seed);
-  const selected = selectPyramidAndFolders(spec, prng);
+  const selected = selectPyramidStacksAndFolders(spec, prng);
   if (!selected) return null;
 
-  const itemPool = selectThemedItemPool(spec.typeCount, spec.preferredSuites, prng);
+  const itemPool = selectThemedItemPool(
+    spec.typeCount,
+    spec.preferredCategories,
+    spec.fixedItemPool,
+    prng,
+  );
   const rawLegend: Record<string, ItemId> = {};
   itemPool.forEach((itemId, idx) => {
     rawLegend[KEYS[idx] ?? "A"] = itemId;
@@ -560,7 +697,8 @@ export function buildConstructiveWave(spec: WaveConstructiveSpec): AsciiWaveConf
   );
   if (!assigned) return null;
 
-  return {
+  const sideStacks = renderSideStacks(assigned, selected.sideStackCount);
+  const baseWave: AsciiWaveConfig = {
     layers: renderAsciiLayers(
       spec.cols,
       spec.rows,
@@ -568,10 +706,12 @@ export function buildConstructiveWave(spec: WaveConstructiveSpec): AsciiWaveConf
       selected.obstacleSlots,
       assigned,
       spec.stickyCount,
-      spec.urgentCount ?? 0,
     ),
     legend: pruneUnusedLegend(rawLegend, keysSeq),
   };
+  return sideStacks
+    ? { ...baseWave, sideStackCount: selected.sideStackCount, sideStacks }
+    : baseWave;
 }
 
 function buildOptionalExtraWaves(
@@ -590,12 +730,17 @@ function buildOptionalExtraWaves(
 function attachOptionalLevelTags(
   base: AsciiLevelConfig,
   spec: ConstructiveSpec,
+  wave1: AsciiWaveConfig,
   extraWaves: readonly AsciiWaveConfig[],
 ): AsciiLevelConfig {
   let out = base;
   if (spec.isBoss) out = { ...out, isBoss: true };
-  if (spec.parTimeSec !== undefined) out = { ...out, parTimeSec: spec.parTimeSec };
-  if (spec.shapeMask && spec.shapeMask !== "standard") out = { ...out, shapeTag: spec.shapeMask };
+  if (spec.shapeMask && spec.shapeMask !== "standard_pyramid") {
+    out = { ...out, shapeTag: spec.shapeMask };
+  }
+  if (wave1.sideStackCount && wave1.sideStacks) {
+    out = { ...out, sideStackCount: wave1.sideStackCount, sideStacks: wave1.sideStacks };
+  }
   if (extraWaves.length > 0) out = { ...out, extraWaves };
   return out;
 }
@@ -619,5 +764,5 @@ export function buildConstructiveLevel(spec: ConstructiveSpec): AsciiLevelConfig
     legend: wave1.legend,
     difficultyBand: { minBotWinRate: 0.01, maxBotWinRate: 1.0 },
   };
-  return attachOptionalLevelTags(base, spec, extraWaves);
+  return attachOptionalLevelTags(base, spec, wave1, extraWaves);
 }

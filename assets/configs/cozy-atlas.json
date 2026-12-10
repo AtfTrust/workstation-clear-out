@@ -1,0 +1,292 @@
+{
+  "version": 4,
+  "backgroundShop2x": {
+    "file": "bg_office_shop_2x.jpg",
+    "width": 1512,
+    "height": 2688
+  },
+  "sheets": {
+    "tiles": {
+      "file": "cozy_tiles_atlas.png",
+      "width": 1065,
+      "height": 1413
+    },
+    "ui": {
+      "file": "cozy_ui_atlas.png",
+      "width": 1064,
+      "height": 1468
+    }
+  },
+  "frames": {
+    "cloud_milktea": {
+      "atlas": "tiles",
+      "x": 4,
+      "y": 4,
+      "w": 203,
+      "h": 354,
+      "kind": "sticker",
+      "probes": [[98, 196]]
+    },
+    "gulu_water": {
+      "atlas": "tiles",
+      "x": 211,
+      "y": 4,
+      "w": 153,
+      "h": 341,
+      "kind": "sticker",
+      "probes": [[78, 153]]
+    },
+    "napping_duck": {
+      "atlas": "tiles",
+      "x": 368,
+      "y": 4,
+      "w": 343,
+      "h": 318,
+      "kind": "sticker",
+      "probes": [[171, 159], [177, 159]]
+    },
+    "cream_lid": {
+      "atlas": "tiles",
+      "x": 715,
+      "y": 4,
+      "w": 346,
+      "h": 314,
+      "kind": "sticker",
+      "probes": [[173, 157], [179, 157]]
+    },
+    "duck_badge": {
+      "atlas": "tiles",
+      "x": 4,
+      "y": 362,
+      "w": 242,
+      "h": 307,
+      "kind": "sticker",
+      "probes": [[166, 216], [59, 176]]
+    },
+    "crisp_snack": {
+      "atlas": "tiles",
+      "x": 250,
+      "y": 362,
+      "w": 244,
+      "h": 295,
+      "kind": "sticker",
+      "probes": [[120, 170]]
+    },
+    "mint_soda": {
+      "atlas": "tiles",
+      "x": 498,
+      "y": 362,
+      "w": 168,
+      "h": 282,
+      "kind": "sticker",
+      "probes": [[84, 141], [90, 141]]
+    },
+    "star_cake": {
+      "atlas": "tiles",
+      "x": 670,
+      "y": 362,
+      "w": 239,
+      "h": 271,
+      "kind": "sticker",
+      "probes": [[125, 159]]
+    },
+    "pearl_latte": {
+      "atlas": "tiles",
+      "x": 4,
+      "y": 673,
+      "w": 218,
+      "h": 270,
+      "kind": "sticker",
+      "probes": [[109, 135], [115, 135]]
+    },
+    "warm_bento": {
+      "atlas": "tiles",
+      "x": 226,
+      "y": 673,
+      "w": 292,
+      "h": 265,
+      "kind": "sticker",
+      "probes": [[54, 104]]
+    },
+    "lemon_tea": {
+      "atlas": "tiles",
+      "x": 522,
+      "y": 673,
+      "w": 182,
+      "h": 264,
+      "kind": "sticker",
+      "probes": [[91, 132], [97, 132]]
+    },
+    "seaweed_roll": {
+      "atlas": "tiles",
+      "x": 708,
+      "y": 673,
+      "w": 209,
+      "h": 244,
+      "kind": "sticker",
+      "probes": [[104, 122], [110, 122]]
+    },
+    "cream_puff": {
+      "atlas": "tiles",
+      "x": 4,
+      "y": 947,
+      "w": 210,
+      "h": 233,
+      "kind": "sticker",
+      "probes": [[105, 116], [111, 116]]
+    },
+    "milk_pudding": {
+      "atlas": "tiles",
+      "x": 218,
+      "y": 947,
+      "w": 234,
+      "h": 230,
+      "kind": "sticker",
+      "probes": [[117, 115], [123, 115]]
+    },
+    "rice_ball": {
+      "atlas": "tiles",
+      "x": 456,
+      "y": 947,
+      "w": 224,
+      "h": 226,
+      "kind": "sticker",
+      "probes": [[112, 113], [118, 113]]
+    },
+    "cheese_cookie": {
+      "atlas": "tiles",
+      "x": 684,
+      "y": 947,
+      "w": 222,
+      "h": 226,
+      "kind": "sticker",
+      "probes": [[111, 113], [117, 113]]
+    },
+    "honey_waffle": {
+      "atlas": "tiles",
+      "x": 4,
+      "y": 1184,
+      "w": 226,
+      "h": 225,
+      "kind": "sticker",
+      "probes": [[113, 112], [119, 112]]
+    },
+    "sugar_cube": {
+      "atlas": "tiles",
+      "x": 234,
+      "y": 1184,
+      "w": 242,
+      "h": 215,
+      "kind": "sticker",
+      "probes": [[121, 107], [127, 107]]
+    },
+    "curry_box": {
+      "atlas": "tiles",
+      "x": 480,
+      "y": 1184,
+      "w": 250,
+      "h": 210,
+      "kind": "sticker",
+      "probes": [[125, 105], [131, 105]]
+    },
+    "egg_sandwich": {
+      "atlas": "tiles",
+      "x": 734,
+      "y": 1184,
+      "w": 236,
+      "h": 208,
+      "kind": "sticker",
+      "probes": [[118, 104], [124, 104]]
+    },
+    "mascot_peek_duck": {
+      "atlas": "ui",
+      "x": 4,
+      "y": 4,
+      "w": 782,
+      "h": 702,
+      "kind": "sticker",
+      "probes": [[391, 539], [391, 309], [119, 629]]
+    },
+    "facility_cooler": {
+      "atlas": "ui",
+      "x": 790,
+      "y": 4,
+      "w": 270,
+      "h": 406,
+      "kind": "sticker",
+      "probes": [[135, 203], [141, 203]]
+    },
+    "facility_water": {
+      "atlas": "ui",
+      "x": 4,
+      "y": 710,
+      "w": 183,
+      "h": 396,
+      "kind": "sticker",
+      "probes": [[91, 76], [129, 286]]
+    },
+    "facility_bento": {
+      "atlas": "ui",
+      "x": 191,
+      "y": 710,
+      "w": 288,
+      "h": 387,
+      "kind": "sticker",
+      "probes": [[89, 108], [141, 323]]
+    },
+    "facility_snack": {
+      "atlas": "ui",
+      "x": 483,
+      "y": 710,
+      "w": 298,
+      "h": 379,
+      "kind": "sticker",
+      "probes": [[149, 189], [155, 189]]
+    },
+    "unlock_ribbon_milktea": {
+      "atlas": "ui",
+      "x": 785,
+      "y": 710,
+      "w": 217,
+      "h": 377,
+      "kind": "sticker",
+      "probes": [[107, 118], [92, 278]]
+    },
+    "facility_dessert": {
+      "atlas": "ui",
+      "x": 4,
+      "y": 1110,
+      "w": 346,
+      "h": 354,
+      "kind": "sticker",
+      "probes": [[173, 177], [179, 177]]
+    },
+    "facility_teabar": {
+      "atlas": "ui",
+      "x": 354,
+      "y": 1110,
+      "w": 368,
+      "h": 323,
+      "kind": "sticker",
+      "probes": [[268, 220], [148, 215]]
+    },
+    "avatar_duck": {
+      "atlas": "ui",
+      "x": 726,
+      "y": 1110,
+      "w": 160,
+      "h": 160,
+      "kind": "avatar_crop",
+      "probes": [[80, 80], [80, 44]]
+    },
+    "open_chalk": {
+      "atlas": "ui",
+      "x": 890,
+      "y": 1110,
+      "w": 60,
+      "h": 36,
+      "kind": "chalk",
+      "probes": [[33, 18], [24, 18]]
+    }
+  }
+}

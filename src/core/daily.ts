@@ -1,4 +1,4 @@
-import type { AsciiLevelConfig } from "../configs/types";
+import type { AsciiLevelConfig, ShapeMaskId } from "../configs/types";
 import { buildConstructiveLevel } from "./constructive-builder";
 import { solveLevel } from "./solver";
 
@@ -7,6 +7,14 @@ export interface DailyDeskBundle {
   readonly config: AsciiLevelConfig;
   readonly optimalSteps: number;
 }
+
+const DAILY_SHAPES: readonly ShapeMaskId[] = [
+  "teacup",
+  "bento_grid",
+  "twin_counters",
+  "courtyard",
+  "duck_face",
+];
 
 export function hashIsoDateSeed(isoDate: string): number {
   let hash = 2166136261;
@@ -19,8 +27,7 @@ export function hashIsoDateSeed(isoDate: string): number {
 
 export function generateDailyDesk(isoDate: string): DailyDeskBundle {
   const baseSeed = hashIsoDateSeed(isoDate);
-  const shapes = ["keyboard", "twin_towers", "courtyard", "cat_face"] as const;
-  const shape = shapes[baseSeed % shapes.length] ?? "keyboard";
+  const shape = DAILY_SHAPES[baseSeed % DAILY_SHAPES.length] ?? "teacup";
 
   for (let attempt = 0; attempt < 24; attempt += 1) {
     const candidate = buildConstructiveLevel({
@@ -28,19 +35,18 @@ export function generateDailyDesk(isoDate: string): DailyDeskBundle {
       index: -1,
       chapter: 0,
       stageNumber: 0,
-      title: "每日悬赏",
+      title: "每日特调",
       adProtected: false,
-      parTimeSec: 155,
       shapeMask: shape,
       cols: 6,
-      rows: 6,
+      rows: 5,
       layerCount: 4,
       triplets: 24,
-      typeCount: 14,
+      sideStackCount: 4,
+      typeCount: 12,
       obstacles: ["Z3"],
       stickyCount: 5,
       folderCount: 2,
-      urgentCount: 2,
       interleaveWidth: 4,
       chainDepthBias: 0.88,
       seed: (baseSeed + attempt * 7919) >>> 0,
@@ -55,9 +61,8 @@ export function generateDailyDesk(isoDate: string): DailyDeskBundle {
     index: -1,
     chapter: 0,
     stageNumber: 0,
-    title: "每日悬赏",
+    title: "每日特调",
     adProtected: false,
-    parTimeSec: 120,
     cols: 4,
     rows: 4,
     layers: [
@@ -65,10 +70,10 @@ export function generateDailyDesk(isoDate: string): DailyDeskBundle {
       ["A B C", "D A B", "C D ."],
     ],
     legend: {
-      A: "coffee_cup",
-      B: "urgent_contract",
-      C: "red_stamp",
-      D: "boba_tea",
+      A: "cloud_milktea",
+      B: "warm_bento",
+      C: "gulu_water",
+      D: "star_cake",
     },
     difficultyBand: { minBotWinRate: 0.1, maxBotWinRate: 0.9 },
   };
