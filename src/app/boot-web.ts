@@ -10,13 +10,27 @@ import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
 import { GameApp } from "./game-app";
 
+interface PreventableEventLike {
+  preventDefault?(): void;
+}
+
+interface FontSetLike {
+  load?(fontSpec: string, sampleText?: string): Promise<unknown>;
+}
+
+interface SelectionLike {
+  removeAllRanges?(): void;
+}
+
 interface DomGlobalLike {
   readonly document?: {
     getElementById(id: string): HTMLElement | null;
     readonly hidden?: boolean;
-    addEventListener(type: string, cb: (ev: unknown) => void, opts?: unknown): void;
+    readonly fonts?: FontSetLike;
+    addEventListener(type: string, cb: (ev: PreventableEventLike) => void, opts?: unknown): void;
   };
   readonly Image?: new () => ImageLike;
+  getSelection?(): SelectionLike | null;
   addEventListener?(type: string, cb: () => void, opts?: unknown): void;
   requestAnimationFrame?(cb: () => void): number;
   __WCO_APP__?: GameApp;
@@ -29,6 +43,75 @@ function attachGlobalAudioUnlock(g: DomGlobalLike, platform: WebPlatformAdapter)
   for (const evt of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) {
     g.document?.addEventListener(evt, unlock, { capture: true, passive: true });
   }
+}
+
+function preloadGameWebFonts(g: DomGlobalLike): void {
+  const fonts = g.document?.fonts;
+  if (!fonts?.load) return;
+  void fonts.load('900 26px "ZCOOL KuaiLe"', "工位清个空开始闯关选关每日挑战游戏设置继续连击三消");
+  void fonts.load('800 18px "M PLUS Rounded 1c"', "第1234567890关已通摆件撤回洗牌提示重来回桌面");
+}
+
+function installLongPressSelectionGuards(
+  g: DomGlobalLike,
+  canvas: HTMLCanvasElement,
+  platform: WebPlatformAdapter,
+): void {
+  const clearSelection = (): void => {
+    g.getSelection?.()?.removeAllRanges?.();
+  };
+  const blockDefault = (ev: PreventableEventLike): void => {
+    ev.preventDefault?.();
+    clearSelection();
+  };
+
+  for (const evt of ["contextmenu", "selectstart", "dragstart", "copy"]) {
+    g.document?.addEventListener(evt, blockDefault, { capture: true, passive: false });
+  }
+  g.document?.addEventListener("selectionchange", clearSelection, { passive: true });
+
+  canvas.addEventListener(
+    "touchstart",
+    (e: TouchEvent) => {
+      platform.unlockAudio();
+      clearSelection();
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  canvas.addEventListener(
+    "touchmove",
+    (e: TouchEvent) => {
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+}
+
+function bindCanvasPointerEvents(
+  g: DomGlobalLike,
+  canvas: HTMLCanvasElement,
+  platform: WebPlatformAdapter,
+  app: GameApp,
+): void {
+  canvas.addEventListener("pointerdown", (e: PointerEvent) => {
+    platform.unlockAudio();
+    g.getSelection?.()?.removeAllRanges?.();
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerDown(e.clientX - rect.left, e.clientY - rect.top, Date.now());
+  });
+  canvas.addEventListener("pointermove", (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
+  });
+  canvas.addEventListener("pointerup", (e: PointerEvent) => {
+    platform.unlockAudio();
+    const rect = canvas.getBoundingClientRect();
+    app.handlePointerUp(e.clientX - rect.left, e.clientY - rect.top, Date.now());
+  });
+  canvas.addEventListener("pointercancel", () => {
+    app.handlePointerCancel();
+  });
 }
 
 function bootWebPreview(): void {
@@ -44,6 +127,8 @@ function bootWebPreview(): void {
 
   const platform = new WebPlatformAdapter();
   attachGlobalAudioUnlock(g, platform);
+  preloadGameWebFonts(g);
+  installLongPressSelectionGuards(g, canvas, platform);
 
   const ImageCtor = g.Image;
   const art = loadArtRegistry(() => new ImageCtor(), "./images");
@@ -70,24 +155,7 @@ function bootWebPreview(): void {
   };
   syncViewport();
   g.addEventListener?.("resize", syncViewport);
-
-  canvas.addEventListener("pointerdown", (e: PointerEvent) => {
-    platform.unlockAudio();
-    const rect = canvas.getBoundingClientRect();
-    app.handlePointerDown(e.clientX - rect.left, e.clientY - rect.top, Date.now());
-  });
-  canvas.addEventListener("pointermove", (e: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    app.handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
-  });
-  canvas.addEventListener("pointerup", (e: PointerEvent) => {
-    platform.unlockAudio();
-    const rect = canvas.getBoundingClientRect();
-    app.handlePointerUp(e.clientX - rect.left, e.clientY - rect.top, Date.now());
-  });
-  canvas.addEventListener("pointercancel", () => {
-    app.handlePointerCancel();
-  });
+  bindCanvasPointerEvents(g, canvas, platform, app);
 
   let backgroundPaused = false;
   g.document.addEventListener("visibilitychange", () => {

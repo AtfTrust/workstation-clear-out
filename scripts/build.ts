@@ -91,32 +91,30 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
     :root {
       color-scheme: light;
     }
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
+      -webkit-touch-callout: none !important;
+      -webkit-user-select: none !important;
+      user-select: none !important;
+      -webkit-user-drag: none;
     }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       background: #3B281E;
       line-height: 1.5;
       font-family: "M PLUS Rounded 1c", "ZCOOL KuaiLe", "Hiragino Maru Gothic ProN", "Yuanti SC", "YouYuan", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
     }
-    .font-preload {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      opacity: 0;
-      pointer-events: none;
-    }
     #stage-shell {
       width: 100%;
       height: 100%;
+      touch-action: none;
       content-visibility: auto;
       contain-intrinsic-size: auto none auto 844px;
     }
@@ -126,11 +124,9 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
     }
   </style>
 </head>
-<body>
-  <span class="font-preload" aria-hidden="true" style="font-family: 'ZCOOL KuaiLe', sans-serif;">工位清个空开始闯关选关每日挑战本关清空百关选关地图连击三消</span>
-  <span class="font-preload" aria-hidden="true" style="font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800;">第1234567890关已通摆件撤回洗牌提示</span>
-  <main id="stage-shell" aria-label="工位清个空游戏画布">
-    <canvas id="game-canvas" role="application" aria-label="工位清个空：点击亮起的小物凑齐三个同款消除"></canvas>
+<body oncontextmenu="return false;" onselectstart="return false;">
+  <main id="stage-shell">
+    <canvas id="game-canvas" draggable="false"></canvas>
   </main>
   <script src="./app.js?v=${bundleHash}" defer></script>
 </body>
