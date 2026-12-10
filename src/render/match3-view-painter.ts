@@ -1,16 +1,17 @@
 import { COZY_TOKENS } from "../configs/theme-tokens";
-import type {
-  CozyAtlasManifest,
-  CozySpriteId,
-  DeskItem,
-  DeskObstacle,
-  DeskState,
-  FontMetricsTable,
-  ItemId,
-  LayoutRect,
-  PropInventory,
-  PropKind,
-  TrayFlightState,
+import {
+  type CozyAtlasManifest,
+  type CozySpriteId,
+  type DeskItem,
+  type DeskObstacle,
+  type DeskState,
+  type FontMetricsTable,
+  type ItemId,
+  type LayoutRect,
+  PROP_PRICES,
+  type PropInventory,
+  type PropKind,
+  type TrayFlightState,
 } from "../configs/types";
 import type { CozyLayoutRects, Match3ToolLayout, Match3ViewLayout } from "../core/cozy-layout";
 import { type CozyArtRegistry, drawCozySprite } from "./assets";
@@ -227,7 +228,7 @@ function drawMatch3TopBar(
   drawCozyStrokeText(
     ctx,
     topBar.levelTextRect.left + topBar.levelTextRect.width / 2,
-    topBar.levelTextRect.top + topBar.levelTextRect.height / 2 - 1,
+    topBar.levelTextRect.top + topBar.levelTextRect.height / 2 - 1.5,
     {
       text: topBar.levelLabel,
       fontSize: topBar.levelTextBox.fontSize,
@@ -521,24 +522,35 @@ function resolveFieldItemRect(
   };
 }
 
+function resolveObstacleRect(
+  obs: DeskObstacle,
+  layout: CozyLayoutRects,
+  obstacleMap: ReadonlyMap<string, LayoutRect>,
+): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  const pre = obstacleMap.get(obs.id);
+  if (pre) {
+    return { x: pre.left, y: pre.top, w: pre.width, h: pre.height };
+  }
+  return {
+    x: layout.stageRect.left + obs.x * layout.uScale,
+    y: layout.stageRect.top + obs.y * layout.vScale,
+    w: layout.match3.tileWidth,
+    h: layout.match3.tileHeight,
+  };
+}
+
 function drawDeskObstacleCard(
   ctx: CanvasRenderingContext2D,
   art: CozyArtRegistry,
   obs: DeskObstacle,
   layout: CozyLayoutRects,
+  obstacleMap: ReadonlyMap<string, LayoutRect>,
   manifest?: CozyAtlasManifest | null,
   fontMetrics?: FontMetricsTable | null,
 ): void {
   if (obs.kind === "napping_duck" && obs.remainingZzz <= 0) return;
 
-  const mt = COZY_TOKENS.layout390x844.match3;
-  const w = layout.match3.tileWidth;
-  const h = layout.match3.tileHeight;
-  const refX = mt.board.centerX + (obs.hx - 2.5) * mt.board.halfGridX - 24;
-  const refY = mt.board.top + obs.hy * mt.board.halfGridY - obs.layer * mt.board.layerLiftPx;
-  const x = layout.stageRect.left + refX * layout.uScale;
-  const y = layout.stageRect.top + refY * layout.vScale;
-
+  const { x, y, w, h } = resolveObstacleRect(obs, layout, obstacleMap);
   if (obs.kind === "napping_duck") {
     drawCozyTileCard(
       ctx,
@@ -620,6 +632,33 @@ function resolveShuffleFlipScaleX(opts: Match3ViewRenderOptions): number {
   return sampleShuffleFlip(opts.shuffleElapsedMs, opts.reducedMotion === true).scaleX;
 }
 
+type PlayfieldRenderable =
+  | {
+      readonly kind: "item";
+      readonly zIndex: number;
+      readonly layer: number;
+      readonly item: DeskItem;
+    }
+  | {
+      readonly kind: "obstacle";
+      readonly zIndex: number;
+      readonly layer: number;
+      readonly obs: DeskObstacle;
+    };
+
+function buildInterleavedPlayfieldList(desk: DeskState): readonly PlayfieldRenderable[] {
+  const list: PlayfieldRenderable[] = [];
+  for (const item of desk.items) {
+    list.push({ kind: "item", zIndex: item.zIndex, layer: item.layer, item });
+  }
+  for (const obs of desk.obstacles) {
+    if (obs.kind === "napping_duck" && obs.remainingZzz <= 0) continue;
+    list.push({ kind: "obstacle", zIndex: obs.zIndex, layer: obs.layer, obs });
+  }
+  list.sort((a, b) => a.zIndex - b.zIndex || a.layer - b.layer);
+  return list;
+}
+
 function drawPlayfieldTiles(
   ctx: CanvasRenderingContext2D,
   art: CozyArtRegistry,
@@ -632,17 +671,22 @@ function drawPlayfieldTiles(
   for (const bt of layout.match3.boardTiles) {
     boardMap.set(bt.id, bt.rect);
   }
+  const obstacleMap = new Map<string, LayoutRect>();
+  for (const bo of layout.match3.boardObstacles) {
+    obstacleMap.set(bo.id, bo.rect);
+  }
 
   const flipScaleX = resolveShuffleFlipScaleX(opts);
-  const sorted = [...opts.desk.items].sort((a, b) => a.zIndex - b.zIndex || a.layer - b.layer);
+  const renderables = buildInterleavedPlayfieldList(opts.desk);
   const manifest = opts.manifest ?? art.manifest;
   const fontMetrics = opts.fontMetrics ?? null;
 
-  for (const obs of opts.desk.obstacles) {
-    drawDeskObstacleCard(ctx, art, obs, layout, manifest, fontMetrics);
-  }
-
-  for (const item of sorted) {
+  for (const entry of renderables) {
+    if (entry.kind === "obstacle") {
+      drawDeskObstacleCard(ctx, art, entry.obs, layout, obstacleMap, manifest, fontMetrics);
+      continue;
+    }
+    const item = entry.item;
     const pos = resolveFieldItemRect(item, layout, boardMap);
     const locked = lockedSet.has(item.id);
     const params = buildFieldTileVisualParams(item, pos, locked, flipScaleX, opts);
@@ -824,30 +868,59 @@ const TOOL_HIT_MAP: Readonly<Record<Match3ToolLayout["id"], string>> = {
 function drawToolBadgePill(
   ctx: CanvasRenderingContext2D,
   btnRect: LayoutRect,
+  toolId: Match3ToolLayout["id"],
   count: number,
   fontMetrics?: FontMetricsTable | null,
 ): void {
-  const text = count > 0 ? String(count) : "+";
-  const w = 22;
-  const h = 18;
+  if (count > 0) {
+    const w = 22;
+    const h = 18;
+    const x = btnRect.right - w + 4;
+    const y = btnRect.top - 6;
+    drawJellyButton(ctx, {
+      x,
+      y,
+      w,
+      h,
+      radius: 9,
+      variant: "sky",
+      borderWidth: 2,
+      lipHeight: 2,
+      highlightTier: "none",
+      dropShadowY: 1,
+    });
+    drawCozyStrokeText(ctx, x + w / 2, y + h / 2 - 0.5, {
+      text: String(count),
+      fontSize: 11,
+      strokeWidth: 3.5,
+      dropShadowOffsetY: 1,
+      ...(fontMetrics ? { fontMetrics } : {}),
+    });
+    return;
+  }
+
+  const priceText = String(PROP_PRICES[toolId]);
+  const w = 46;
+  const h = 19;
   const x = btnRect.right - w + 4;
-  const y = btnRect.top - 6;
+  const y = btnRect.top - 7;
   drawJellyButton(ctx, {
     x,
     y,
     w,
     h,
-    radius: 9,
-    variant: count > 0 ? "sky" : "honey",
+    radius: 9.5,
+    variant: "honey",
     borderWidth: 2,
     lipHeight: 2,
     highlightTier: "none",
     dropShadowY: 1,
   });
-  drawCozyStrokeText(ctx, x + w / 2, y + h / 2 - 0.5, {
-    text,
-    fontSize: 11,
-    strokeWidth: 3.5,
+  drawCozyIcon(ctx, "coin_mini", x + 4, y + 3.5, 12);
+  drawCozyStrokeText(ctx, x + 28, y + h / 2 - 0.5, {
+    text: priceText,
+    fontSize: 10.5,
+    strokeWidth: 3.4,
     dropShadowOffsetY: 1,
     ...(fontMetrics ? { fontMetrics } : {}),
   });
@@ -918,7 +991,7 @@ function drawOneToolButton(
   ctx.restore();
 
   if (opts.showToolBadges && opts.inventory) {
-    drawToolBadgePill(ctx, b, opts.inventory[tool.id], fontMetrics);
+    drawToolBadgePill(ctx, b, tool.id, opts.inventory[tool.id], fontMetrics);
   }
   ctx.restore();
   return hitId;

@@ -2,6 +2,7 @@ import {
   type AsciiLevelConfig,
   type ChapterId,
   type DailyTaskId,
+  type DailyTaskStateRecord,
   type DecorId,
   type FacilitiesCatalog,
   type FacilityConfig,
@@ -24,6 +25,9 @@ export const CHAPTER_TITLES: Readonly<Record<ChapterId, string>> = {
   4: "午后小憩角",
   5: "满堂茶香浓",
 };
+
+export const MAX_IDLE_REVENUE_MINUTES = 180;
+export const MIN_CLAIMABLE_REVENUE_COINS = 15;
 
 export interface CheckInDayRewardSpec {
   readonly day: number;
@@ -106,6 +110,12 @@ export interface TaskClaimOutcome {
   readonly nextSave: SaveV4;
 }
 
+export interface ShopRevenueClaimOutcome {
+  readonly ok: boolean;
+  readonly coinsGranted: number;
+  readonly nextSave: SaveV4;
+}
+
 export interface StageProgressInfo {
   readonly stageNumber: number;
   readonly totalStages: number;
@@ -155,6 +165,146 @@ export function formatCompactCurrency(amount: number): string {
   }
   const millions = Math.round(safe / 100_000) / 10;
   return `${millions}M`;
+}
+
+export function countTotalUpgradedSegments(save: SaveV4): number {
+  let total = 0;
+  for (const prog of Object.values(save.facilities)) {
+    total += Math.max(0, prog.level - 1) * 5 + prog.segmentsLit;
+  }
+  return total;
+}
+
+export function resolveDailyTaskState(save: SaveV4, todayIso: string): DailyTaskStateRecord {
+  const persisted = save.dailyTaskState;
+  if (persisted) {
+    if (persisted.date === todayIso) {
+      return persisted;
+    }
+    return { date: todayIso, stagesCleared: 0, segmentsUpgraded: 0, triosMatched: 0 };
+  }
+
+  const hasPriorClaims = Object.keys(save.taskClaimsByDate).length > 0;
+  if (hasPriorClaims) {
+    return { date: todayIso, stagesCleared: 0, segmentsUpgraded: 0, triosMatched: 0 };
+  }
+
+  return {
+    date: todayIso,
+    stagesCleared: save.completedLevelIds.length > 0 ? 1 : 0,
+    segmentsUpgraded: countTotalUpgradedSegments(save),
+    triosMatched: save.completedLevelIds.length * 10,
+  };
+}
+
+export function recordDailyTaskDelta(
+  save: SaveV4,
+  todayIso: string,
+  delta: {
+    readonly stagesCleared?: number;
+    readonly segmentsUpgraded?: number;
+    readonly triosMatched?: number;
+  },
+): SaveV4 {
+  if (!todayIso) return save;
+  const cur = resolveDailyTaskState(save, todayIso);
+  return {
+    ...save,
+    dailyTaskState: {
+      date: todayIso,
+      stagesCleared: cur.stagesCleared + Math.max(0, delta.stagesCleared ?? 0),
+      segmentsUpgraded: cur.segmentsUpgraded + Math.max(0, delta.segmentsUpgraded ?? 0),
+      triosMatched: cur.triosMatched + Math.max(0, delta.triosMatched ?? 0),
+    },
+  };
+}
+
+export function isDailyCheckInClaimable(save: SaveV4, todayIso: string): boolean {
+  return Boolean(todayIso) && save.lastCheckInDate !== todayIso;
+}
+
+export function isAnyDailyTaskClaimable(save: SaveV4, todayIso: string): boolean {
+  if (!todayIso) return false;
+  const state = resolveDailyTaskState(save, todayIso);
+  const claimedSet = new Set(save.taskClaimsByDate[todayIso] ?? []);
+  const currentByTask: Readonly<Record<DailyTaskId, number>> = {
+    clear_1_stage: state.stagesCleared,
+    upgrade_2_segs: state.segmentsUpgraded,
+    match_30_trios: state.triosMatched,
+  };
+  const ids: readonly DailyTaskId[] = ["clear_1_stage", "upgrade_2_segs", "match_30_trios"];
+  for (const id of ids) {
+    if (!claimedSet.has(id) && currentByTask[id] >= DAILY_TASK_SPECS[id].targetCount) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function computeShopCoinsPerMinute(save: SaveV4, catalog?: FacilitiesCatalog): number {
+  let facilityRate = 0;
+  if (catalog) {
+    for (const cfg of catalog.facilities) {
+      const prog = save.facilities[cfg.id];
+      facilityRate += Math.max(0, prog.level - 1) * 3 + prog.segmentsLit * 0.5;
+    }
+  } else {
+    facilityRate = Math.max(0, save.shopLevel - 1) * 3;
+  }
+  const menuRate = Math.max(0, save.unlockedItems.length - 6) * 1.5;
+  const decorRate = save.equippedDecorIds.length * 1.5;
+  return Math.max(6, Math.round(6 + facilityRate + menuRate + decorRate));
+}
+
+export function ensureShopRevenueAnchor(save: SaveV4, nowMs: number): SaveV4 {
+  if (!Number.isFinite(nowMs) || nowMs <= 0) return save;
+  if (save.lastRevenueClaimMs !== undefined && save.lastRevenueClaimMs > 0) {
+    return save;
+  }
+  return {
+    ...save,
+    lastRevenueClaimMs: Math.trunc(nowMs),
+    pendingShopCoins: save.pendingShopCoins ?? 0,
+  };
+}
+
+export function computePendingShopRevenue(
+  save: SaveV4,
+  nowMs: number,
+  catalog?: FacilitiesCatalog,
+): number {
+  const rate = computeShopCoinsPerMinute(save, catalog);
+  const capCoins = rate * MAX_IDLE_REVENUE_MINUTES;
+  const stored = Math.max(0, save.pendingShopCoins ?? 0);
+  const anchor = save.lastRevenueClaimMs;
+  if (anchor === undefined || anchor <= 0 || !Number.isFinite(nowMs) || nowMs <= anchor) {
+    return Math.min(capCoins, stored);
+  }
+  const elapsedMinutes = Math.min(MAX_IDLE_REVENUE_MINUTES, (nowMs - anchor) / 60_000);
+  const accrued = Math.floor(elapsedMinutes * rate);
+  return Math.min(capCoins, stored + accrued);
+}
+
+export function claimShopPassiveRevenue(
+  save: SaveV4,
+  nowMs: number,
+  catalog?: FacilitiesCatalog,
+): ShopRevenueClaimOutcome {
+  const pending = computePendingShopRevenue(save, nowMs, catalog);
+  if (pending < MIN_CLAIMABLE_REVENUE_COINS) {
+    return { ok: false, coinsGranted: 0, nextSave: save };
+  }
+  const safeNow = Number.isFinite(nowMs) && nowMs > 0 ? Math.trunc(nowMs) : Date.now();
+  return {
+    ok: true,
+    coinsGranted: pending,
+    nextSave: {
+      ...save,
+      coins: save.coins + pending,
+      lastRevenueClaimMs: safeNow,
+      pendingShopCoins: 0,
+    },
+  };
 }
 
 export function isFacilityMaxed(cfg: FacilityConfig, progress: FacilityProgress): boolean {
@@ -373,6 +523,7 @@ export function claimDailyTask(
       ...save,
       coins: save.coins + spec.coins,
       sugarGems: save.sugarGems + spec.sugarGems,
+      dailyTaskState: resolveDailyTaskState(save, todayIso),
       taskClaimsByDate: {
         ...save.taskClaimsByDate,
         [todayIso]: [...claimedToday, taskId],

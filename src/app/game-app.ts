@@ -23,7 +23,14 @@ import {
 } from "../core/cozy-layout";
 import { generateDailyDesk } from "../core/daily";
 import { type SessionState, isSessionBusy, replayActionLog } from "../core/session-reducer";
-import { formatCompactCurrency } from "../core/teashop-meta";
+import {
+  claimShopPassiveRevenue,
+  computePendingShopRevenue,
+  ensureShopRevenueAnchor,
+  formatCompactCurrency,
+  isAnyDailyTaskClaimable,
+  isDailyCheckInClaimable,
+} from "../core/teashop-meta";
 import { DANGER_SLOT_THRESHOLD } from "../core/tray/tray-machine";
 import type { PlatformAdapter } from "../infra/interfaces/platform-adapter";
 import type { CozyArtRegistry } from "../render/assets";
@@ -94,6 +101,7 @@ function buildFallbackLevel(): AsciiLevelConfig {
 
 function extractBoardInputsFromSession(session: SessionState): {
   readonly boardTiles: readonly CozyBoardTileInput[];
+  readonly boardObstacles: readonly CozyBoardTileInput[];
   readonly leftStackCount: number;
   readonly rightStackCount: number;
   readonly holdCount: number;
@@ -113,7 +121,14 @@ function extractBoardInputsFromSession(session: SessionState): {
       holdCount += 1;
     }
   }
-  return { boardTiles, leftStackCount, rightStackCount, holdCount };
+
+  const boardObstacles: CozyBoardTileInput[] = session.desk.obstacles.map((obs) => ({
+    id: obs.id,
+    x: obs.x,
+    y: obs.y,
+  }));
+
+  return { boardTiles, boardObstacles, leftStackCount, rightStackCount, holdCount };
 }
 
 export class GameApp {
@@ -256,6 +271,7 @@ export class GameApp {
       stageNumber: stageNum,
       levelLabel: isDaily ? this.copy.dailySpecial : `第${stageNum}关`,
       boardTiles: field.boardTiles,
+      boardObstacles: field.boardObstacles,
       leftStackCount: field.leftStackCount,
       rightStackCount: field.rightStackCount,
       holdCount: field.holdCount,
@@ -279,6 +295,14 @@ export class GameApp {
   private persistSave(nextSave: SaveV4): void {
     this.save = nextSave;
     this.platform.writeSave(this.save);
+  }
+
+  private ensureRevenueClockStarted(nowMs: number): void {
+    if (nowMs <= 0) return;
+    const anchored = ensureShopRevenueAnchor(this.save, nowMs);
+    if (anchored !== this.save) {
+      this.persistSave(anchored);
+    }
   }
 
   private syncActiveSessionToSave(): void {
@@ -353,6 +377,7 @@ export class GameApp {
     const deltaMs =
       this.lastTickMs === null ? 0 : Math.max(0, Math.min(250, nowMs - this.lastTickMs));
     this.lastTickMs = nowMs;
+    this.ensureRevenueClockStarted(nowMs);
 
     const ducked = !this.overlays.isEmpty();
     this.platform.pumpBgm(ducked, this.resolveCurrentBgmMood());
@@ -363,7 +388,12 @@ export class GameApp {
     this.playCues(effects.cues);
 
     if (effects.triosClearedDelta > 0) {
-      this.shop.recordTriosMatched(this.todayIsoProvider(), effects.triosClearedDelta);
+      const nextWithTrios = this.shop.recordTriosMatched(
+        this.save,
+        this.todayIsoProvider(),
+        effects.triosClearedDelta,
+      );
+      this.persistSave(nextWithTrios);
     }
 
     if (effects.boxFullTriggered && !this.overlays.has("BOX_FULL")) {
@@ -393,9 +423,9 @@ export class GameApp {
     if (!settlement) return;
 
     const today = this.todayIsoProvider();
-    this.shop.recordStageCleared(today);
+    const saveAfterTask = this.shop.recordStageCleared(settlement.nextSave, today);
     const updatedSave: SaveV4 = {
-      ...settlement.nextSave,
+      ...saveAfterTask,
       cumulativeActiveMs: this.save.cumulativeActiveMs + this.play.getSession().elapsedMs,
     };
     this.persistSave(updatedSave);
@@ -409,6 +439,21 @@ export class GameApp {
       stars: settlement.starsEarned,
       maxSlots: telemetry.maxSlotOccupancy,
     });
+  }
+
+  private buildLiveShopBadges(nowMs: number): {
+    readonly equippedDecorIds: readonly DecorId[];
+    readonly pendingRevenueCoins: number;
+    readonly checkInBadgeDot: boolean;
+    readonly taskBadgeDot: boolean;
+  } {
+    const today = this.todayIsoProvider();
+    return {
+      equippedDecorIds: this.save.equippedDecorIds,
+      pendingRevenueCoins: computePendingShopRevenue(this.save, nowMs, this.catalog),
+      checkInBadgeDot: isDailyCheckInClaimable(this.save, today),
+      taskBadgeDot: isAnyDailyTaskClaimable(this.save, today),
+    };
   }
 
   private drawUnderlyingSceneBackdrop(
@@ -442,6 +487,7 @@ export class GameApp {
         reducedMotion,
         renderShopBackdrop: true,
         renderMockCapsule: false,
+        equippedDecorIds: this.save.equippedDecorIds,
         cardMetaById: drawerVm.cardMetaById,
         manifest: this.manifest,
         fontMetrics: this.fontMetrics,
@@ -449,12 +495,14 @@ export class GameApp {
       return;
     }
 
+    const liveBadges = this.buildLiveShopBadges(nowMs);
     drawShopView(ctx, this.art, this.cozyLayout, ignoredHits, {
       activeView: topOverlay === "UNLOCK_MODAL" ? "unlock" : "shop",
       nowMs,
       reducedMotion,
       interactive: false,
       renderMockCapsule: false,
+      ...liveBadges,
       manifest: this.manifest,
       fontMetrics: this.fontMetrics,
     });
@@ -477,6 +525,7 @@ export class GameApp {
         reducedMotion,
         renderShopBackdrop: true,
         renderMockCapsule: this.renderMockCapsule,
+        equippedDecorIds: this.save.equippedDecorIds,
         cardMetaById: drawerVm.cardMetaById,
         manifest: this.manifest,
         fontMetrics: this.fontMetrics,
@@ -494,6 +543,7 @@ export class GameApp {
         pressedId: this.pressedHitId,
         renderShopBackdrop: false,
         renderMockCapsule: this.renderMockCapsule,
+        equippedDecorIds: this.save.equippedDecorIds,
         manifest: this.manifest,
         fontMetrics: this.fontMetrics,
       });
@@ -614,6 +664,7 @@ export class GameApp {
   }
 
   public render(ctx: CanvasRenderingContext2D, nowMs: number): void {
+    this.ensureRevenueClockStarted(nowMs);
     this.cozyLayout = this.computeCurrentLayout();
     const reducedMotion = this.platform.prefersReducedMotion();
     const hits: HitRegion[] = [];
@@ -642,6 +693,7 @@ export class GameApp {
       return;
     }
 
+    const liveBadges = this.buildLiveShopBadges(nowMs);
     drawShopView(ctx, this.art, this.cozyLayout, hits, {
       activeView: "shop",
       nowMs,
@@ -649,6 +701,7 @@ export class GameApp {
       pressedId: this.pressedHitId,
       interactive: true,
       renderMockCapsule: this.renderMockCapsule,
+      ...liveBadges,
       manifest: this.manifest,
       fontMetrics: this.fontMetrics,
     });
@@ -736,10 +789,21 @@ export class GameApp {
       this.handleMatch3Hit(hitId, nowMs);
       return;
     }
-    this.handleShopHit(hitId);
+    this.handleShopHit(hitId, nowMs);
   }
 
-  private handleShopHit(hitId: string): void {
+  private handleShopHit(hitId: string, nowMs: number): void {
+    if (hitId === "SHOP_CLAIM_REVENUE") {
+      const claim = claimShopPassiveRevenue(this.save, nowMs, this.catalog);
+      if (claim.ok) {
+        this.persistSave(claim.nextSave);
+        this.platform.playCue("coin_chime");
+        return;
+      }
+      this.platform.playCue("blocked_wood");
+      return;
+    }
+
     if (hitId.startsWith("SHELF_TAG_")) {
       const facId = hitId.slice("SHELF_TAG_".length) as FacilityId;
       const cfg = this.catalog.facilities.find((f) => f.id === facId);
@@ -978,8 +1042,13 @@ export class GameApp {
       this.platform.playCue("tap_float");
       return;
     }
+    if (hitId === "SHELF_PAGE_PREV") {
+      this.shop.stepShelfCatalogPage(this.catalog, -1);
+      this.platform.playCue("tap_float");
+      return;
+    }
     if (hitId === "SHELF_PAGE_NEXT") {
-      this.shop.advanceShelfCatalogPage(this.catalog);
+      this.shop.stepShelfCatalogPage(this.catalog, 1);
       this.platform.playCue("tap_float");
     }
   }

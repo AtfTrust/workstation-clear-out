@@ -69,12 +69,34 @@ function parseObstacleToken(
   hx: number,
   hy: number,
   layer: number,
+  origin: BoardCoordOrigin,
 ): DeskObstacle | null {
+  const pos = computeBoardTilePosition(origin, hx, hy, layer, 0.5);
   if (token === "#") {
-    return { id: `obs_${layer}_${hx}_${hy}`, kind: "tray_rack", hx, hy, layer, remainingZzz: 0 };
+    return {
+      id: `obs_${layer}_${hx}_${hy}`,
+      kind: "tray_rack",
+      hx,
+      hy,
+      layer,
+      remainingZzz: 0,
+      x: pos.x,
+      y: pos.y,
+      zIndex: pos.zIndex,
+    };
   }
   if (token === "@") {
-    return { id: `obs_${layer}_${hx}_${hy}`, kind: "coaster", hx, hy, layer, remainingZzz: 0 };
+    return {
+      id: `obs_${layer}_${hx}_${hy}`,
+      kind: "coaster",
+      hx,
+      hy,
+      layer,
+      remainingZzz: 0,
+      x: pos.x,
+      y: pos.y,
+      zIndex: pos.zIndex,
+    };
   }
   if (token.startsWith("Z") && token.length === 2) {
     const zzz = Number.parseInt(token.slice(1), 10);
@@ -86,6 +108,9 @@ function parseObstacleToken(
         hy,
         layer,
         remainingZzz: zzz,
+        x: pos.x,
+        y: pos.y,
+        zIndex: pos.zIndex,
       };
     }
   }
@@ -204,7 +229,7 @@ function parseLayerRow(
     const token = tokens[col] ?? ".";
     if (token === ".") continue;
     const hx = col * 2 + oddOffset;
-    const obs = parseObstacleToken(token, hx, hy, layer);
+    const obs = parseObstacleToken(token, hx, hy, layer, origin);
     if (obs) {
       obstacles.push(obs);
     } else if (token.includes("+")) {

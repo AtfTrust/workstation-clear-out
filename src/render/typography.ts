@@ -1,9 +1,15 @@
 import { COZY_TOKENS } from "../configs/theme-tokens";
 
 let runtimeLoadedFontFamily: string | null = null;
+let runtimeFontGeneration = 0;
 
 export function setRuntimeFontFamily(family: string | null): void {
   runtimeLoadedFontFamily = family && family.trim().length > 0 ? family.trim() : null;
+  runtimeFontGeneration += 1;
+}
+
+export function getRuntimeFontGeneration(): number {
+  return runtimeFontGeneration;
 }
 
 const BASE_COZY_ROUNDED_STACK =

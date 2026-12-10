@@ -7,7 +7,7 @@ import {
   type FacilitiesCatalog,
 } from "../src/configs/types";
 import { buildConstructiveLevel } from "../src/core/constructive-builder";
-import { generateDailyDesk } from "../src/core/daily";
+import { buildFallbackDailyConfig, generateDailyDesk, hashIsoDateSeed } from "../src/core/daily";
 import { countAllWaveItems, parseAsciiLevel } from "../src/core/level-parser";
 import { SeededPRNG } from "../src/core/prng/seeded-prng";
 import {
@@ -43,13 +43,21 @@ import {
   applyStageVictoryToSave,
   claimDailyCheckIn,
   claimDailyTask,
+  claimShopPassiveRevenue,
+  computePendingShopRevenue,
+  computeShopCoinsPerMinute,
   computeTeashopStars,
   consumePropFromSave,
+  ensureShopRevenueAnchor,
   formatCompactCurrency,
   getFacilityUpgradeCost,
   getStageProgressForIndex,
   grantPropToSave,
+  isAnyDailyTaskClaimable,
+  isDailyCheckInClaimable,
   purchasePropWithCurrency,
+  recordDailyTaskDelta,
+  resolveDailyTaskState,
   unlockOrToggleDecor,
   upgradeFacilitySegment,
 } from "../src/core/teashop-meta";
@@ -805,5 +813,80 @@ describe("Gate 9 · v4.0 Cloud Duck Teashop Core Engine, Concurrency Locks & Met
         sideStacks: { left: ["A"], right: ["A", "A"] },
       }),
     ).toThrow();
+  });
+
+  it("verifies v4.0.1 obstacle zIndex/coords, daily task Day-2 reset, passive revenue, PRNG, and daily desk", () => {
+    // 1. SeededPRNG remaining methods
+    const prng = new SeededPRNG(0);
+    expect(prng.getState()).toBe(0x6d2b79f5);
+    expect(prng.nextInt(5, 5)).toBe(5);
+    expect(() => prng.pick([])).toThrow();
+    expect(prng.pick(["milktea"])).toBe("milktea");
+    expect(prng.fork(7).getState()).toBeGreaterThan(0);
+
+    // 2. Daily desk determinism & solvability across dates
+    expect(hashIsoDateSeed("2026-12-10")).toBe(hashIsoDateSeed("2026-12-10"));
+    const d1 = generateDailyDesk("2026-12-11");
+    expect(d1.optimalSteps).toBe(72);
+    expect(solveLevel(d1.config).solvable).toBe(true);
+    expect(solveLevel(buildFallbackDailyConfig("2026-12-11")).solvable).toBe(true);
+
+    // 3. Obstacle coordinates & layer-accurate zIndex above lower board layers
+    const obsLevel: AsciiLevelConfig = {
+      id: "test-obs-z",
+      index: 48,
+      chapter: 4,
+      stageNumber: 49,
+      title: "小鸭打个盹",
+      adProtected: false,
+      cols: 4,
+      rows: 4,
+      layers: [
+        ["A A A .", "B B B .", ". . . .", ". . . ."],
+        [". # .", ". @ .", ". . ."],
+        [". . . .", ". . . .", ". . . .", ". . . ."],
+        [". Z2 .", ". . .", ". . ."],
+      ],
+      legend: { A: "cloud_milktea", B: "warm_bento" },
+      difficultyBand: { minBotWinRate: 0.2, maxBotWinRate: 0.9 },
+    };
+    const obsDesk = parseAsciiLevel(obsLevel);
+    const duck = obsDesk.obstacles.find((o) => o.kind === "napping_duck");
+    const rack = obsDesk.obstacles.find((o) => o.kind === "tray_rack");
+    const coaster = obsDesk.obstacles.find((o) => o.kind === "coaster");
+    expect(duck).toBeDefined();
+    expect(rack).toBeDefined();
+    expect(coaster).toBeDefined();
+    const maxItemZ = Math.max(...obsDesk.items.map((i) => i.zIndex));
+    expect(duck?.zIndex).toBeGreaterThan(maxItemZ);
+    expect(duck?.x).toBe(171);
+
+    // 4. Persisted dailyTaskState across reloads & strict Day-2 reset to 0
+    let s = createDefaultSaveV4();
+    expect(isDailyCheckInClaimable(s, "2026-12-10")).toBe(true);
+    expect(isAnyDailyTaskClaimable(s, "2026-12-10")).toBe(false);
+    s = recordDailyTaskDelta(s, "2026-12-10", { stagesCleared: 1, triosMatched: 24 });
+    expect(isAnyDailyTaskClaimable(s, "2026-12-10")).toBe(true);
+    s = claimDailyTask(s, "clear_1_stage", "2026-12-10").nextSave;
+    const reloaded = resolveDualSlotLoad(wrapSaveEnvelope(s, 1), "").save;
+    expect(resolveDailyTaskState(reloaded, "2026-12-10").triosMatched).toBe(24);
+    expect(resolveDailyTaskState(reloaded, "2026-12-11")).toEqual({
+      date: "2026-12-11",
+      stagesCleared: 0,
+      segmentsUpgraded: 0,
+      triosMatched: 0,
+    });
+
+    // 5. Passive tea-shop counter revenue accrual & claim
+    const anchored = ensureShopRevenueAnchor(reloaded, 100_000);
+    expect(computeShopCoinsPerMinute(anchored, CATALOG)).toBeGreaterThanOrEqual(6);
+    expect(computePendingShopRevenue(anchored, 110_000, CATALOG)).toBeLessThan(15);
+    expect(claimShopPassiveRevenue(anchored, 110_000, CATALOG).ok).toBe(false);
+    const pendingAfter10Min = computePendingShopRevenue(anchored, 100_000 + 10 * 60_000, CATALOG);
+    expect(pendingAfter10Min).toBeGreaterThanOrEqual(60);
+    const claimedRev = claimShopPassiveRevenue(anchored, 100_000 + 10 * 60_000, CATALOG);
+    expect(claimedRev.ok).toBe(true);
+    expect(claimedRev.nextSave.coins).toBe(anchored.coins + pendingAfter10Min);
+    expect(computePendingShopRevenue(claimedRev.nextSave, 100_000 + 10 * 60_000, CATALOG)).toBe(0);
   });
 });

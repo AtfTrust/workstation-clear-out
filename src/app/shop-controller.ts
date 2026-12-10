@@ -23,9 +23,12 @@ import {
   formatCompactCurrency,
   getFacilityUpgradeCost,
   isFacilityMaxed,
+  recordDailyTaskDelta,
+  resolveDailyTaskState,
   unlockOrToggleDecor,
   upgradeFacilitySegment,
 } from "../core/teashop-meta";
+import type { CozyIconId } from "../render/jelly-components";
 import type { DailyTaskProgressSnapshot } from "../render/overlay-painter";
 import type { UpgradeCardRenderMeta } from "../render/upgrade-drawer-painter";
 
@@ -34,13 +37,12 @@ export interface UpgradeDrawerViewModel {
   readonly cardMetaById: Readonly<Record<string, UpgradeCardRenderMeta>>;
 }
 
-function countTotalUpgradedSegments(save: SaveV4): number {
-  let total = 0;
-  for (const prog of Object.values(save.facilities)) {
-    total += Math.max(0, prog.level - 1) * 5 + prog.segmentsLit;
-  }
-  return total;
-}
+const DECOR_ICON_BY_ID: Readonly<Record<DecorId, CozyIconId>> = {
+  mint_awning: "decor_awning",
+  daisy_planter: "decor_daisy",
+  honey_lamp: "decor_lamp",
+  pond_float: "decor_float",
+};
 
 function buildFacilityCardPair(
   fac: FacilityConfig,
@@ -136,7 +138,7 @@ function buildDecorCardPair(
     },
     meta: {
       id: decor.id,
-      iconId: "dock_decor",
+      iconId: DECOR_ICON_BY_ID[decor.id],
       accentHex: decor.accentHex,
       tagLine: decor.tagLine,
       currencyKind: pricing.currencyKind,
@@ -155,10 +157,6 @@ export class ShopController {
   private selectedStageIndex = 0;
   private stageMapPage = 0;
   private pendingUnlockItemId: ItemId = "cloud_milktea";
-  private trackedIsoDate = "";
-  private stagesClearedToday = 0;
-  private segmentsUpgradedToday = 0;
-  private triosMatchedToday = 0;
 
   public syncWithSave(save: SaveV4, totalLevels: number): void {
     const maxStage = Math.max(0, Math.min(Math.max(0, totalLevels - 1), save.unlockedLevelIndex));
@@ -166,30 +164,21 @@ export class ShopController {
     this.stageMapPage = Math.trunc(maxStage / 16);
   }
 
-  private ensureDailyCountersDate(todayIso: string): void {
-    if (this.trackedIsoDate === todayIso) return;
-    this.trackedIsoDate = todayIso;
-    this.stagesClearedToday = 0;
-    this.segmentsUpgradedToday = 0;
-    this.triosMatchedToday = 0;
+  public recordStageCleared(save: SaveV4, todayIso: string): SaveV4 {
+    return recordDailyTaskDelta(save, todayIso, { stagesCleared: 1 });
   }
 
-  public recordStageCleared(todayIso: string): void {
-    this.ensureDailyCountersDate(todayIso);
-    this.stagesClearedToday += 1;
-  }
-
-  public recordTriosMatched(todayIso: string, count: number): void {
-    this.ensureDailyCountersDate(todayIso);
-    this.triosMatchedToday += Math.max(0, count);
+  public recordTriosMatched(save: SaveV4, todayIso: string, count: number): SaveV4 {
+    if (count <= 0) return save;
+    return recordDailyTaskDelta(save, todayIso, { triosMatched: count });
   }
 
   public getDailyTaskProgress(save: SaveV4, todayIso: string): DailyTaskProgressSnapshot {
-    this.ensureDailyCountersDate(todayIso);
+    const state = resolveDailyTaskState(save, todayIso);
     return {
-      clear_1_stage: Math.max(this.stagesClearedToday, save.completedLevelIds.length > 0 ? 1 : 0),
-      upgrade_2_segs: Math.max(this.segmentsUpgradedToday, countTotalUpgradedSegments(save)),
-      match_30_trios: Math.max(this.triosMatchedToday, save.completedLevelIds.length * 10),
+      clear_1_stage: state.stagesCleared,
+      upgrade_2_segs: state.segmentsUpgraded,
+      match_30_trios: state.triosMatched,
     };
   }
 
@@ -253,13 +242,17 @@ export class ShopController {
     return this.shelfCatalogPage;
   }
 
-  public advanceShelfCatalogPage(catalog: FacilitiesCatalog): void {
+  public stepShelfCatalogPage(catalog: FacilitiesCatalog, delta: -1 | 1): void {
     const filtered =
       this.shelfCatalogFilter === "all"
         ? catalog.items
         : catalog.items.filter((i) => i.category === this.shelfCatalogFilter);
     const totalPages = Math.max(1, Math.ceil(filtered.length / 9));
-    this.shelfCatalogPage = (this.shelfCatalogPage + 1) % totalPages;
+    this.shelfCatalogPage = (this.shelfCatalogPage + delta + totalPages) % totalPages;
+  }
+
+  public advanceShelfCatalogPage(catalog: FacilitiesCatalog): void {
+    this.stepShelfCatalogPage(catalog, 1);
   }
 
   public getSelectedStageIndex(): number {
@@ -335,12 +328,13 @@ export class ShopController {
     const outcome = upgradeFacilitySegment(save, facilityId, catalog);
     if (!outcome.ok) return outcome;
 
-    this.ensureDailyCountersDate(todayIso);
-    this.segmentsUpgradedToday += 1;
+    const nextWithTask = recordDailyTaskDelta(outcome.nextSave, todayIso, {
+      segmentsUpgraded: 1,
+    });
     if (outcome.triggeredUnlockItemId) {
       this.pendingUnlockItemId = outcome.triggeredUnlockItemId;
     }
-    return outcome;
+    return { ...outcome, nextSave: nextWithTask };
   }
 
   public handleDecorCardAction(

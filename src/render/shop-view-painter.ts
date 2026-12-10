@@ -1,5 +1,5 @@
 import { COZY_TOKENS } from "../configs/theme-tokens";
-import type { CozyAtlasManifest, CozyViewId, FontMetricsTable } from "../configs/types";
+import type { CozyAtlasManifest, CozyViewId, DecorId, FontMetricsTable } from "../configs/types";
 import type {
   CozyLayoutRects,
   ShelfTagLayout,
@@ -8,6 +8,7 @@ import type {
   ShopHudLayout,
   ShopViewLayout,
 } from "../core/cozy-layout";
+import { MIN_CLAIMABLE_REVENUE_COINS, formatCompactCurrency } from "../core/teashop-meta";
 import { type CozyArtRegistry, drawCozySprite, getImageHeight, getImageWidth } from "./assets";
 import {
   type CozyIconId,
@@ -17,6 +18,7 @@ import {
   drawMapleWoodBar,
   drawMockWeChatCapsule,
   fillInsetCrescent,
+  pushBoxHitRegion,
   pushHitRegion,
 } from "./jelly-components";
 import { drawCozyStrokeText } from "./stroke-text-cache";
@@ -33,8 +35,159 @@ export interface ShopViewRenderOptions {
   readonly showBottomControls?: boolean;
   readonly showShelfTags?: boolean;
   readonly showHudAndEntries?: boolean;
+  readonly equippedDecorIds?: readonly DecorId[];
+  readonly pendingRevenueCoins?: number;
+  readonly checkInBadgeDot?: boolean;
+  readonly taskBadgeDot?: boolean;
   readonly manifest?: CozyAtlasManifest | null;
   readonly fontMetrics?: FontMetricsTable | null;
+}
+
+function mapShopSourcePoint(
+  layout: CozyLayoutRects,
+  srcX: number,
+  srcY: number,
+): { readonly x: number; readonly y: number } {
+  return {
+    x: layout.stageRect.left + srcX * layout.scaleS + layout.bgOffX,
+    y: layout.stageRect.top + srcY * layout.scaleS + layout.bgOffY,
+  };
+}
+
+function drawMintAwningGarland(ctx: CanvasRenderingContext2D, layout: CozyLayoutRects): void {
+  const p0 = mapShopSourcePoint(layout, 244, 214);
+  const p1 = mapShopSourcePoint(layout, 356, 252);
+  const steps = 5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.lineTo(p1.x, p1.y);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+  ctx.stroke();
+
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps;
+    const t1 = (i + 0.85) / steps;
+    const tm = (t0 + t1) / 2;
+    const x0 = p0.x + (p1.x - p0.x) * t0;
+    const y0 = p0.y + (p1.y - p0.y) * t0;
+    const x1 = p0.x + (p1.x - p0.x) * t1;
+    const y1 = p0.y + (p1.y - p0.y) * t1;
+    const xm = p0.x + (p1.x - p0.x) * tm - 1.5;
+    const ym = p0.y + (p1.y - p0.y) * tm + 10 * layout.vScale;
+
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(xm, ym);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? COZY_TOKENS.colors.mint : COZY_TOKENS.colors.honey;
+    ctx.fill();
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawEquippedShopDecors(
+  ctx: CanvasRenderingContext2D,
+  layout: CozyLayoutRects,
+  equippedDecorIds: readonly DecorId[] | undefined,
+  nowMs: number,
+  reducedMotion: boolean,
+): void {
+  if (!equippedDecorIds || equippedDecorIds.length === 0) return;
+  const equipped = new Set<DecorId>(equippedDecorIds);
+  const unit = Math.max(28, Math.round(40 * Math.min(layout.uScale, layout.vScale)));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(
+    layout.stageRect.left,
+    layout.stageRect.top,
+    layout.stageRect.width,
+    layout.stageRect.height,
+  );
+  ctx.clip();
+
+  if (equipped.has("mint_awning")) {
+    drawMintAwningGarland(ctx, layout);
+  }
+  if (equipped.has("honey_lamp")) {
+    const pt = mapShopSourcePoint(layout, 424, 294);
+    const glowR = unit * 0.95;
+    const grad = ctx.createRadialGradient(pt.x, pt.y + 4, 2, pt.x, pt.y + 4, glowR);
+    grad.addColorStop(0, "rgba(255, 227, 142, 0.42)");
+    grad.addColorStop(1, "rgba(255, 227, 142, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y + 4, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    drawCozyIcon(ctx, "decor_lamp", pt.x - unit / 2, pt.y - unit / 2, unit, { dropShadowY: 2 });
+  }
+  if (equipped.has("daisy_planter")) {
+    const pt = mapShopSourcePoint(layout, 586, 444);
+    drawCozyIcon(ctx, "decor_daisy", pt.x - unit / 2, pt.y - unit / 2, unit, { dropShadowY: 2 });
+  }
+  if (equipped.has("pond_float")) {
+    const pt = mapShopSourcePoint(layout, 468, 206);
+    const bobY = sampleTagFloatOffsetY(nowMs, 2, reducedMotion);
+    const floatSize = Math.round(unit * 1.12);
+    drawCozyIcon(ctx, "decor_float", pt.x - floatSize / 2, pt.y - floatSize / 2 + bobY, floatSize, {
+      dropShadowY: 2,
+    });
+  }
+  ctx.restore();
+}
+
+function drawPendingRevenueBubble(
+  ctx: CanvasRenderingContext2D,
+  layout: CozyLayoutRects,
+  opts: ShopViewRenderOptions,
+  hitRegions: HitRegion[],
+  interactive: boolean,
+): void {
+  const pending = Math.trunc(opts.pendingRevenueCoins ?? 0);
+  if (pending < MIN_CLAIMABLE_REVENUE_COINS) return;
+
+  const anchor = mapShopSourcePoint(layout, 462, 462);
+  const floatY = sampleTagFloatOffsetY(opts.nowMs ?? 0, 1, opts.reducedMotion === true);
+  const pillW = 82;
+  const pillH = 28;
+  const x = Math.min(layout.stageRect.right - pillW - 8, Math.round(anchor.x - pillW / 2));
+  const y = Math.round(Math.max(layout.shop.duckFaces.shopkeeper.bottom + 4, anchor.y) + floatY);
+  const pressed = opts.pressedId === "SHOP_CLAIM_REVENUE";
+
+  drawJellyButton(ctx, {
+    x,
+    y,
+    w: pillW,
+    h: pillH,
+    radius: 14,
+    variant: "honey",
+    borderWidth: 2.5,
+    lipHeight: 3,
+    topHighlightHeight: 1.5,
+    gradient: "linear",
+    highlightTier: "none",
+    dropShadowY: 2,
+    pressed,
+  });
+
+  drawCozyIcon(ctx, "coin_mini", x + 7, y + 5, 17);
+  drawCozyStrokeText(ctx, x + 49, y + pillH / 2 - 1, {
+    text: `+${formatCompactCurrency(pending)}`,
+    fontSize: 12,
+    strokeWidth: 4,
+    ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
+  });
+
+  if (interactive) {
+    pushBoxHitRegion(hitRegions, "SHOP_CLAIM_REVENUE", x, y, pillW, pillH);
+  }
 }
 
 function drawShopBackgroundAndOpenSign(
@@ -352,12 +505,35 @@ function drawAvatarAndLevelPill(
   ctx.restore();
 }
 
+function drawEntryNotificationDot(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  fill: string,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx - 1.8, cy - 1.8, 1.7, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.tileHi;
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawEntryButton(
   ctx: CanvasRenderingContext2D,
   entry: ShopEntryItemLayout,
   variant: "honey" | "peach",
   iconId: CozyIconId,
   pressed: boolean,
+  showDot: boolean,
   fontMetrics?: FontMetricsTable | null,
 ): void {
   const b = entry.buttonRect;
@@ -379,6 +555,14 @@ function drawEntryButton(
     dropShadowY: 1.5,
     dropShadowColor: "rgba(90, 58, 40, 0.3)",
   });
+  if (showDot) {
+    drawEntryNotificationDot(
+      ctx,
+      b.right - 3,
+      b.top + 3,
+      variant === "honey" ? COZY_TOKENS.colors.peach : COZY_TOKENS.colors.mint,
+    );
+  }
   drawCozyStrokeText(
     ctx,
     entry.labelRect.left + entry.labelRect.width / 2,
@@ -568,12 +752,13 @@ function drawHudAndEntriesGroup(
   ctx: CanvasRenderingContext2D,
   art: CozyArtRegistry,
   shop: ShopViewLayout,
-  pressedId: string | null,
+  opts: ShopViewRenderOptions,
   interactive: boolean,
   hitRegions: HitRegion[],
   manifest?: CozyAtlasManifest | null,
   fontMetrics?: FontMetricsTable | null,
 ): void {
+  const pressedId = opts.pressedId ?? null;
   drawWalletBar(ctx, shop.hud, pressedId, fontMetrics);
   drawAvatarAndLevelPill(ctx, art, shop.hud, manifest, fontMetrics);
   drawEntryButton(
@@ -582,6 +767,7 @@ function drawHudAndEntriesGroup(
     "honey",
     "check_in",
     pressedId === "SHOP_ENTRY_CHECK_IN",
+    opts.checkInBadgeDot === true,
     fontMetrics,
   );
   drawEntryButton(
@@ -590,10 +776,61 @@ function drawHudAndEntriesGroup(
     "peach",
     "task",
     pressedId === "SHOP_ENTRY_TASK",
+    opts.taskBadgeDot === true,
     fontMetrics,
   );
   if (interactive) {
     pushHudAndEntryHits(shop, hitRegions);
+  }
+}
+
+function drawShopBottomGroup(
+  ctx: CanvasRenderingContext2D,
+  art: CozyArtRegistry,
+  shop: ShopViewLayout,
+  pressedId: string | null,
+  interactive: boolean,
+  hitRegions: HitRegion[],
+  manifest?: CozyAtlasManifest | null,
+  fontMetrics?: FontMetricsTable | null,
+): void {
+  drawMapleDock(ctx, shop.dock, pressedId, hitRegions, interactive, fontMetrics);
+  drawPlayCtaWithDuck(
+    ctx,
+    art,
+    shop.play,
+    pressedId === "SHOP_PLAY_CTA",
+    hitRegions,
+    interactive,
+    manifest,
+    fontMetrics,
+  );
+}
+
+function drawShopSceneAndTags(
+  ctx: CanvasRenderingContext2D,
+  art: CozyArtRegistry,
+  layout: CozyLayoutRects,
+  opts: ShopViewRenderOptions,
+  activeView: CozyViewId,
+  showShelfTags: boolean,
+  interactive: boolean,
+  hitRegions: HitRegion[],
+  manifest: CozyAtlasManifest | null | undefined,
+): void {
+  drawShopBackgroundAndOpenSign(ctx, art, layout, manifest);
+  drawEquippedShopDecors(
+    ctx,
+    layout,
+    opts.equippedDecorIds,
+    opts.nowMs ?? 0,
+    opts.reducedMotion === true,
+  );
+  if (showShelfTags) {
+    drawShelfTagsLayer(ctx, layout.shop.shelfTags, opts, hitRegions, interactive);
+  }
+  if (activeView === "shop") {
+    drawPendingRevenueBubble(ctx, layout, opts, hitRegions, interactive);
   }
 }
 
@@ -611,21 +848,26 @@ export function drawShopView(
   const fontMetrics = opts.fontMetrics ?? null;
   const vis = resolveShopLayerVisibility(activeView, opts);
 
-  drawShopBackgroundAndOpenSign(ctx, art, layout, manifest);
-
-  if (vis.showShelfTags) {
-    drawShelfTagsLayer(ctx, layout.shop.shelfTags, opts, hitRegions, interactive);
-  }
+  drawShopSceneAndTags(
+    ctx,
+    art,
+    layout,
+    opts,
+    activeView,
+    vis.showShelfTags,
+    interactive,
+    hitRegions,
+    manifest,
+  );
 
   if (vis.showBottomControls) {
-    drawMapleDock(ctx, layout.shop.dock, pressedId, hitRegions, interactive, fontMetrics);
-    drawPlayCtaWithDuck(
+    drawShopBottomGroup(
       ctx,
       art,
-      layout.shop.play,
-      pressedId === "SHOP_PLAY_CTA",
-      hitRegions,
+      layout.shop,
+      pressedId,
       interactive,
+      hitRegions,
       manifest,
       fontMetrics,
     );
@@ -636,7 +878,7 @@ export function drawShopView(
       ctx,
       art,
       layout.shop,
-      pressedId,
+      opts,
       interactive,
       hitRegions,
       manifest,

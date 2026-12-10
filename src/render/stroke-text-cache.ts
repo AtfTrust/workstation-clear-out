@@ -1,6 +1,11 @@
 import { COZY_TOKENS } from "../configs/theme-tokens";
 import type { FontMetricsTable } from "../configs/types";
-import { buildCozyFont, getContextScale, getDisplayFontStack } from "./typography";
+import {
+  buildCozyFont,
+  getContextScale,
+  getDisplayFontStack,
+  getRuntimeFontGeneration,
+} from "./typography";
 
 export interface OffscreenCanvasLike {
   width: number;
@@ -34,6 +39,7 @@ export interface StrokeTextBoxMetrics {
 }
 
 let customCanvasFactory: OffscreenCanvasFactory | null = null;
+let activeCacheFontGeneration = -1;
 const MAX_CACHE_ENTRIES = 256;
 const glyphBitmapCache = new Map<string, OffscreenCanvasLike>();
 
@@ -52,8 +58,16 @@ export function setStrokeTextCanvasFactory(factory: OffscreenCanvasFactory | nul
   glyphBitmapCache.clear();
 }
 
+export function getStrokeTextCanvasFactory(): OffscreenCanvasFactory {
+  return customCanvasFactory ?? defaultBrowserCanvasFactory;
+}
+
 export function clearStrokeTextCache(): void {
   glyphBitmapCache.clear();
+}
+
+export function getStrokeTextCacheSize(): number {
+  return glyphBitmapCache.size;
 }
 
 function measureGlyphAdvanceWidth(
@@ -142,8 +156,9 @@ function paintMultiTrackTextAt(
   ctx.fillText(opts.text, centerX, centerY);
 }
 
-function buildCacheKey(opts: StrokeTextOptions, dpr: number): string {
+function buildCacheKey(opts: StrokeTextOptions, dpr: number, fontGen: number): string {
   return [
+    fontGen,
     getDisplayFontStack(),
     dpr,
     opts.text,
@@ -158,14 +173,24 @@ function buildCacheKey(opts: StrokeTextOptions, dpr: number): string {
   ].join("|");
 }
 
+function syncCacheFontGeneration(): number {
+  const currentGen = getRuntimeFontGeneration();
+  if (activeCacheFontGeneration !== currentGen) {
+    glyphBitmapCache.clear();
+    activeCacheFontGeneration = currentGen;
+  }
+  return currentGen;
+}
+
 function getOrBakeCachedText(
   mainCtx: CanvasRenderingContext2D,
   opts: StrokeTextOptions,
   metrics: StrokeTextBoxMetrics,
   dpr: number,
 ): OffscreenCanvasLike | null {
-  const factory = customCanvasFactory ?? defaultBrowserCanvasFactory;
-  const key = buildCacheKey(opts, dpr);
+  const fontGen = syncCacheFontGeneration();
+  const factory = getStrokeTextCanvasFactory();
+  const key = buildCacheKey(opts, dpr, fontGen);
   const existing = glyphBitmapCache.get(key);
   if (existing) return existing;
 

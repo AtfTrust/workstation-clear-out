@@ -2,6 +2,7 @@ import { COZY_TOKENS } from "../configs/theme-tokens";
 import type {
   CozyAtlasManifest,
   CozySpriteId,
+  DecorId,
   FontMetricsTable,
   ItemId,
   LayoutRect,
@@ -20,6 +21,7 @@ import {
   type OffscreenCanvasFactory,
   type OffscreenCanvasLike,
   drawCozyStrokeText,
+  getStrokeTextCanvasFactory,
 } from "./stroke-text-cache";
 import { COZY_TWEEN_MS } from "./tween";
 import { getContextScale } from "./typography";
@@ -32,6 +34,7 @@ export interface UnlockModalRenderOptions {
   readonly pressedId?: string | null;
   readonly renderShopBackdrop?: boolean;
   readonly renderMockCapsule?: boolean;
+  readonly equippedDecorIds?: readonly DecorId[];
   readonly offscreenFactory?: OffscreenCanvasFactory | null;
   readonly manifest?: CozyAtlasManifest | null;
   readonly fontMetrics?: FontMetricsTable | null;
@@ -43,16 +46,6 @@ let cachedRaysPhysicalDiameter = 0;
 export function clearUnlockRaysCache(): void {
   cachedRaysCanvas = null;
   cachedRaysPhysicalDiameter = 0;
-}
-
-function defaultRaysCanvasFactory(width: number, height: number): OffscreenCanvasLike | null {
-  if (typeof document === "undefined" || typeof document.createElement !== "function") {
-    return null;
-  }
-  const c = document.createElement("canvas");
-  c.width = width;
-  c.height = height;
-  return c as unknown as OffscreenCanvasLike;
 }
 
 function paintMaskedRaysWheel(
@@ -130,7 +123,7 @@ function getOrBakeRaysBitmap(
     return cachedRaysCanvas;
   }
 
-  const activeFactory = factory ?? defaultRaysCanvasFactory;
+  const activeFactory = factory ?? getStrokeTextCanvasFactory();
   const canvas = activeFactory(physDia, physDia);
   const offCtx = canvas?.getContext("2d") ?? null;
   if (!canvas || !offCtx) return null;
@@ -239,7 +232,7 @@ function drawUnlockRibbonPlate(
   drawCozyStrokeText(
     ctx,
     ul.plateTextRect.left + ul.plateTextRect.width / 2,
-    ul.plateTextRect.top + ul.plateTextRect.height / 2 - 1,
+    ul.plateTextRect.top + ul.plateTextRect.height / 2 - 2,
     {
       text: ul.itemLabel,
       fontSize: ul.plateTextBox.fontSize,
@@ -369,6 +362,7 @@ export function drawUnlockModalView(
       reducedMotion: opts.reducedMotion === true,
       interactive: false,
       renderMockCapsule: false,
+      ...(opts.equippedDecorIds ? { equippedDecorIds: opts.equippedDecorIds } : {}),
       manifest,
       fontMetrics,
     });
@@ -437,7 +431,7 @@ export function drawUnlockModalView(
   drawCozyStrokeText(
     ctx,
     ul.confirmTextRect.left + ul.confirmTextRect.width / 2,
-    ul.confirmTextRect.top + ul.confirmTextRect.height / 2 - 2,
+    ul.confirmTextRect.top + ul.confirmTextRect.height / 2 - 3,
     {
       text: ul.confirmLabel,
       fontSize: ul.confirmTextBox.fontSize,

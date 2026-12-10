@@ -25,6 +25,30 @@ export function hashIsoDateSeed(isoDate: string): number {
   return hash >>> 0;
 }
 
+export function buildFallbackDailyConfig(isoDate: string): AsciiLevelConfig {
+  return {
+    id: `daily-${isoDate}`,
+    index: -1,
+    chapter: 0,
+    stageNumber: 0,
+    title: "每日特调",
+    adProtected: false,
+    cols: 4,
+    rows: 4,
+    layers: [
+      ["A B C D", "B C D A", "C D A B", "D A B C"],
+      ["A B C", "D A B", "C D ."],
+    ],
+    legend: {
+      A: "cloud_milktea",
+      B: "warm_bento",
+      C: "gulu_water",
+      D: "star_cake",
+    },
+    difficultyBand: { minBotWinRate: 0.1, maxBotWinRate: 0.9 },
+  };
+}
+
 export function generateDailyDesk(isoDate: string): DailyDeskBundle {
   const baseSeed = hashIsoDateSeed(isoDate);
   const shape = DAILY_SHAPES[baseSeed % DAILY_SHAPES.length] ?? "teacup";
@@ -56,26 +80,5 @@ export function generateDailyDesk(isoDate: string): DailyDeskBundle {
     }
   }
 
-  const fallback: AsciiLevelConfig = {
-    id: `daily-${isoDate}`,
-    index: -1,
-    chapter: 0,
-    stageNumber: 0,
-    title: "每日特调",
-    adProtected: false,
-    cols: 4,
-    rows: 4,
-    layers: [
-      ["A B C D", "B C D A", "C D A B", "D A B C"],
-      ["A B C", "D A B", "C D ."],
-    ],
-    legend: {
-      A: "cloud_milktea",
-      B: "warm_bento",
-      C: "gulu_water",
-      D: "star_cake",
-    },
-    difficultyBand: { minBotWinRate: 0.1, maxBotWinRate: 0.9 },
-  };
-  return { isoDate, config: fallback, optimalSteps: 24 };
+  return { isoDate, config: buildFallbackDailyConfig(isoDate), optimalSteps: 24 };
 }

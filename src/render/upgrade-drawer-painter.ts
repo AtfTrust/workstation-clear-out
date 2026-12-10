@@ -2,6 +2,7 @@ import { COZY_TOKENS } from "../configs/theme-tokens";
 import type {
   CozyAtlasManifest,
   CozySpriteId,
+  DecorId,
   FontMetricsTable,
   LayoutRect,
 } from "../configs/types";
@@ -47,6 +48,7 @@ export interface UpgradeDrawerRenderOptions {
   readonly reducedMotion?: boolean;
   readonly renderShopBackdrop?: boolean;
   readonly renderMockCapsule?: boolean;
+  readonly equippedDecorIds?: readonly DecorId[];
   readonly cardMetaById?: Readonly<Record<string, UpgradeCardRenderMeta>>;
   readonly manifest?: CozyAtlasManifest | null;
   readonly fontMetrics?: FontMetricsTable | null;
@@ -307,9 +309,9 @@ function drawCardArtAndLvBadge(
     drawCozyIcon(
       ctx,
       meta?.iconId ?? "dock_decor",
-      img.left + img.width * 0.18,
-      img.top + dy + img.height * 0.18,
-      img.width * 0.64,
+      img.left + img.width * 0.14,
+      img.top + dy + img.height * 0.14,
+      img.width * 0.72,
       { dropShadowY: 2 },
     );
   }
@@ -575,10 +577,9 @@ function drawDrawerCardList(
   opts: UpgradeDrawerRenderOptions,
   hitRegions: HitRegion[],
 ): void {
-  const borderPadY = COZY_TOKENS.strokes.panel;
-  const scrollY = borderPadY - (opts.scrollOffsetPx ?? 0);
+  const scrollY = -(opts.scrollOffsetPx ?? 0);
   const list = upgrade.listRect;
-  const manifest = opts.manifest ?? art.manifest;
+  const manifest = opts.manifest ?? art.manifest ?? null;
   const fontMetrics = opts.fontMetrics ?? null;
 
   ctx.save();
@@ -613,6 +614,47 @@ function drawDrawerCardList(
   ctx.restore();
 }
 
+function drawDrawerShopBackdrop(
+  ctx: CanvasRenderingContext2D,
+  art: CozyArtRegistry,
+  layout: CozyLayoutRects,
+  hitRegions: HitRegion[],
+  opts: UpgradeDrawerRenderOptions,
+  manifest: CozyAtlasManifest | null,
+  fontMetrics: FontMetricsTable | null,
+): void {
+  if (opts.renderShopBackdrop === false) return;
+  drawShopView(ctx, art, layout, hitRegions, {
+    activeView: "upgrade",
+    nowMs: opts.nowMs ?? 0,
+    reducedMotion: opts.reducedMotion === true,
+    pressedId: opts.pressedId ?? null,
+    interactive: false,
+    renderMockCapsule: false,
+    ...(opts.equippedDecorIds ? { equippedDecorIds: opts.equippedDecorIds } : {}),
+    manifest,
+    fontMetrics,
+  });
+}
+
+function drawUpgradeChipsRow(
+  ctx: CanvasRenderingContext2D,
+  chips: readonly UpgradeFilterChipLayout[],
+  hitRegions: HitRegion[],
+): void {
+  for (const chip of chips) {
+    drawFilterChip(ctx, chip, 0);
+    pushBoxHitRegion(
+      hitRegions,
+      `UPGRADE_FILTER_${chip.id}`,
+      chip.rect.left,
+      chip.rect.top,
+      chip.rect.width,
+      chip.rect.height,
+    );
+  }
+}
+
 export function drawUpgradeDrawerView(
   ctx: CanvasRenderingContext2D,
   art: CozyArtRegistry,
@@ -620,23 +662,12 @@ export function drawUpgradeDrawerView(
   hitRegions: HitRegion[],
   opts: UpgradeDrawerRenderOptions = {},
 ): void {
-  const manifest = opts.manifest ?? art.manifest;
+  const manifest = opts.manifest ?? art.manifest ?? null;
   const fontMetrics = opts.fontMetrics ?? null;
   const pressedId = opts.pressedId ?? null;
   const activeTab = opts.activeTab ?? "upgrade";
 
-  if (opts.renderShopBackdrop !== false) {
-    drawShopView(ctx, art, layout, hitRegions, {
-      activeView: "upgrade",
-      nowMs: opts.nowMs ?? 0,
-      reducedMotion: opts.reducedMotion === true,
-      pressedId,
-      interactive: false,
-      renderMockCapsule: false,
-      manifest,
-      fontMetrics,
-    });
-  }
+  drawDrawerShopBackdrop(ctx, art, layout, hitRegions, opts, manifest, fontMetrics);
 
   const up = layout.upgrade;
   drawIdlePeachTab(ctx, up, pressedId === "DRAWER_TAB_IDLE", fontMetrics);
@@ -653,18 +684,7 @@ export function drawUpgradeDrawerView(
   pushHitRegion(hitRegions, "DRAWER_PANEL_SCROLL", up.listRect);
 
   if (activeTab === "upgrade") {
-    const chipDy = COZY_TOKENS.strokes.panel;
-    for (const chip of up.chips) {
-      drawFilterChip(ctx, chip, chipDy);
-      pushBoxHitRegion(
-        hitRegions,
-        `UPGRADE_FILTER_${chip.id}`,
-        chip.rect.left,
-        chip.rect.top + chipDy,
-        chip.rect.width,
-        chip.rect.height,
-      );
-    }
+    drawUpgradeChipsRow(ctx, up.chips, hitRegions);
   }
 
   drawDrawerCardList(ctx, art, up, opts, hitRegions);

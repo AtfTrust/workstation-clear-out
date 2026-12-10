@@ -244,7 +244,7 @@ function paintJellyInnerPadding(
   fillJellyFace(ctx, ix, iy, iw, ih, palette, opts.gradient ?? "flat");
   if (topHiH > 0) {
     const hiColor = opts.topHighlightColor ?? "rgba(255, 255, 255, 0.52)";
-    fillInsetCrescent(ctx, ix, iy, iw, ih, ir, topHiH, hiColor);
+    fillInsetCrescent(ctx, ix, iy, iw, ih, topHiH ? ir : 0, topHiH, hiColor);
   }
   if (lipH > 0) {
     fillInsetCrescent(ctx, ix, iy, iw, ih, ir, -lipH, palette.lip);
@@ -491,12 +491,17 @@ export type CozyIconId =
   | "dock_decor"
   | "dock_upgrade"
   | "dock_shelf"
+  | "decor_awning"
+  | "decor_daisy"
+  | "decor_lamp"
+  | "decor_float"
   | "back_arrow"
   | "undo"
   | "shuffle"
   | "moveOut"
   | "sparkle"
-  | "star_award";
+  | "star_award"
+  | "lock";
 
 export interface CozyIconOptions {
   readonly fill?: string;
@@ -869,6 +874,183 @@ function paintDockShelf32(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 }
 
+function paintDecorAwning32(ctx: CanvasRenderingContext2D): void {
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+
+  buildRoundedRectPath(ctx, 5, 15, 22, 13, 3);
+  ctx.fillStyle = COZY_TOKENS.colors.panelTop;
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  buildRoundedRectPath(ctx, 9, 19, 14, 7, 2);
+  ctx.fillStyle = COZY_TOKENS.colors.skyTop;
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  for (let i = 0; i < 4; i++) {
+    const sx = 3.5 + i * 6.25;
+    ctx.beginPath();
+    ctx.moveTo(sx + 1, 6);
+    ctx.lineTo(sx + 5.25, 6);
+    ctx.lineTo(sx + 6.25, 15);
+    ctx.lineTo(sx, 15);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? COZY_TOKENS.colors.mint : COZY_TOKENS.colors.textFill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(sx + 3.125, 15, 3.125, 0, Math.PI, false);
+    ctx.fillStyle = i % 2 === 0 ? COZY_TOKENS.colors.mint : COZY_TOKENS.colors.textFill;
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function paintSingleDaisyFlower(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  petalR: number,
+): void {
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * petalR, cy + Math.sin(a) * petalR, petalR * 0.72, 0, Math.PI * 2);
+    ctx.fillStyle = COZY_TOKENS.colors.textFill;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, petalR * 0.65, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.honey;
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+}
+
+function paintDecorDaisy32(ctx: CanvasRenderingContext2D): void {
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+
+  ctx.beginPath();
+  ctx.ellipse(9.5, 16.5, 5, 3.2, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(22.5, 16.5, 5, 3.2, 0.4, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.mint;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  paintSingleDaisyFlower(ctx, 11, 10.5, 3.2);
+  paintSingleDaisyFlower(ctx, 21, 11.2, 3);
+
+  ctx.beginPath();
+  ctx.moveTo(5, 18.5);
+  ctx.lineTo(27, 18.5);
+  ctx.lineTo(24.8, 27.5);
+  ctx.lineTo(7.2, 27.5);
+  ctx.closePath();
+  ctx.fillStyle = COZY_TOKENS.colors.maple;
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  buildRoundedRectPath(ctx, 4, 17, 24, 3.6, 1.8);
+  ctx.fillStyle = COZY_TOKENS.colors.mapleHi;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function paintDecorLamp32(ctx: CanvasRenderingContext2D): void {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+
+  ctx.beginPath();
+  ctx.arc(16, 20.5, 9, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 212, 96, 0.28)";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(16, 3);
+  ctx.lineTo(16, 9);
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(16, 20.2, 4.2, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.honeyTop;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(16, 19, 10.5, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fillStyle = COZY_TOKENS.colors.honey;
+  ctx.fill();
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  buildRoundedRectPath(ctx, 4.5, 17.6, 23, 3.2, 1.6);
+  ctx.fillStyle = COZY_TOKENS.colors.peach;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function paintDecorFloat32(ctx: CanvasRenderingContext2D): void {
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+
+  ctx.beginPath();
+  ctx.ellipse(16, 22, 12.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.skyTop;
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(16, 18.5, 10.5, 6.2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.peach;
+  ctx.fill();
+  ctx.lineWidth = 2.3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(16, 18.2, 4.4, 2.3, 0, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.sky;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(10.5, 12.2, 5, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.textFill;
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(6.5, 12.8, 2.2, 1.3, -0.1, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.honey;
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(9.8, 11.4, 1.1, 0, Math.PI * 2);
+  ctx.fillStyle = COZY_TOKENS.colors.cocoaStroke;
+  ctx.fill();
+}
+
 function paintBackArrow24(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
   ctx.moveTo(19, 12);
@@ -969,6 +1151,35 @@ function paintStarAward24(ctx: CanvasRenderingContext2D, opts?: CozyIconOptions)
   }
 }
 
+function paintLock24(ctx: CanvasRenderingContext2D): void {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = COZY_TOKENS.colors.cocoaStroke;
+
+  ctx.beginPath();
+  ctx.moveTo(8, 11);
+  ctx.lineTo(8, 8.2);
+  ctx.arc(12, 8.2, 4, Math.PI, 0, false);
+  ctx.lineTo(16, 11);
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  buildRoundedRectPath(ctx, 5.5, 10.5, 13, 10.5, 3.2);
+  ctx.fillStyle = COZY_TOKENS.colors.honey;
+  ctx.fill();
+  ctx.lineWidth = 2.3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(12, 15, 1.5, 0, Math.PI * 2);
+  ctx.moveTo(12, 16);
+  ctx.lineTo(12, 18.2);
+  ctx.fillStyle = COZY_TOKENS.colors.cocoaStroke;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
 const ICON_VIEWBOX_SIZE: Readonly<Record<CozyIconId, number>> = {
   coin: 24,
   coin_mini: 24,
@@ -979,12 +1190,17 @@ const ICON_VIEWBOX_SIZE: Readonly<Record<CozyIconId, number>> = {
   dock_decor: 32,
   dock_upgrade: 32,
   dock_shelf: 32,
+  decor_awning: 32,
+  decor_daisy: 32,
+  decor_lamp: 32,
+  decor_float: 32,
   back_arrow: 24,
   undo: 24,
   shuffle: 24,
   moveOut: 24,
   sparkle: 24,
   star_award: 24,
+  lock: 24,
 };
 
 const ICON_PAINTERS: Readonly<Record<CozyIconId, IconVectorPainter>> = {
@@ -997,12 +1213,17 @@ const ICON_PAINTERS: Readonly<Record<CozyIconId, IconVectorPainter>> = {
   dock_decor: paintDockDecor32,
   dock_upgrade: paintDockUpgrade32,
   dock_shelf: paintDockShelf32,
+  decor_awning: paintDecorAwning32,
+  decor_daisy: paintDecorDaisy32,
+  decor_lamp: paintDecorLamp32,
+  decor_float: paintDecorFloat32,
   back_arrow: paintBackArrow24,
   undo: paintUndo24,
   shuffle: paintShuffle24,
   moveOut: paintMoveOut24,
   sparkle: paintSparkle24,
   star_award: paintStarAward24,
+  lock: paintLock24,
 };
 
 export function drawCozyIcon(

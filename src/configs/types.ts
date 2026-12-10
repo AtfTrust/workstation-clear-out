@@ -289,6 +289,9 @@ export interface DeskObstacle {
   readonly hy: number;
   readonly layer: number;
   readonly remainingZzz: number;
+  readonly x: number;
+  readonly y: number;
+  readonly zIndex: number;
 }
 
 export interface DeskState {
@@ -527,6 +530,13 @@ export interface ActiveSessionRecord {
 
 export type DailyTaskId = "clear_1_stage" | "upgrade_2_segs" | "match_30_trios";
 
+export interface DailyTaskStateRecord {
+  readonly date: string;
+  readonly stagesCleared: number;
+  readonly segmentsUpgraded: number;
+  readonly triosMatched: number;
+}
+
 export interface SaveV4 {
   readonly schemaVersion: 4;
   readonly coins: number;
@@ -539,6 +549,9 @@ export interface SaveV4 {
   readonly checkInDay: number;
   readonly lastCheckInDate: string;
   readonly taskClaimsByDate: Readonly<Record<string, readonly string[]>>;
+  readonly dailyTaskState?: DailyTaskStateRecord;
+  readonly lastRevenueClaimMs?: number;
+  readonly pendingShopCoins?: number;
   readonly inventory: PropInventory;
   readonly unlockedLevelIndex: number;
   readonly completedLevelIds: readonly string[];

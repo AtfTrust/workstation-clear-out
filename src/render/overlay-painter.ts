@@ -1,11 +1,13 @@
 import { COZY_TOKENS } from "../configs/theme-tokens";
 import type {
   AsciiLevelConfig,
+  ChapterId,
   CopyCatalog,
   CozyAtlasManifest,
   DailyTaskId,
   FilterCategoryId,
   FontMetricsTable,
+  PropKind,
   SaveV4,
   TeashopItemConfig,
 } from "../configs/types";
@@ -14,9 +16,11 @@ import {
   DAILY_CHECK_IN_REWARDS,
   DAILY_TASK_SPECS,
   formatCompactCurrency,
+  getChapterTitle,
 } from "../core/teashop-meta";
 import { type CozyArtRegistry, drawCozySprite } from "./assets";
 import {
+  type CozyIconId,
   type HitRegion,
   drawCookieCloseButton,
   drawCozyIcon,
@@ -97,6 +101,12 @@ export interface StageClearModalSummary {
 export interface StageClearModalOptions extends ModalBaseOptions {
   readonly summary: StageClearModalSummary;
 }
+
+const PROP_BADGE_ICON: Readonly<Record<PropKind, CozyIconId>> = {
+  undo: "undo",
+  shuffle: "shuffle",
+  moveOut: "moveOut",
+};
 
 function drawCozyModalBackdropCard(
   ctx: CanvasRenderingContext2D,
@@ -189,6 +199,27 @@ function drawInnerCreamBox(
   ctx.stroke();
 }
 
+function drawCheckInPropCornerBadge(
+  ctx: CanvasRenderingContext2D,
+  prop: PropKind,
+  x: number,
+  y: number,
+): void {
+  drawJellyButton(ctx, {
+    x,
+    y,
+    w: 20,
+    h: 20,
+    radius: 10,
+    variant: prop === "moveOut" ? "peach" : "mint",
+    borderWidth: 2,
+    lipHeight: 2,
+    highlightTier: "none",
+    dropShadowY: 1,
+  });
+  drawCozyIcon(ctx, PROP_BADGE_ICON[prop], x + 3.5, y + 3, 13);
+}
+
 function drawCheckInSmallDayCell(
   ctx: CanvasRenderingContext2D,
   dayIdx: number,
@@ -207,19 +238,33 @@ function drawCheckInSmallDayCell(
   const isDone = dayIdx < activeDayIdx || isPrevClaimed;
 
   drawInnerCreamBox(ctx, cx, cy, cellW, cellH, 16, isToday);
-  drawPlainCozyText(ctx, `第${spec.day}天`, cx + cellW / 2, cy + 16, {
-    size: 12,
-    color: COZY_TOKENS.colors.cinnamon,
-  });
-  drawCozyIcon(ctx, "coin", cx + cellW / 2 - 22, cy + 30, 20);
-  drawPlainCozyText(ctx, `+${spec.coins}`, cx + cellW / 2 + 10, cy + 40, {
+  drawPlainCozyText(
+    ctx,
+    `第${spec.day}天`,
+    cx + (spec.bonusProp ? cellW / 2 - 6 : cellW / 2),
+    cy + 16,
+    {
+      size: 12,
+      color: COZY_TOKENS.colors.cinnamon,
+    },
+  );
+
+  if (spec.bonusProp) {
+    drawCheckInPropCornerBadge(ctx, spec.bonusProp, cx + cellW - 22, cy + 4);
+  }
+
+  const iconLeft = cx + Math.max(12, Math.round((cellW - 64) / 2));
+  drawCozyIcon(ctx, "coin", iconLeft, cy + 30, 18);
+  drawPlainCozyText(ctx, `+${spec.coins}`, iconLeft + 22, cy + 39, {
     size: 13,
     color: COZY_TOKENS.colors.facilityName,
+    align: "left",
   });
-  drawCozyIcon(ctx, "sugar_gem", cx + cellW / 2 - 20, cy + 55, 16);
-  drawPlainCozyText(ctx, isDone ? doneText : `+${spec.sugarGems}`, cx + cellW / 2 + 10, cy + 63, {
+  drawCozyIcon(ctx, "sugar_gem", iconLeft + 1, cy + 54, 16);
+  drawPlainCozyText(ctx, isDone ? doneText : `+${spec.sugarGems}`, iconLeft + 22, cy + 62, {
     size: 12,
     color: isDone ? COZY_TOKENS.colors.mintLip : COZY_TOKENS.colors.facilityName,
+    align: "left",
   });
 }
 
@@ -233,20 +278,30 @@ function drawCheckInDay7Banner(
   const day7 = DAILY_CHECK_IN_REWARDS[6];
   if (!day7) return;
   drawInnerCreamBox(ctx, padX, d7Y, innerW, 64, 16, highlighted);
-  drawPlainCozyText(ctx, "第7天大礼", padX + 54, d7Y + 32, {
-    size: 15,
-    color: COZY_TOKENS.colors.facilityName,
-  });
-  drawCozyIcon(ctx, "coin", padX + 124, d7Y + 21, 22);
-  drawPlainCozyText(ctx, `+${day7.coins}`, padX + 168, d7Y + 32, {
+  drawPlainCozyText(ctx, "第7天大礼", padX + 48, d7Y + 32, {
     size: 14,
     color: COZY_TOKENS.colors.facilityName,
   });
-  drawCozyIcon(ctx, "sugar_gem", padX + 212, d7Y + 21, 22);
-  drawPlainCozyText(ctx, `+${day7.sugarGems}`, padX + 252, d7Y + 32, {
+  drawCozyIcon(ctx, "coin", padX + 98, d7Y + 22, 20);
+  drawPlainCozyText(ctx, `+${day7.coins}`, padX + 122, d7Y + 32, {
     size: 14,
     color: COZY_TOKENS.colors.facilityName,
+    align: "left",
   });
+  drawCozyIcon(ctx, "sugar_gem", padX + 174, d7Y + 22, 20);
+  drawPlainCozyText(ctx, `+${day7.sugarGems}`, padX + 198, d7Y + 32, {
+    size: 14,
+    color: COZY_TOKENS.colors.facilityName,
+    align: "left",
+  });
+  if (day7.bonusProp) {
+    drawCheckInPropCornerBadge(ctx, day7.bonusProp, padX + 244, d7Y + 22);
+    drawPlainCozyText(ctx, "+1", padX + 268, d7Y + 32, {
+      size: 13,
+      color: COZY_TOKENS.colors.facilityName,
+      align: "left",
+    });
+  }
 }
 
 export function drawCheckInModal(
@@ -448,26 +503,32 @@ function drawShelfCatalogCell(
   opts: ShelfCatalogModalOptions,
 ): void {
   drawInnerCreamBox(ctx, x, y, w, h, 16, unlocked);
-  const iconBox = 54;
+  const iconBox = 52;
   drawCozySprite(
     ctx,
     art,
     opts.manifest ?? art.manifest,
     item.id,
     x + (w - iconBox) / 2,
-    y + 8,
+    y + 7,
     iconBox,
     iconBox,
     { contain: true, alpha: unlocked ? 1 : 0.35 },
   );
-  drawPlainCozyText(ctx, unlocked ? item.name : opts.copy.itemLocked, x + w / 2, y + h - 28, {
+  drawPlainCozyText(ctx, unlocked ? item.name : opts.copy.itemLocked, x + w / 2, y + h - 30, {
     size: 13,
     color: unlocked ? COZY_TOKENS.colors.facilityName : COZY_TOKENS.colors.cinnamon,
   });
-  drawPlainCozyText(ctx, unlocked ? opts.copy.itemUnlocked : item.tagLine, x + w / 2, y + h - 12, {
-    size: 11,
-    color: unlocked ? COZY_TOKENS.colors.mintLip : COZY_TOKENS.colors.cinnamon,
-  });
+  drawPlainCozyText(
+    ctx,
+    unlocked ? `${opts.copy.itemUnlocked} +${item.priceCoins}` : item.tagLine,
+    x + w / 2,
+    y + h - 13,
+    {
+      size: 11,
+      color: unlocked ? COZY_TOKENS.colors.mintLip : COZY_TOKENS.colors.cinnamon,
+    },
+  );
 }
 
 function drawShelfFilterBar(
@@ -502,6 +563,68 @@ function drawShelfFilterBar(
     });
     pushBoxHitRegion(hitRegions, `SHELF_FILTER_${f.id}`, cx, chipY, chipW, 28);
   }
+}
+
+function drawShelfPaginationBar(
+  ctx: CanvasRenderingContext2D,
+  frame: ModalCardFrame,
+  page: number,
+  totalPages: number,
+  opts: ShelfCatalogModalOptions,
+  hitRegions: HitRegion[],
+): void {
+  const py = frame.cardY + frame.cardH - 44;
+  const cx = frame.cardX + frame.cardW / 2;
+
+  drawJellyButton(ctx, {
+    x: cx - 88,
+    y: py,
+    w: 40,
+    h: 30,
+    radius: 13,
+    variant: "peach",
+    highlightTier: "none",
+    lipHeight: 2.5,
+    label: "<",
+    fontSize: 15,
+    strokeWidth: 4.2,
+    pressed: opts.pressedId === "SHELF_PAGE_PREV",
+    ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
+  });
+  pushBoxHitRegion(hitRegions, "SHELF_PAGE_PREV", cx - 88, py, 40, 30);
+
+  drawJellyButton(ctx, {
+    x: cx - 38,
+    y: py,
+    w: 76,
+    h: 30,
+    radius: 13,
+    variant: "honey",
+    highlightTier: "none",
+    lipHeight: 2.5,
+    label: `${page + 1}/${totalPages}`,
+    fontSize: 14,
+    strokeWidth: 4,
+    ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
+  });
+  pushBoxHitRegion(hitRegions, "SHELF_PAGE_NEXT", cx - 38, py, 76, 30);
+
+  drawJellyButton(ctx, {
+    x: cx + 48,
+    y: py,
+    w: 40,
+    h: 30,
+    radius: 13,
+    variant: "peach",
+    highlightTier: "none",
+    lipHeight: 2.5,
+    label: ">",
+    fontSize: 15,
+    strokeWidth: 4.2,
+    pressed: opts.pressedId === "SHELF_PAGE_NEXT",
+    ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
+  });
+  pushBoxHitRegion(hitRegions, "SHELF_PAGE_NEXT", cx + 48, py, 40, 30);
 }
 
 export function drawShelfCatalogModal(
@@ -561,22 +684,7 @@ export function drawShelfCatalogModal(
   }
 
   if (totalPages > 1) {
-    const py = frame.cardY + frame.cardH - 44;
-    drawJellyButton(ctx, {
-      x: padX + 40,
-      y: py,
-      w: 72,
-      h: 32,
-      radius: 14,
-      variant: "honey",
-      highlightTier: "none",
-      lipHeight: 3,
-      label: `${page + 1}/${totalPages}`,
-      fontSize: 14,
-      strokeWidth: 4,
-      ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
-    });
-    pushBoxHitRegion(hitRegions, "SHELF_PAGE_NEXT", padX + 40, py, 72, 32);
+    drawShelfPaginationBar(ctx, frame, page, totalPages, opts, hitRegions);
   }
 }
 
@@ -593,20 +701,36 @@ function drawStageCellNode(
   h: number,
   opts: StageMapModalOptions,
 ): void {
+  const stageNumText = String(lvl.stageNumber || idx + 1);
+  if (!unlocked) {
+    drawInnerCreamBox(ctx, x, y, w, h, 16, false);
+    drawPlainCozyText(ctx, stageNumText, x + w / 2, y + 19, {
+      size: 15,
+      color: COZY_TOKENS.colors.cinnamon,
+    });
+    drawCozyIcon(ctx, "lock", x + w / 2 - 8, y + h - 24, 16);
+    return;
+  }
+
   drawJellyButton(ctx, {
     x,
     y,
     w,
     h,
     radius: 16,
-    variant: selected ? "honey" : unlocked ? "mint" : "peach",
+    variant: selected ? "honey" : "mint",
     borderWidth: 2.5,
     lipHeight: 4,
     highlightTier: "none",
     dropShadowY: 2,
   });
+  if (lvl.isBoss) {
+    drawCozyIcon(ctx, "sparkle", x + w - 16, y + 4, 12, {
+      fill: selected ? COZY_TOKENS.colors.peach : COZY_TOKENS.colors.honey,
+    });
+  }
   drawCozyStrokeText(ctx, x + w / 2, y + 20, {
-    text: String(lvl.stageNumber || idx + 1),
+    text: stageNumText,
     fontSize: 16,
     strokeWidth: 4.5,
     ...(opts.fontMetrics ? { fontMetrics: opts.fontMetrics } : {}),
@@ -658,10 +782,17 @@ export function drawStageMapModal(
   });
   pushBoxHitRegion(hitRegions, "STAGE_PAGE_PREV", padX, navY, 44, 32);
 
-  drawPlainCozyText(ctx, `第${page + 1}章`, frame.cardX + frame.cardW / 2, navY + 16, {
-    size: 16,
-    color: COZY_TOKENS.colors.facilityName,
-  });
+  const chapterNum = Math.max(1, Math.min(5, page + 1)) as ChapterId;
+  drawPlainCozyText(
+    ctx,
+    `第${chapterNum}章 · ${getChapterTitle(chapterNum)}`,
+    frame.cardX + frame.cardW / 2,
+    navY + 16,
+    {
+      size: 15,
+      color: COZY_TOKENS.colors.facilityName,
+    },
+  );
 
   drawJellyButton(ctx, {
     x: padX + innerW - 44,

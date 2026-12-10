@@ -57,6 +57,7 @@ export interface CozyLayoutInput {
   readonly stageNumber?: number;
   readonly levelLabel?: string;
   readonly boardTiles?: readonly CozyBoardTileInput[];
+  readonly boardObstacles?: readonly CozyBoardTileInput[];
   readonly leftStackCount?: number;
   readonly rightStackCount?: number;
   readonly holdCount?: number;
@@ -231,6 +232,7 @@ export interface Match3ViewLayout {
   readonly tileHeight: number;
   readonly boardScale: number;
   readonly boardTiles: readonly { readonly id: string; readonly rect: LayoutRect }[];
+  readonly boardObstacles: readonly { readonly id: string; readonly rect: LayoutRect }[];
   readonly stack: {
     readonly y: number;
     readonly leftRects: readonly LayoutRect[];
@@ -510,60 +512,65 @@ function selectWalletMetrics(
   gemsLabel: string,
   fontMetrics: FontMetricsTable,
 ): WalletMetricsSpec {
+  const walletBorder = COZY_TOKENS.strokes.panel;
   const base: WalletMetricsSpec =
     hudWidth >= 242
       ? {
-          padLeft: 15,
-          padRight: 3,
+          padLeft: walletBorder + 15,
+          padRight: walletBorder + 3,
           iconSize: 22,
           iconGap: 3,
           divMargin: 7,
           divW: 2,
-          plusMargin: 5,
+          plusMargin: 3 + 5,
           plusSize: 24,
           fontSize: 15,
           strokeW: 4.5,
         }
       : {
-          padLeft: 10,
-          padRight: 3,
+          padLeft: walletBorder + 10,
+          padRight: walletBorder + 3,
           iconSize: 19,
           iconGap: 2,
           divMargin: 4,
           divW: 2,
-          plusMargin: 4,
+          plusMargin: 5,
           plusSize: 21,
           fontSize: 13.5,
           strokeW: 4,
         };
 
-  const fixedChrome =
+  const minCoinToDivGap = 1;
+  const nonOverlappingChrome =
     base.padLeft +
     base.padRight +
     base.iconSize * 2 +
     base.iconGap * 2 +
-    base.divMargin * 2 +
+    minCoinToDivGap +
+    base.divMargin +
     base.divW +
     base.plusMargin +
     base.plusSize;
   const cBox = measureStrokeTextBox(coinsLabel, base.fontSize, base.strokeW, fontMetrics);
   const gBox = measureStrokeTextBox(gemsLabel, base.fontSize, base.strokeW, fontMetrics);
-  if (fixedChrome + cBox.width + gBox.width <= walletWidth) {
+  if (nonOverlappingChrome + cBox.width + gBox.width <= walletWidth) {
     return base;
   }
 
-  const tightChrome = 8 + 3 + 17 * 2 + 2 * 2 + 3 * 2 + 2 + 3 + 19;
+  const tightLeft = walletBorder + 7;
+  const tightRight = walletBorder + 3;
+  const tightChrome = tightLeft + tightRight + 17 * 2 + 2 * 2 + 3 * 2 + 2 + 4 + 19;
   const availForText = Math.max(40, walletWidth - tightChrome);
   const rawNeed = Math.max(1, cBox.width + gBox.width);
   const shrunkFont = Math.max(10, Math.floor(base.fontSize * (availForText / rawNeed) * 2) / 2);
   return {
-    padLeft: 8,
-    padRight: 3,
+    padLeft: tightLeft,
+    padRight: tightRight,
     iconSize: 17,
     iconGap: 2,
     divMargin: 3,
     divW: 2,
-    plusMargin: 3,
+    plusMargin: 4,
     plusSize: 19,
     fontSize: shrunkFont,
     strokeW: Math.max(3, round1(shrunkFont * 0.28)),
@@ -603,7 +610,7 @@ function buildShopHudLayout(
     hudTokens.lvPill.strokeW,
     fontMetrics,
   );
-  const lvPillW = lvTextBox.width + hudTokens.lvPill.padX * 2;
+  const lvPillW = lvTextBox.width + (hudTokens.lvPill.padX + COZY_TOKENS.strokes.pill) * 2;
   const lvPillRect = makeLayoutRect(
     avatarRect.left + (avatarRect.width - lvPillW) / 2,
     avatarRect.bottom - hudTokens.lvPill.height - hudTokens.lvPill.offsetBottom,
@@ -792,12 +799,17 @@ function buildShopBottomLayout(
   const barTop = stageRect.bottom - bottomOffset - barHeight;
 
   const dockRect = makeLayoutRect(stageRect.left + sideMargin, barTop, dockW, barHeight);
+  const dockBorderAndPadX = COZY_TOKENS.strokes.panel + 6;
+  const dockPadBottom = Math.round(4 * Math.min(1, vScale));
   const itemW = Math.round(64 * uScale);
-  const itemH = Math.min(barHeight - 6, Math.round(54 * Math.min(uScale, vScale)));
-  const iconSize = Math.round(28 * Math.min(uScale, vScale));
+  const itemH = Math.min(
+    barHeight - COZY_TOKENS.strokes.panel * 2 - dockPadBottom,
+    Math.round(54 * Math.min(uScale, vScale)),
+  );
+  const iconSize = Math.round(30 * Math.min(uScale, vScale));
   const dockFont = Math.max(11, Math.round(13 * uScale));
   const dockSw = round1(4.5 * uScale);
-  const innerSpan = dockW - 12;
+  const innerSpan = dockW - dockBorderAndPadX * 2;
   const slotStep = innerSpan / 3;
 
   const buildDockItem = (
@@ -805,10 +817,10 @@ function buildShopBottomLayout(
     label: string,
     idx: number,
   ): ShopDockItemLayout => {
-    const cx = dockRect.left + 6 + slotStep * (idx + 0.5);
+    const cx = dockRect.left + dockBorderAndPadX + slotStep * (idx + 0.5);
     const itemRect = makeLayoutRect(
       cx - itemW / 2,
-      dockRect.top + (barHeight - itemH) / 2,
+      dockRect.top + (barHeight - dockPadBottom - itemH) / 2,
       itemW,
       itemH,
     );
@@ -953,7 +965,7 @@ function buildUpgradeCardItem(
 ): UpgradeCardLayout {
   const ct = COZY_TOKENS.layout390x844.drawer.card;
   const s = Math.min(uScale, vScale);
-  const padX = Math.round(ct.padX * uScale);
+  const padX = Math.round((ct.padX + COZY_TOKENS.strokes.card) * uScale);
   const gap = Math.round(ct.gap * uScale);
   const artSize = Math.round(ct.artSize * s);
   const artImgSize = Math.round(ct.artImgSize * s);
@@ -969,7 +981,7 @@ function buildUpgradeCardItem(
   const lvSw = round1(ct.lvStrokeW * s);
   const lvTextBox = measureStrokeTextBox(card.levelLabel, lvFont, lvSw, fontMetrics);
   const lvH = Math.max(Math.round(ct.lvHeight * s), lvTextBox.height);
-  const lvW = lvTextBox.width + Math.round(ct.lvPadX * s) * 2;
+  const lvW = lvTextBox.width + Math.round((ct.lvPadX + COZY_TOKENS.strokes.pill) * s) * 2;
   const lvBadgeRect = makeLayoutRect(
     Math.max(cardRect.left + 2, artRect.left + Math.round(ct.lvLeft * s)),
     Math.min(cardRect.bottom - lvH - 2, artRect.bottom - lvH - Math.round(ct.lvBottom * s)),
@@ -996,7 +1008,7 @@ function buildUpgradeCardItem(
   const coinSize = Math.round(ct.miniCoinSize * s);
   const priceRowW = coinSize + 2 + btnPriceBox.width;
   const totalStackH = btnTitleBox.height + btnPriceBox.height - Math.round(4 * s);
-  const stackTop = btnRect.top + Math.max(1, (btnH - totalStackH) / 2 - Math.round(1 * s));
+  const stackTop = btnRect.top + Math.max(1, (btnH - Math.round(5 * s) - totalStackH) / 2);
 
   const btnTitleRect = makeLayoutRect(
     btnRect.left + (btnW - btnTitleBox.width) / 2,
@@ -1206,8 +1218,10 @@ function buildUpgradeViewLayout(
     closeSize,
   );
 
-  const padTop = round1(dt.padTop * vScale);
-  const padX = round1(dt.padX * uScale);
+  const panelBorder = COZY_TOKENS.strokes.panel;
+  const padTop = round1((dt.padTop + panelBorder) * vScale);
+  const padX = round1((dt.padX + panelBorder) * uScale);
+  const padBottom = round1((dt.padBottom + panelBorder) * vScale);
   const chipH = round1(dt.chips.height * vScale);
   const chipGap = round1(dt.chips.gap * uScale);
   const chipPadX = Math.max(9, Math.round(dt.chips.padX * uScale));
@@ -1247,12 +1261,14 @@ function buildUpgradeViewLayout(
     };
   });
 
-  const listTop = chipsRowRect.bottom + round1(dt.list.marginTop * vScale);
+  const listTop = isDecorTab
+    ? chipsRowRect.top
+    : chipsRowRect.bottom + round1(dt.list.marginTop * vScale);
   const listRect = makeLayoutRect(
     panelRect.left + padX,
     listTop,
     panelRect.width - padX * 2,
-    Math.max(60, panelRect.bottom - round1(dt.padBottom * vScale) - listTop),
+    Math.max(60, panelRect.bottom - padBottom - listTop),
   );
   const cardH = round1(dt.card.height * vScale);
   const cardGap = round1(dt.list.gap * vScale);
@@ -1362,7 +1378,7 @@ function buildMatch3ViewLayout(
     mt.topBar.plateStrokeW,
     fontMetrics,
   );
-  const plateW = levelTextBox.width + mt.topBar.platePadX * 2;
+  const plateW = levelTextBox.width + (mt.topBar.platePadX + COZY_TOKENS.strokes.panel) * 2;
   const levelPlateRect = makeLayoutRect(
     backBtnRect.right + mt.topBar.gap,
     topBarY + (backSize - mt.topBar.plateHeight) / 2,
@@ -1394,6 +1410,10 @@ function buildMatch3ViewLayout(
   const boardTiles = (state.boardTiles ?? []).map((t) => ({
     id: t.id,
     rect: makeLayoutRect(mapX(t.x), mapY(t.y), tileWidth, tileHeight),
+  }));
+  const boardObstacles = (state.boardObstacles ?? []).map((o) => ({
+    id: o.id,
+    rect: makeLayoutRect(mapX(o.x), mapY(o.y), tileWidth, tileHeight),
   }));
 
   const stackY = mapY(mt.stack.y);
@@ -1466,7 +1486,7 @@ function buildMatch3ViewLayout(
     const textBox = measureStrokeTextBox(label, toolFont, toolSw, fontMetrics);
     const contentW = toolIconSize + 4 + textBox.width;
     const startX = btnRect.left + (toolW - contentW) / 2;
-    const midY = btnRect.top + (toolH - round1(3 * s)) / 2;
+    const midY = btnRect.top + (toolH - round1(5 * s)) / 2;
     const iconRect = makeLayoutRect(startX, midY - toolIconSize / 2, toolIconSize, toolIconSize);
     const textRect = makeLayoutRect(
       iconRect.right + 4,
@@ -1514,6 +1534,7 @@ function buildMatch3ViewLayout(
     tileHeight,
     boardScale: s,
     boardTiles,
+    boardObstacles,
     stack: { y: stackY, leftRects, rightRects },
     hold: { y: holdY, baseSlotRects, activeSlotRects },
     tray: {
@@ -1596,7 +1617,7 @@ function buildUnlockViewLayout(
   const plateFont = Math.max(16, Math.round(ut.plate.fontSize * s));
   const plateSw = round1(ut.plate.strokeW * s);
   const plateTextBox = measureStrokeTextBox(itemLabel, plateFont, plateSw, fontMetrics);
-  const platePadX = round1(ut.plate.padX * uScale);
+  const platePadX = round1((ut.plate.padX + COZY_TOKENS.strokes.panel) * uScale);
   const plateH = Math.max(round1(ut.plate.height * s), plateTextBox.height + 6);
   const plateW = plateTextBox.width + platePadX * 2;
   const plateTop = stageRect.top + round1(ut.plate.top * vScale);

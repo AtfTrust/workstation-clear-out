@@ -149,10 +149,6 @@ function spendOrBuyOneProp(
   if (boughtCoins.ok) {
     return consumePropFromSave(boughtCoins.nextSave, prop);
   }
-  const boughtGems = purchasePropWithCurrency(save, prop, "sugarGems");
-  if (boughtGems.ok) {
-    return consumePropFromSave(boughtGems.nextSave, prop);
-  }
   return { ok: false, nextSave: save };
 }
 

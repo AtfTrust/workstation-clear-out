@@ -19,6 +19,13 @@ import {
   createPreloadedArtRegistry,
 } from "../src/render/assets";
 import type { HitRegion } from "../src/render/jelly-components";
+import {
+  type OffscreenCanvasLike,
+  drawCozyStrokeText,
+  getStrokeTextCacheSize,
+  setStrokeTextCanvasFactory,
+} from "../src/render/stroke-text-cache";
+import { getRuntimeFontGeneration, setRuntimeFontFamily } from "../src/render/typography";
 
 const MANIFEST = cozyAtlasJson as unknown as CozyAtlasManifest;
 const CATALOG = facilitiesJson as unknown as FacilitiesCatalog;
@@ -457,5 +464,101 @@ describe("GameApp 4-view routing, OverlayStack deadlock freedom & two-phase Matc
     expect(app.getSession().phase).toBe("PLAYING");
     expect(app.getTopOverlay()).toBeNull();
     expect(app.getSave().coins).toBe(coinsBeforeRescue - 220);
+  });
+
+  it("protects sugarGems on 0-inventory tools, resets daily tasks on Day 2, claims counter revenue, and purges font cache on load", () => {
+    // 1. P0-1: Async font load invalidates Frame-1 fallback glyphBitmapCache
+    const stubCtx = createStubCanvasCtx();
+    setStrokeTextCanvasFactory(
+      (width, height): OffscreenCanvasLike => ({
+        width,
+        height,
+        getContext: () => stubCtx,
+      }),
+    );
+    drawCozyStrokeText(stubCtx, 40, 20, { text: "云朵奶茶", fontSize: 18, strokeWidth: 5 });
+    expect(getStrokeTextCacheSize()).toBe(1);
+    const genBefore = getRuntimeFontGeneration();
+    setRuntimeFontFamily("WcoRounded");
+    expect(getRuntimeFontGeneration()).toBe(genBefore + 1);
+    drawCozyStrokeText(stubCtx, 40, 20, { text: "云朵奶茶", fontSize: 18, strokeWidth: 5 });
+    expect(getStrokeTextCacheSize()).toBe(1);
+    setStrokeTextCanvasFactory(null);
+
+    // 2. P0-3: Zero-inventory tool NEVER drains sugarGems when coins are insufficient
+    let currentDay = "2026-12-10";
+    const platform = new MockPlatformAdapter();
+    const s0 = platform.loadSave();
+    platform.writeSave({
+      ...s0,
+      coins: 50,
+      sugarGems: 88,
+      unlockedLevelIndex: 5,
+      lastRevenueClaimMs: 1_000,
+      inventory: { undo: 0, shuffle: 0, moveOut: 0 },
+    });
+
+    const app = new GameApp({
+      platform,
+      art: createStubArt(),
+      levels: [RAPID_EIGHT_LEVEL],
+      catalog: CATALOG,
+      copy: COPY,
+      fontMetrics: FONT_METRICS,
+      manifest: MANIFEST,
+      todayIsoProvider: () => currentDay,
+    });
+
+    // P1-2: Claim accrued counter revenue in SHOP (20 minutes elapsed)
+    app.render(stubCtx, 1_000 + 20 * 60_000);
+    expect(app.getHitRegions().some((r) => r.id === "SHOP_CLAIM_REVENUE")).toBe(true);
+    tapRegion(app, stubCtx, "SHOP_CLAIM_REVENUE", 1_000 + 20 * 60_000);
+    expect(app.getSave().coins).toBeGreaterThan(50);
+
+    // P1-1: Decor tab eliminates 42px top gap
+    tapRegion(app, stubCtx, "SHOP_DOCK_DECOR", 1_300_000);
+    app.render(stubCtx, 1_300_000);
+    expect(app.getCozyLayout().upgrade.listRect.top).toBe(
+      app.getCozyLayout().upgrade.chipsRowRect.top,
+    );
+    tapRegion(app, stubCtx, "DRAWER_CLOSE", 1_300_100);
+
+    // Drain coins below 160 and test 0-inventory shuffle tool
+    platform.writeSave({ ...app.getSave(), coins: 40, sugarGems: 88 });
+    const lowCoinApp = new GameApp({
+      platform,
+      art: createStubArt(),
+      levels: [QUICK_WIN_LEVEL, RAPID_EIGHT_LEVEL],
+      catalog: CATALOG,
+      copy: COPY,
+      fontMetrics: FONT_METRICS,
+      manifest: MANIFEST,
+      todayIsoProvider: () => currentDay,
+    });
+    lowCoinApp.startCampaignStage(1);
+    lowCoinApp.render(stubCtx, 2_000);
+    tapRegion(lowCoinApp, stubCtx, "TOOL_SHUFFLE", 2_100);
+    expect(lowCoinApp.getSave().sugarGems).toBe(88);
+    expect(lowCoinApp.getSave().coins).toBe(40);
+
+    // Clear stage 0 on Day 1, then advance to Day 2 and verify task reset
+    lowCoinApp.startCampaignStage(0);
+    const allSix = lowCoinApp.getSession().desk.items.map((i) => i.id);
+    tapAllTiles(lowCoinApp, stubCtx, allSix.slice(0, 3), 3_000);
+    lowCoinApp.tick(3_450);
+    lowCoinApp.tick(3_850);
+    tapAllTiles(lowCoinApp, stubCtx, allSix.slice(3, 6), 3_900);
+    lowCoinApp.tick(4_350);
+    lowCoinApp.tick(4_750);
+    expect(lowCoinApp.getSave().dailyTaskState?.stagesCleared).toBe(1);
+
+    tapRegion(lowCoinApp, stubCtx, "PAUSE_GO_SHOP", 4_800);
+    currentDay = "2026-12-11";
+    tapRegion(lowCoinApp, stubCtx, "SHOP_ENTRY_TASK", 5_000);
+    const coinsDay2 = lowCoinApp.getSave().coins;
+    tapRegion(lowCoinApp, stubCtx, "TASK_ACTION_clear_1_stage", 5_100);
+    // Day 2 task is 0/1 ("去调制"), so tapping launches stage instead of granting free coins!
+    expect(lowCoinApp.getSave().coins).toBe(coinsDay2);
+    expect(lowCoinApp.getScene()).toBe("MATCH3");
   });
 });

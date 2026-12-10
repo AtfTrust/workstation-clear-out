@@ -3,6 +3,7 @@ import {
   ALL_FACILITY_IDS,
   ALL_ITEM_IDS,
   CORE_ITEM_IDS,
+  type DailyTaskStateRecord,
   type DecorId,
   type FacilityId,
   type FacilityProgress,
@@ -224,6 +225,42 @@ function sanitizeTaskClaims(raw: unknown): Readonly<Record<string, readonly stri
   return out;
 }
 
+function sanitizeDailyTaskState(raw: unknown): DailyTaskStateRecord | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.date !== "string" || rec.date.trim().length === 0) {
+    return undefined;
+  }
+  return {
+    date: rec.date.trim(),
+    stagesCleared: Math.trunc(parseNonNegNumber(rec.stagesCleared, 0)),
+    segmentsUpgraded: Math.trunc(parseNonNegNumber(rec.segmentsUpgraded, 0)),
+    triosMatched: Math.trunc(parseNonNegNumber(rec.triosMatched, 0)),
+  };
+}
+
+function buildOptionalV4Extensions(
+  parsed: Record<string, unknown>,
+): Pick<SaveV4, "dailyTaskState" | "lastRevenueClaimMs" | "pendingShopCoins"> {
+  const dailyTaskState = sanitizeDailyTaskState(parsed.dailyTaskState);
+  const rawClaimMs = parsed.lastRevenueClaimMs;
+  const lastRevenueClaimMs =
+    typeof rawClaimMs === "number" && Number.isFinite(rawClaimMs) && rawClaimMs > 0
+      ? Math.trunc(rawClaimMs)
+      : undefined;
+  const rawPending = parsed.pendingShopCoins;
+  const pendingShopCoins =
+    typeof rawPending === "number" && Number.isFinite(rawPending) && rawPending >= 0
+      ? Math.trunc(rawPending)
+      : undefined;
+
+  return {
+    ...(dailyTaskState ? { dailyTaskState } : {}),
+    ...(lastRevenueClaimMs !== undefined ? { lastRevenueClaimMs } : {}),
+    ...(pendingShopCoins !== undefined ? { pendingShopCoins } : {}),
+  };
+}
+
 function sanitizeActiveSession(raw: unknown): SaveV4["activeSession"] {
   if (typeof raw !== "object" || raw === null) return null;
   const rec = raw as Record<string, unknown>;
@@ -264,6 +301,7 @@ function sanitizeSaveV4Object(parsed: Record<string, unknown>): SaveV4 {
     checkInDay: parseBoundedInt(parsed.checkInDay, 0, 7, 0),
     lastCheckInDate: parseStringOr(parsed.lastCheckInDate),
     taskClaimsByDate: sanitizeTaskClaims(parsed.taskClaimsByDate),
+    ...buildOptionalV4Extensions(parsed),
     inventory: sanitizeInventoryV4(parsed.inventory),
     unlockedLevelIndex: unlocked,
     completedLevelIds: completed,

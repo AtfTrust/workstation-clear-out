@@ -16,6 +16,7 @@ import type {
 } from "../configs/types";
 import { WebPlatformAdapter } from "../infra/web/web-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
+import { clearStrokeTextCache } from "../render/stroke-text-cache";
 import { setRuntimeFontFamily } from "../render/typography";
 import { GameApp } from "./game-app";
 
@@ -62,6 +63,11 @@ function attachGlobalAudioUnlock(g: DomGlobalLike, platform: WebPlatformAdapter)
   }
 }
 
+function notifyBundledFontReady(): void {
+  setRuntimeFontFamily("WcoRounded");
+  clearStrokeTextCache();
+}
+
 function preloadBundledGameFont(g: DomGlobalLike): void {
   const fonts = g.document?.fonts;
   if (!fonts) return;
@@ -74,7 +80,7 @@ function preloadBundledGameFont(g: DomGlobalLike): void {
         .load()
         .then((loaded) => {
           fonts.add?.(loaded);
-          setRuntimeFontFamily("WcoRounded");
+          notifyBundledFontReady();
         })
         .catch(() => {});
       return;
@@ -82,7 +88,12 @@ function preloadBundledGameFont(g: DomGlobalLike): void {
       // Fallback to document.fonts.load
     }
   }
-  void fonts.load?.('400 24px "WcoRounded"', "云朵鸭鸭茶铺消消乐新品解锁升级装修上架撤回洗牌移出");
+  void fonts
+    .load?.('400 24px "WcoRounded"', "云朵鸭鸭茶铺消消乐新品解锁升级装修上架撤回洗牌移出")
+    ?.then(() => {
+      notifyBundledFontReady();
+    })
+    .catch(() => {});
 }
 
 function installLongPressSelectionGuards(

@@ -16,6 +16,7 @@ import type {
 } from "../configs/types";
 import { WeChatPlatformAdapter } from "../infra/wechat/wechat-platform-adapter";
 import { type ImageLike, loadArtRegistry } from "../render/assets";
+import { type OffscreenCanvasLike, setStrokeTextCanvasFactory } from "../render/stroke-text-cache";
 import { setRuntimeFontFamily } from "../render/typography";
 import { GameApp } from "./game-app";
 
@@ -61,6 +62,19 @@ function tryLoadBundledWeChatFont(runtime: WxRuntime): void {
   }
 }
 
+function registerWeChatOffscreenCanvasFactory(runtime: WxRuntime): void {
+  setStrokeTextCanvasFactory((width, height) => {
+    try {
+      const offscreen = runtime.createCanvas();
+      offscreen.width = width;
+      offscreen.height = height;
+      return offscreen as unknown as OffscreenCanvasLike;
+    } catch {
+      return null;
+    }
+  });
+}
+
 function attachWeChatLifecycleEvents(
   runtime: WxRuntime,
   app: GameApp,
@@ -94,6 +108,9 @@ function bootWeChatGame(): void {
   const canvas = wx.createCanvas();
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+
+  // Register secondary wx.createCanvas() factory AFTER main on-screen canvas creation
+  registerWeChatOffscreenCanvasFactory(wx);
 
   const adUnitId = typeof __REWARDED_AD_UNIT_ID__ === "string" ? __REWARDED_AD_UNIT_ID__ : "";
   const platform = new WeChatPlatformAdapter({

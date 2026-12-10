@@ -6,6 +6,7 @@ profiles/
 coverage/
 build/web/
 build/qa/
+build/wechatgame/
 .env
 .env.local
 private.*.key
