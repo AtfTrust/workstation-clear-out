@@ -14,10 +14,12 @@ import type {
 import type { CozyLayoutRects } from "../core/cozy-layout";
 import {
   type ClearingBatchState,
+  type SessionAction,
   type SessionEvent,
   type SessionState,
   createInitialSession,
   exportSessionTelemetry,
+  getPropStageStatus,
   isSessionBusy,
   reduceSession,
 } from "../core/session-reducer";
@@ -25,7 +27,9 @@ import {
   type StageVictorySettlement,
   applyStageVictoryToSave,
   consumePropFromSave,
+  evaluatePurePropPayment,
   purchasePropWithCurrency,
+  resolvePureAdOrTicketPropUse,
 } from "../core/teashop-meta";
 import type { TraySlot } from "../core/tray/tray-machine";
 import type {
@@ -51,7 +55,8 @@ export interface PlayTickEffects {
 
 export interface ToolInvokeOutcome {
   readonly ok: boolean;
-  readonly reason?: "TOOL_BUSY" | "UNUSABLE" | "NO_FUNDS";
+  readonly reason?: "TOOL_BUSY" | "STAGE_LIMIT_REACHED" | "UNUSABLE" | "NO_FUNDS" | "AD_CANCELLED";
+  readonly usedSource?: "FREE_PROTECTED" | "TICKET" | "REWARDED_AD" | "COINS";
   readonly nextSave: SaveV4;
   readonly cueId: AudioCueId;
 }
@@ -115,23 +120,19 @@ function collectMatchingSlotIndices(
   ];
 }
 
-function isToolCurrentlyUsable(session: SessionState, prop: PropKind): boolean {
-  if (session.phase !== "PLAYING") return false;
-  if (prop === "undo") {
-    const last = session.history[session.history.length - 1];
-    if (!last || !session.tray.some((s) => s.itemId === last.itemId)) return false;
-    if (last.prevItem.zone === "hold") {
-      const holdCount = session.desk.items.filter((i) => i.zone === "hold").length;
-      return holdCount < 3;
-    }
-    return true;
+function buildPropAction(prop: PropKind): SessionAction {
+  switch (prop) {
+    case "undo":
+      return { type: "UNDO", useFreeQuota: false };
+    case "shuffle":
+      return { type: "SHUFFLE", useFreeQuota: false };
+    case "moveOut":
+      return { type: "MOVE_OUT", useFreeQuota: false };
+    case "expandSlot":
+      return { type: "EXPAND_SLOT" };
+    case "eliminatePair":
+      return { type: "ELIMINATE_PAIR" };
   }
-  if (prop === "shuffle") {
-    return session.desk.items.length > 1;
-  }
-  const hasHold = session.desk.items.some((i) => i.zone === "hold");
-  const hasLanded = session.tray.some((s) => s.flightState === "landed");
-  return !hasHold && hasLanded;
 }
 
 function spendOrBuyOneProp(
@@ -156,6 +157,8 @@ const TOOL_CUE_BY_PROP: Readonly<Record<PropKind, AudioCueId>> = {
   undo: "undo_pop",
   shuffle: "shuffle_cards",
   moveOut: "move_out_pop",
+  expandSlot: "sugar_chime",
+  eliminatePair: "match_drawer",
 };
 
 export class PlayController {
@@ -496,18 +499,32 @@ export class PlayController {
     };
   }
 
-  public useTool(prop: PropKind, nowMs: number, save: SaveV4): ToolInvokeOutcome {
-    const actionType = prop === "undo" ? "UNDO" : prop === "shuffle" ? "SHUFFLE" : "MOVE_OUT";
+  private precheckToolInvoke(
+    prop: PropKind,
+    nowMs: number,
+    save: SaveV4,
+  ): ToolInvokeOutcome | null {
+    const action = buildPropAction(prop);
     if (isSessionBusy(this.session)) {
-      reduceSession(this.session, { type: actionType, useFreeQuota: false });
+      reduceSession(this.session, action);
       this.busyShake = { tool: prop, startMs: nowMs };
       return { ok: false, reason: "TOOL_BUSY", nextSave: save, cueId: "blocked_wood" };
     }
-
-    if (!isToolCurrentlyUsable(this.session, prop)) {
+    const status = getPropStageStatus(this.session, prop);
+    if (status.stageLimitReached) {
+      this.busyShake = { tool: prop, startMs: nowMs };
+      return { ok: false, reason: "STAGE_LIMIT_REACHED", nextSave: save, cueId: "blocked_wood" };
+    }
+    if (!status.usable) {
       this.busyShake = { tool: prop, startMs: nowMs };
       return { ok: false, reason: "UNUSABLE", nextSave: save, cueId: "blocked_wood" };
     }
+    return null;
+  }
+
+  public useTool(prop: PropKind, nowMs: number, save: SaveV4): ToolInvokeOutcome {
+    const blocked = this.precheckToolInvoke(prop, nowMs, save);
+    if (blocked) return blocked;
 
     const payment = spendOrBuyOneProp(save, prop, this.session.config.adProtected);
     if (!payment.ok) {
@@ -515,7 +532,7 @@ export class PlayController {
       return { ok: false, reason: "NO_FUNDS", nextSave: save, cueId: "blocked_wood" };
     }
 
-    const out = reduceSession(this.session, { type: actionType, useFreeQuota: false });
+    const out = reduceSession(this.session, buildPropAction(prop));
     this.session = out.state;
     if (prop === "shuffle") {
       this.shuffleStartMs = nowMs;
@@ -527,9 +544,51 @@ export class PlayController {
     };
   }
 
+  public async useToolPureAdOrTicket(
+    prop: PropKind,
+    nowMs: number,
+    save: SaveV4,
+    requestAd: () => Promise<{ readonly granted: boolean }>,
+  ): Promise<ToolInvokeOutcome> {
+    const blocked = this.precheckToolInvoke(prop, nowMs, save);
+    if (blocked) return blocked;
+
+    const adProtected = this.session.config.adProtected;
+    const gate = evaluatePurePropPayment(save, prop, adProtected);
+    let adGranted = false;
+    if (gate.mode === "AD_REQUIRED") {
+      const adRes = await requestAd();
+      adGranted = adRes.granted;
+      if (!adGranted) {
+        this.busyShake = { tool: prop, startMs: nowMs };
+        return { ok: false, reason: "AD_CANCELLED", nextSave: save, cueId: "blocked_wood" };
+      }
+      const postAdBlocked = this.precheckToolInvoke(prop, nowMs, save);
+      if (postAdBlocked) return postAdBlocked;
+    }
+
+    const settled = resolvePureAdOrTicketPropUse(save, prop, { adProtected, adGranted });
+    if (!settled.ok) {
+      this.busyShake = { tool: prop, startMs: nowMs };
+      return { ok: false, reason: "AD_CANCELLED", nextSave: save, cueId: "blocked_wood" };
+    }
+
+    const out = reduceSession(this.session, buildPropAction(prop));
+    this.session = out.state;
+    if (prop === "shuffle") {
+      this.shuffleStartMs = nowMs;
+    }
+    return {
+      ok: true,
+      usedSource: settled.usedSource === "REJECTED" ? "REWARDED_AD" : settled.usedSource,
+      nextSave: settled.nextSave,
+      cueId: TOOL_CUE_BY_PROP[prop],
+    };
+  }
+
   public rescueFromBoxFull(source: "COMPLETED" | "NO_FILL_FREE_FALLBACK"): boolean {
     const hasHold = this.session.desk.items.some((i) => i.zone === "hold");
-    if (!hasHold && this.session.tray.length > 0) {
+    if (!hasHold && this.session.moveOutUsedCount < 1 && this.session.tray.length > 0) {
       const moved = reduceSession(this.session, { type: "MOVE_OUT", useFreeQuota: false });
       if (moved.state.phase === "PLAYING") {
         this.session = moved.state;

@@ -326,7 +326,7 @@ describe("GameApp 4-view routing, OverlayStack deadlock freedom & two-phase Matc
       ...s0,
       unlockedLevelIndex: 5,
       coins: 1000,
-      inventory: { undo: 2, shuffle: 2, moveOut: 2 },
+      inventory: { undo: 2, shuffle: 2, moveOut: 2, expandSlot: 1, eliminatePair: 1 },
     });
 
     const ctx = createStubCanvasCtx();
@@ -495,7 +495,7 @@ describe("GameApp 4-view routing, OverlayStack deadlock freedom & two-phase Matc
       sugarGems: 88,
       unlockedLevelIndex: 5,
       lastRevenueClaimMs: 1_000,
-      inventory: { undo: 0, shuffle: 0, moveOut: 0 },
+      inventory: { undo: 0, shuffle: 0, moveOut: 0, expandSlot: 0, eliminatePair: 0 },
     });
 
     const app = new GameApp({

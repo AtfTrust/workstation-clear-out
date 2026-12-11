@@ -9,6 +9,7 @@ import {
   type FacilityId,
   type FacilityProgress,
   type ItemId,
+  type OfflineEarningsSnapshot,
   PROP_PRICES,
   PROP_SUGAR_GEM_PRICES,
   type PropInventory,
@@ -28,6 +29,8 @@ export const CHAPTER_TITLES: Readonly<Record<ChapterId, string>> = {
 
 export const MAX_IDLE_REVENUE_MINUTES = 180;
 export const MIN_CLAIMABLE_REVENUE_COINS = 15;
+export const MIN_OFFLINE_PROMPT_MINUTES = 3;
+export const MIN_OFFLINE_PROMPT_MS = MIN_OFFLINE_PROMPT_MINUTES * 60_000;
 
 export interface CheckInDayRewardSpec {
   readonly day: number;
@@ -40,9 +43,9 @@ export const DAILY_CHECK_IN_REWARDS: readonly CheckInDayRewardSpec[] = [
   { day: 1, coins: 180, sugarGems: 5, bonusProp: null },
   { day: 2, coins: 220, sugarGems: 8, bonusProp: null },
   { day: 3, coins: 260, sugarGems: 10, bonusProp: "undo" },
-  { day: 4, coins: 300, sugarGems: 10, bonusProp: null },
+  { day: 4, coins: 300, sugarGems: 10, bonusProp: "expandSlot" },
   { day: 5, coins: 350, sugarGems: 12, bonusProp: "shuffle" },
-  { day: 6, coins: 420, sugarGems: 15, bonusProp: null },
+  { day: 6, coins: 420, sugarGems: 15, bonusProp: "eliminatePair" },
   { day: 7, coins: 600, sugarGems: 25, bonusProp: "moveOut" },
 ];
 
@@ -113,6 +116,17 @@ export interface TaskClaimOutcome {
 export interface ShopRevenueClaimOutcome {
   readonly ok: boolean;
   readonly coinsGranted: number;
+  readonly nextSave: SaveV4;
+}
+
+export interface PurePropPaymentEvaluation {
+  readonly mode: "FREE_PROTECTED" | "TICKET_READY" | "AD_REQUIRED";
+  readonly ticketsRemaining: number;
+}
+
+export interface PurePropConsumeOutcome {
+  readonly ok: boolean;
+  readonly usedSource: "FREE_PROTECTED" | "TICKET" | "REWARDED_AD" | "REJECTED";
   readonly nextSave: SaveV4;
 }
 
@@ -305,6 +319,127 @@ export function claimShopPassiveRevenue(
       pendingShopCoins: 0,
     },
   };
+}
+
+export function evaluateLoginOfflineEarnings(
+  save: SaveV4,
+  loginNowMs: number,
+  catalog?: FacilitiesCatalog,
+): OfflineEarningsSnapshot | null {
+  const anchor = save.lastRevenueClaimMs;
+  if (
+    anchor === undefined ||
+    anchor <= 0 ||
+    !Number.isFinite(loginNowMs) ||
+    loginNowMs - anchor < MIN_OFFLINE_PROMPT_MS
+  ) {
+    return null;
+  }
+
+  const safeLoginMs = Math.trunc(loginNowMs);
+  const rawMinutes = (safeLoginMs - anchor) / 60_000;
+  const effectiveMinutes = Math.min(MAX_IDLE_REVENUE_MINUTES, rawMinutes);
+  const rate = computeShopCoinsPerMinute(save, catalog);
+  const capCoins = rate * MAX_IDLE_REVENUE_MINUTES;
+  const stored = Math.max(0, save.pendingShopCoins ?? 0);
+  const baseCoins = Math.min(capCoins, stored + Math.floor(effectiveMinutes * rate));
+
+  if (baseCoins < MIN_CLAIMABLE_REVENUE_COINS) {
+    return null;
+  }
+
+  return {
+    anchorMs: anchor,
+    snapshotUntilMs: safeLoginMs,
+    elapsedMinutes: Math.floor(rawMinutes),
+    effectiveMinutes: Math.floor(effectiveMinutes),
+    capped: rawMinutes >= MAX_IDLE_REVENUE_MINUTES,
+    coinsPerMinute: rate,
+    baseCoins,
+    doubleAdCoins: baseCoins * 2,
+  };
+}
+
+export function settleLoginOfflineEarnings(
+  save: SaveV4,
+  snapshot: OfflineEarningsSnapshot,
+  claimNowMs: number,
+  multiplier: 1 | 2 = 1,
+): ShopRevenueClaimOutcome {
+  if (
+    snapshot.baseCoins < MIN_CLAIMABLE_REVENUE_COINS ||
+    save.lastRevenueClaimMs === undefined ||
+    save.lastRevenueClaimMs !== snapshot.anchorMs
+  ) {
+    return { ok: false, coinsGranted: 0, nextSave: save };
+  }
+
+  const safeClaimMs =
+    Number.isFinite(claimNowMs) && claimNowMs > snapshot.snapshotUntilMs
+      ? Math.trunc(claimNowMs)
+      : snapshot.snapshotUntilMs;
+  const granted = multiplier === 2 ? snapshot.doubleAdCoins : snapshot.baseCoins;
+
+  return {
+    ok: true,
+    coinsGranted: granted,
+    nextSave: {
+      ...save,
+      coins: save.coins + granted,
+      lastRevenueClaimMs: safeClaimMs,
+      pendingShopCoins: 0,
+    },
+  };
+}
+
+export function touchSaveActiveTimestamp(save: SaveV4, activeNowMs: number): SaveV4 {
+  if (!Number.isFinite(activeNowMs) || activeNowMs <= 0) return save;
+  const safeNow = Math.trunc(activeNowMs);
+  const currentAnchor = save.lastRevenueClaimMs ?? 0;
+  if (safeNow <= currentAnchor) {
+    return save;
+  }
+  return {
+    ...save,
+    lastRevenueClaimMs: safeNow,
+  };
+}
+
+export function evaluatePurePropPayment(
+  save: SaveV4,
+  prop: PropKind,
+  adProtected: boolean,
+): PurePropPaymentEvaluation {
+  const tickets = Math.max(0, save.inventory[prop]);
+  if (adProtected) {
+    return { mode: "FREE_PROTECTED", ticketsRemaining: tickets };
+  }
+  if (tickets > 0) {
+    return { mode: "TICKET_READY", ticketsRemaining: tickets };
+  }
+  return { mode: "AD_REQUIRED", ticketsRemaining: 0 };
+}
+
+export function resolvePureAdOrTicketPropUse(
+  save: SaveV4,
+  prop: PropKind,
+  options: { readonly adProtected: boolean; readonly adGranted?: boolean },
+): PurePropConsumeOutcome {
+  if (options.adProtected) {
+    return { ok: true, usedSource: "FREE_PROTECTED", nextSave: save };
+  }
+  if (save.inventory[prop] > 0) {
+    const consumed = consumePropFromSave(save, prop);
+    return {
+      ok: consumed.ok,
+      usedSource: consumed.ok ? "TICKET" : "REJECTED",
+      nextSave: consumed.nextSave,
+    };
+  }
+  if (options.adGranted === true) {
+    return { ok: true, usedSource: "REWARDED_AD", nextSave: save };
+  }
+  return { ok: false, usedSource: "REJECTED", nextSave: save };
 }
 
 export function isFacilityMaxed(cfg: FacilityConfig, progress: FacilityProgress): boolean {
@@ -616,6 +751,7 @@ function computeFacilityStageCoinBonus(save: SaveV4, catalog?: FacilitiesCatalog
 function addBossVictoryGift(inv: PropInventory, grantGift: boolean): PropInventory {
   if (!grantGift) return inv;
   return {
+    ...inv,
     undo: inv.undo + 1,
     shuffle: inv.shuffle + 1,
     moveOut: inv.moveOut + 1,

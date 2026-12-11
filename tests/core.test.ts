@@ -441,8 +441,13 @@ describe("Gate 9 · v4.0 Cloud Duck Teashop Core Engine, Concurrency Locks & Met
     const consumed = consumePropFromSave(boughtGem.nextSave, "moveOut");
     expect(consumed.ok).toBe(true);
     expect(
-      consumePropFromSave({ ...save, inventory: { undo: 0, shuffle: 0, moveOut: 0 } }, "moveOut")
-        .ok,
+      consumePropFromSave(
+        {
+          ...save,
+          inventory: { undo: 0, shuffle: 0, moveOut: 0, expandSlot: 0, eliminatePair: 0 },
+        },
+        "moveOut",
+      ).ok,
     ).toBe(false);
     expect(grantPropToSave(save, "moveOut", 2).inventory.moveOut).toBe(save.inventory.moveOut + 2);
 

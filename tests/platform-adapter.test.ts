@@ -191,7 +191,7 @@ describe("PlatformAdapter getMenuButtonRect, SaveV4 persistence & 23-cue teashop
       sugarGems: 45,
       shopLevel: 3,
       unlockedLevelIndex: 2,
-      inventory: { undo: 4, shuffle: 3, moveOut: 2 },
+      inventory: { undo: 4, shuffle: 3, moveOut: 2, expandSlot: 1, eliminatePair: 1 },
     });
     adapter.writeSave({
       ...s0,
@@ -199,7 +199,7 @@ describe("PlatformAdapter getMenuButtonRect, SaveV4 persistence & 23-cue teashop
       sugarGems: 60,
       shopLevel: 4,
       unlockedLevelIndex: 5,
-      inventory: { undo: 5, shuffle: 3, moveOut: 2 },
+      inventory: { undo: 5, shuffle: 3, moveOut: 2, expandSlot: 1, eliminatePair: 1 },
     });
 
     adapter.injectRawKey(SAVE_SLOT_A_KEY, "corrupted_payload");

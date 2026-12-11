@@ -106,6 +106,8 @@ const PROP_BADGE_ICON: Readonly<Record<PropKind, CozyIconId>> = {
   undo: "undo",
   shuffle: "shuffle",
   moveOut: "moveOut",
+  expandSlot: "plus",
+  eliminatePair: "sparkle",
 };
 
 function drawCozyModalBackdropCard(

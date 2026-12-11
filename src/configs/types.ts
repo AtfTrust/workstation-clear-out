@@ -171,27 +171,78 @@ export interface FacilitiesCatalog {
   readonly decors: readonly ShopDecorConfig[];
 }
 
-export type PropKind = "undo" | "shuffle" | "moveOut";
+export type PropKind = "undo" | "shuffle" | "moveOut" | "expandSlot" | "eliminatePair";
 
-export const ALL_PROP_KINDS: readonly PropKind[] = ["undo", "shuffle", "moveOut"];
+export const ALL_PROP_KINDS: readonly PropKind[] = [
+  "undo",
+  "shuffle",
+  "moveOut",
+  "expandSlot",
+  "eliminatePair",
+];
 
 export interface PropInventory {
   readonly undo: number;
   readonly shuffle: number;
   readonly moveOut: number;
+  readonly expandSlot: number;
+  readonly eliminatePair: number;
 }
+
+export const PROP_STAGE_LIMITS: Readonly<Record<PropKind, number | null>> = {
+  undo: null,
+  shuffle: null,
+  moveOut: 1,
+  expandSlot: 1,
+  eliminatePair: null,
+};
 
 export const PROP_PRICES: Readonly<Record<PropKind, number>> = {
   undo: 120,
   shuffle: 160,
   moveOut: 220,
+  expandSlot: 260,
+  eliminatePair: 240,
 };
 
 export const PROP_SUGAR_GEM_PRICES: Readonly<Record<PropKind, number>> = {
   undo: 12,
   shuffle: 15,
   moveOut: 20,
+  expandSlot: 24,
+  eliminatePair: 22,
 };
+
+export type DungeonMissionId =
+  | "fresh_rush"
+  | "blind_box"
+  | "peak_pressure"
+  | "party_platter"
+  | "barista_ace";
+
+export const ALL_DUNGEON_MISSION_IDS: readonly DungeonMissionId[] = [
+  "fresh_rush",
+  "blind_box",
+  "peak_pressure",
+  "party_platter",
+  "barista_ace",
+];
+
+export interface DungeonProgressRecord {
+  readonly cycle: number;
+  readonly claimedMissions: readonly DungeonMissionId[];
+}
+
+export interface OfflineEarningsSnapshot {
+  readonly anchorMs: number;
+  readonly snapshotUntilMs: number;
+  readonly elapsedMinutes: number;
+  readonly effectiveMinutes: number;
+  readonly capped: boolean;
+  readonly coinsPerMinute: number;
+  readonly baseCoins: number;
+  readonly doubleAdCoins: number;
+}
 
 export type ObstacleKind = "tray_rack" | "coaster" | "napping_duck";
 
@@ -552,6 +603,7 @@ export interface SaveV4 {
   readonly dailyTaskState?: DailyTaskStateRecord;
   readonly lastRevenueClaimMs?: number;
   readonly pendingShopCoins?: number;
+  readonly dungeonProgress?: DungeonProgressRecord;
   readonly inventory: PropInventory;
   readonly unlockedLevelIndex: number;
   readonly completedLevelIds: readonly string[];

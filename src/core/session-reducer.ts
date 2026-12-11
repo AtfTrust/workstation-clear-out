@@ -5,6 +5,7 @@ import {
   type DeskState,
   ITEM_CATEGORY_MAP,
   type ItemId,
+  PROP_STAGE_LIMITS,
   type PropKind,
   type SessionTelemetrySnapshot,
   type TeashopCategoryId,
@@ -29,6 +30,8 @@ import {
   landSlotInTray,
 } from "./tray/tray-machine";
 
+export const MAX_EXPANDED_TRAY_CAPACITY = 8;
+
 export type SessionPhase = "PLAYING" | "BOX_FULL" | "CLEARED";
 
 export interface ClearingBatchState {
@@ -40,6 +43,13 @@ export interface ClearingBatchState {
 export interface CoreHistoryEntry {
   readonly itemId: string;
   readonly prevItem: DeskItem;
+}
+
+export interface PropStageStatus {
+  readonly usable: boolean;
+  readonly stageLimitReached: boolean;
+  readonly usedCount: number;
+  readonly maxPerStage: number | null;
 }
 
 export type SessionEvent =
@@ -84,6 +94,14 @@ export type SessionEvent =
   | { readonly type: "UNDO_APPLIED"; readonly restoredItem: DeskItem | null }
   | { readonly type: "SHUFFLE_APPLIED" }
   | { readonly type: "MOVE_OUT_APPLIED"; readonly movedItems: readonly DeskItem[] }
+  | { readonly type: "SLOT_EXPANDED"; readonly trayCapacity: number }
+  | {
+      readonly type: "PAIR_TRIO_ELIMINATED";
+      readonly itemType: ItemId;
+      readonly eliminatedItemIds: readonly string[];
+      readonly fromTrayCount: number;
+      readonly fromDeskCount: number;
+    }
   | { readonly type: "REWIND_APPLIED"; readonly restoredItems: readonly DeskItem[] }
   | { readonly type: "BOX_FULL" }
   | { readonly type: "DESK_CLEARED" };
@@ -95,6 +113,8 @@ export type SessionAction =
   | { readonly type: "UNDO"; readonly useFreeQuota?: boolean }
   | { readonly type: "SHUFFLE"; readonly useFreeQuota?: boolean }
   | { readonly type: "MOVE_OUT"; readonly useFreeQuota?: boolean }
+  | { readonly type: "EXPAND_SLOT" }
+  | { readonly type: "ELIMINATE_PAIR" }
   | { readonly type: "GRANT_AD_UNDOS"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
   | { readonly type: "GRANT_AD_SHUFFLE"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
   | { readonly type: "GRANT_AD_MOVE_OUT"; readonly source: "COMPLETED" | "NO_FILL_FREE_FALLBACK" }
@@ -123,6 +143,8 @@ export interface SessionState {
   readonly categoryStreak: number;
   readonly earnedCoins: number;
   readonly revivesUsed: number;
+  readonly moveOutUsedCount: number;
+  readonly expandSlotUsedCount: number;
   readonly freeUndosRemaining: number;
   readonly freeShufflesRemaining: number;
   readonly freeMoveOutsRemaining: number;
@@ -192,6 +214,8 @@ export function createInitialSession(
     categoryStreak: 0,
     earnedCoins: 0,
     revivesUsed: 0,
+    moveOutUsedCount: 0,
+    expandSlotUsedCount: 0,
     freeUndosRemaining: 2,
     freeShufflesRemaining: 1,
     freeMoveOutsRemaining: 1,
@@ -760,6 +784,11 @@ function buildMovedOutHoldItems(movedSlots: readonly TraySlot[]): DeskItem[] {
   }));
 }
 
+function isMoveOutQuotaBlocked(state: SessionState, useFreeQuota: boolean): boolean {
+  if (state.moveOutUsedCount >= 1) return true;
+  return useFreeQuota && !state.config.adProtected && state.freeMoveOutsRemaining <= 0;
+}
+
 function handleMoveOut(state: SessionState, useFreeQuota = false): ReduceOutcome {
   if (state.phase !== "PLAYING" && state.phase !== "BOX_FULL") {
     return { state, events: [] };
@@ -767,7 +796,7 @@ function handleMoveOut(state: SessionState, useFreeQuota = false): ReduceOutcome
   if (isSessionBusy(state)) {
     return { state, events: [{ type: "TOOL_BUSY", tool: "moveOut" }] };
   }
-  if (useFreeQuota && !state.config.adProtected && state.freeMoveOutsRemaining <= 0) {
+  if (isMoveOutQuotaBlocked(state, useFreeQuota)) {
     return { state, events: [] };
   }
 
@@ -798,11 +827,173 @@ function handleMoveOut(state: SessionState, useFreeQuota = false): ReduceOutcome
       tray: state.tray.filter((s) => !movedIdSet.has(s.itemId)),
       phase: "PLAYING",
       revivesUsed: state.revivesUsed + (wasBoxFullRescue ? 1 : 0),
+      moveOutUsedCount: state.moveOutUsedCount + 1,
       freeMoveOutsRemaining: nextFree,
       history: filterHistoryExcludingIds(state.history, movedIdSet),
       actionLog: [...state.actionLog, "MOVE_OUT"],
     },
     events: [{ type: "MOVE_OUT_APPLIED", movedItems }],
+  };
+}
+
+function handleExpandSlot(state: SessionState): ReduceOutcome {
+  if (state.phase !== "PLAYING") return { state, events: [] };
+  if (isSessionBusy(state)) {
+    return { state, events: [{ type: "TOOL_BUSY", tool: "expandSlot" }] };
+  }
+  if (state.expandSlotUsedCount >= 1 || state.trayCapacity >= MAX_EXPANDED_TRAY_CAPACITY) {
+    return { state, events: [] };
+  }
+
+  const nextCapacity = Math.min(MAX_EXPANDED_TRAY_CAPACITY, state.trayCapacity + 1);
+  return {
+    state: {
+      ...state,
+      trayCapacity: nextCapacity,
+      expandSlotUsedCount: state.expandSlotUsedCount + 1,
+      actionLog: [...state.actionLog, "EXPAND_SLOT"],
+    },
+    events: [{ type: "SLOT_EXPANDED", trayCapacity: nextCapacity }],
+  };
+}
+
+interface EliminationPlan {
+  readonly itemType: ItemId;
+  readonly trayIds: readonly string[];
+  readonly deskIds: readonly string[];
+}
+
+function rankDeskCandidatesForElimination(items: readonly DeskItem[], itemType: ItemId): string[] {
+  const zoneWeight = (zone: DeskItem["zone"]): number =>
+    zone === "hold" ? 0 : zone === "stack" ? 1 : 2;
+  return items
+    .filter((i) => i.itemType === itemType)
+    .slice()
+    .sort((a, b) => zoneWeight(a.zone) - zoneWeight(b.zone) || a.layer - b.layer)
+    .map((i) => i.id);
+}
+
+function groupLandedTrayIdsByType(tray: readonly TraySlot[]): Map<ItemId, string[]> {
+  const trayByType = new Map<ItemId, string[]>();
+  for (const slot of tray) {
+    if (slot.flightState !== "landed") continue;
+    const list = trayByType.get(slot.itemType) ?? [];
+    list.push(slot.itemId);
+    trayByType.set(slot.itemType, list);
+  }
+  return trayByType;
+}
+
+function findTrayPlanForCount(
+  items: readonly DeskItem[],
+  trayByType: ReadonlyMap<ItemId, string[]>,
+  targetTrayCount: 1 | 2,
+): EliminationPlan | null {
+  const neededDesk = 3 - targetTrayCount;
+  for (const [itemType, tIds] of trayByType.entries()) {
+    if (tIds.length !== targetTrayCount) continue;
+    const deskIds = rankDeskCandidatesForElimination(items, itemType);
+    if (deskIds.length >= neededDesk) {
+      return { itemType, trayIds: tIds, deskIds: deskIds.slice(0, neededDesk) };
+    }
+  }
+  return null;
+}
+
+function findMostPopulousDeskTrioType(items: readonly DeskItem[]): ItemId | null {
+  const deskCounts = new Map<ItemId, number>();
+  let bestType: ItemId | null = null;
+  let bestCount = 2;
+  for (const item of items) {
+    const next = (deskCounts.get(item.itemType) ?? 0) + 1;
+    deskCounts.set(item.itemType, next);
+    if (next > bestCount) {
+      bestCount = next;
+      bestType = item.itemType;
+    }
+  }
+  return bestType;
+}
+
+function buildEliminationPlan(state: SessionState): EliminationPlan | null {
+  const trayByType = groupLandedTrayIdsByType(state.tray);
+  const pairPlan = findTrayPlanForCount(state.desk.items, trayByType, 2);
+  if (pairPlan) return pairPlan;
+
+  const singlePlan = findTrayPlanForCount(state.desk.items, trayByType, 1);
+  if (singlePlan) return singlePlan;
+
+  const bestType = findMostPopulousDeskTrioType(state.desk.items);
+  if (!bestType) return null;
+  const deskIds = rankDeskCandidatesForElimination(state.desk.items, bestType).slice(0, 3);
+  return deskIds.length === 3 ? { itemType: bestType, trayIds: [], deskIds } : null;
+}
+
+function handleEliminatePair(state: SessionState): ReduceOutcome {
+  if (state.phase !== "PLAYING") return { state, events: [] };
+  if (isSessionBusy(state)) {
+    return { state, events: [{ type: "TOOL_BUSY", tool: "eliminatePair" }] };
+  }
+
+  const plan = buildEliminationPlan(state);
+  if (!plan) return { state, events: [] };
+
+  const allEliminatedIds = [...plan.trayIds, ...plan.deskIds];
+  const eliminatedSet = new Set(allEliminatedIds);
+  const events: SessionEvent[] = [
+    {
+      type: "PAIR_TRIO_ELIMINATED",
+      itemType: plan.itemType,
+      eliminatedItemIds: allEliminatedIds,
+      fromTrayCount: plan.trayIds.length,
+      fromDeskCount: plan.deskIds.length,
+    },
+  ];
+
+  const wasClutch = state.tray.length >= state.trayCapacity - 1 && plan.trayIds.length > 0;
+  const rew = awardTripletClearRewards(
+    state,
+    { itemType: plan.itemType, itemIds: allEliminatedIds, centerSlotIndex: 1 },
+    state.stepCount,
+    wasClutch,
+    events,
+  );
+
+  const nextTray = state.tray.filter((s) => !eliminatedSet.has(s.itemId));
+  const prunedDesk: DeskState = {
+    ...state.desk,
+    items: state.desk.items.filter((i) => !eliminatedSet.has(i.id)),
+  };
+  const board = refreshBoardState(prunedDesk, true, events);
+  const nextCleared = state.clearedTriplets + 1;
+  const waveCheck = resolveWaveOrEndPhase(
+    state,
+    board.desk,
+    board.floatingIds,
+    nextTray,
+    null,
+    events,
+  );
+
+  return {
+    state: {
+      ...state,
+      desk: waveCheck.desk,
+      floatingIds: waveCheck.floatingIds,
+      tray: nextTray,
+      waveIndex: waveCheck.waveIndex,
+      phase: waveCheck.phase,
+      clearedTriplets: nextCleared,
+      comboStreak: rew.comboStreak,
+      maxComboStreak: rew.maxComboStreak,
+      lastClearStep: rew.lastClearStep,
+      lastClearedCategory: rew.lastClearedCategory,
+      categoryStreak: rew.categoryStreak,
+      earnedCoins: state.earnedCoins + rew.coinsDelta + waveCheck.waveBonus,
+      history: filterHistoryExcludingIds(state.history, eliminatedSet),
+      actionLog: [...state.actionLog, "ELIMINATE_PAIR"],
+    },
+    events,
   };
 }
 
@@ -832,27 +1023,63 @@ function rewindUpToThreeFromHistory(
   return { nextDesk, restoredItems, removedFromTray };
 }
 
+function buildElevatedRescueBoardItems(
+  desk: DeskState,
+  rescueSlots: readonly TraySlot[],
+  reviveSeq: number,
+): DeskItem[] {
+  const topLayer = desk.maxLayer + 2 + reviveSeq;
+  return rescueSlots.map((slot, idx) => ({
+    id: slot.itemId,
+    itemType: slot.itemType,
+    zone: "board",
+    x: 115 + idx * 56,
+    y: 138,
+    zIndex: 200 + reviveSeq * 10 + idx,
+    hx: -60 - reviveSeq * 6 - idx * 2,
+    hy: -60,
+    layer: topLayer,
+    stickyCovered: false,
+    folderDepth: 0,
+    folderTotal: 1,
+    jitterAngleDeg: 0,
+    jitterX: 0,
+    jitterY: 0,
+  }));
+}
+
 function handleRewindThree(
   state: SessionState,
   source: "COMPLETED" | "NO_FILL_FREE_FALLBACK",
 ): ReduceOutcome {
   if (isSessionBusy(state) || state.tray.length === 0) return { state, events: [] };
 
+  const targetRescueCount = Math.min(3, state.tray.length);
   let { nextDesk, restoredItems, removedFromTray } = rewindUpToThreeFromHistory(
     state.desk,
     state.tray,
     state.history,
   );
 
-  if (restoredItems.length === 0) {
-    const fallbackSlots = state.tray.slice(0, Math.min(3, state.tray.length));
-    if (nextDesk.items.some((i) => i.zone === "hold") || fallbackSlots.length === 0) {
-      return { state, events: [] };
+  if (restoredItems.length < targetRescueCount) {
+    const deficit = targetRescueCount - restoredItems.length;
+    const remainingSlots = state.tray
+      .filter((s) => !removedFromTray.has(s.itemId))
+      .slice(0, deficit);
+
+    if (remainingSlots.length > 0) {
+      const hasHold = nextDesk.items.some((i) => i.zone === "hold");
+      const extraItems = !hasHold
+        ? buildMovedOutHoldItems(remainingSlots)
+        : buildElevatedRescueBoardItems(nextDesk, remainingSlots, state.revivesUsed + 1);
+      nextDesk = {
+        ...nextDesk,
+        maxLayer: Math.max(nextDesk.maxLayer, ...extraItems.map((i) => i.layer)),
+        items: [...nextDesk.items, ...extraItems],
+      };
+      restoredItems = [...restoredItems, ...extraItems];
+      removedFromTray = new Set([...removedFromTray, ...remainingSlots.map((s) => s.itemId)]);
     }
-    const fallbackHold = buildMovedOutHoldItems(fallbackSlots);
-    nextDesk = { ...nextDesk, items: [...nextDesk.items, ...fallbackHold] };
-    restoredItems = fallbackHold;
-    removedFromTray = new Set(fallbackSlots.map((s) => s.itemId));
   }
 
   return {
@@ -870,6 +1097,55 @@ function handleRewindThree(
     },
     events: [{ type: "REWIND_APPLIED", restoredItems }],
   };
+}
+
+function isUndoCurrentlyUsable(state: SessionState): boolean {
+  const last = state.history[state.history.length - 1];
+  if (!last || !state.tray.some((s) => s.itemId === last.itemId)) return false;
+  if (last.prevItem.zone === "hold") {
+    const holdCount = state.desk.items.filter((i) => i.zone === "hold").length;
+    return holdCount < 3;
+  }
+  return true;
+}
+
+export function getPropStageStatus(state: SessionState, prop: PropKind): PropStageStatus {
+  const maxPerStage = PROP_STAGE_LIMITS[prop];
+  const usedCount =
+    prop === "moveOut"
+      ? state.moveOutUsedCount
+      : prop === "expandSlot"
+        ? state.expandSlotUsedCount
+        : 0;
+  const stageLimitReached = maxPerStage !== null && usedCount >= maxPerStage;
+
+  if (state.phase !== "PLAYING" || stageLimitReached) {
+    return { usable: false, stageLimitReached, usedCount, maxPerStage };
+  }
+
+  let usable = false;
+  switch (prop) {
+    case "undo":
+      usable = isUndoCurrentlyUsable(state);
+      break;
+    case "shuffle":
+      usable = state.desk.items.length > 1;
+      break;
+    case "moveOut": {
+      const hasHold = state.desk.items.some((i) => i.zone === "hold");
+      const hasLanded = state.tray.some((s) => s.flightState === "landed");
+      usable = !hasHold && hasLanded;
+      break;
+    }
+    case "expandSlot":
+      usable = state.trayCapacity < MAX_EXPANDED_TRAY_CAPACITY;
+      break;
+    case "eliminatePair":
+      usable = buildEliminationPlan(state) !== null;
+      break;
+  }
+
+  return { usable, stageLimitReached, usedCount, maxPerStage };
 }
 
 function reduceAdGrantAction(
@@ -926,6 +1202,10 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
       return handleShuffle(state, action.useFreeQuota ?? false);
     case "MOVE_OUT":
       return handleMoveOut(state, action.useFreeQuota ?? false);
+    case "EXPAND_SLOT":
+      return handleExpandSlot(state);
+    case "ELIMINATE_PAIR":
+      return handleEliminatePair(state);
     case "GRANT_AD_UNDOS":
     case "GRANT_AD_SHUFFLE":
     case "GRANT_AD_MOVE_OUT":
@@ -945,28 +1225,24 @@ export function reduceSession(state: SessionState, action: SessionAction): Reduc
   }
 }
 
+const REPLAY_STATIC_ACTIONS: Readonly<Record<string, SessionAction>> = {
+  UNDO: { type: "UNDO", useFreeQuota: false },
+  SHUFFLE: { type: "SHUFFLE", useFreeQuota: false },
+  MOVE_OUT: { type: "MOVE_OUT", useFreeQuota: false },
+  EXPAND_SLOT: { type: "EXPAND_SLOT" },
+  ELIMINATE_PAIR: { type: "ELIMINATE_PAIR" },
+  AD_UNDO: { type: "GRANT_AD_UNDOS", source: "COMPLETED" },
+  AD_SHUFFLE: { type: "GRANT_AD_SHUFFLE", source: "COMPLETED" },
+  AD_MOVE_OUT: { type: "GRANT_AD_MOVE_OUT", source: "COMPLETED" },
+  REWIND_THREE: { type: "REWIND_THREE", source: "COMPLETED" },
+};
+
 function replaySingleToken(session: SessionState, token: string): SessionState {
   if (token.startsWith("TAP:")) {
     return reduceSession(session, { type: "TAP_ITEM", itemId: token.slice(4) }).state;
   }
-  switch (token) {
-    case "UNDO":
-      return reduceSession(session, { type: "UNDO", useFreeQuota: false }).state;
-    case "SHUFFLE":
-      return reduceSession(session, { type: "SHUFFLE", useFreeQuota: false }).state;
-    case "MOVE_OUT":
-      return reduceSession(session, { type: "MOVE_OUT", useFreeQuota: false }).state;
-    case "AD_UNDO":
-      return reduceSession(session, { type: "GRANT_AD_UNDOS", source: "COMPLETED" }).state;
-    case "AD_SHUFFLE":
-      return reduceSession(session, { type: "GRANT_AD_SHUFFLE", source: "COMPLETED" }).state;
-    case "AD_MOVE_OUT":
-      return reduceSession(session, { type: "GRANT_AD_MOVE_OUT", source: "COMPLETED" }).state;
-    case "REWIND_THREE":
-      return reduceSession(session, { type: "REWIND_THREE", source: "COMPLETED" }).state;
-    default:
-      return session;
-  }
+  const mapped = REPLAY_STATIC_ACTIONS[token];
+  return mapped ? reduceSession(session, mapped).state : session;
 }
 
 export function replayActionLog(

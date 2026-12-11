@@ -1,10 +1,13 @@
 import {
   ALL_DECOR_IDS,
+  ALL_DUNGEON_MISSION_IDS,
   ALL_FACILITY_IDS,
   ALL_ITEM_IDS,
   CORE_ITEM_IDS,
   type DailyTaskStateRecord,
   type DecorId,
+  type DungeonMissionId,
+  type DungeonProgressRecord,
   type FacilityId,
   type FacilityProgress,
   type ItemId,
@@ -33,10 +36,13 @@ export const STARTER_INVENTORY: PropInventory = {
   undo: 3,
   shuffle: 2,
   moveOut: 1,
+  expandSlot: 1,
+  eliminatePair: 1,
 };
 
 const VALID_ITEM_SET: ReadonlySet<string> = new Set(ALL_ITEM_IDS);
 const VALID_DECOR_SET: ReadonlySet<string> = new Set(ALL_DECOR_IDS);
+const VALID_DUNGEON_MISSION_SET: ReadonlySet<string> = new Set(ALL_DUNGEON_MISSION_IDS);
 
 export function createDefaultFacilitiesProgress(): Readonly<Record<FacilityId, FacilityProgress>> {
   return {
@@ -183,6 +189,26 @@ function sanitizeInventoryV4(raw: unknown): PropInventory {
     undo: Math.trunc(parseNonNegNumber(rec.undo, STARTER_INVENTORY.undo)),
     shuffle: Math.trunc(parseNonNegNumber(rec.shuffle, STARTER_INVENTORY.shuffle)),
     moveOut: Math.trunc(parseNonNegNumber(rec.moveOut, fallbackMoveOut)),
+    expandSlot: Math.trunc(parseNonNegNumber(rec.expandSlot, 0)),
+    eliminatePair: Math.trunc(parseNonNegNumber(rec.eliminatePair, 0)),
+  };
+}
+
+function sanitizeDungeonProgress(raw: unknown): DungeonProgressRecord | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const rec = raw as Record<string, unknown>;
+  const cycle = parseBoundedInt(rec.cycle, 1, 9999, 1);
+  const claimed = new Set<DungeonMissionId>();
+  if (Array.isArray(rec.claimedMissions)) {
+    for (const entry of rec.claimedMissions) {
+      if (typeof entry === "string" && VALID_DUNGEON_MISSION_SET.has(entry)) {
+        claimed.add(entry as DungeonMissionId);
+      }
+    }
+  }
+  return {
+    cycle,
+    claimedMissions: [...claimed],
   };
 }
 
@@ -239,25 +265,27 @@ function sanitizeDailyTaskState(raw: unknown): DailyTaskStateRecord | undefined 
   };
 }
 
+function sanitizePositiveIntOpt(raw: unknown): number | undefined {
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : undefined;
+}
+
+function sanitizeNonNegIntOpt(raw: unknown): number | undefined {
+  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? Math.trunc(raw) : undefined;
+}
+
 function buildOptionalV4Extensions(
   parsed: Record<string, unknown>,
-): Pick<SaveV4, "dailyTaskState" | "lastRevenueClaimMs" | "pendingShopCoins"> {
+): Pick<SaveV4, "dailyTaskState" | "lastRevenueClaimMs" | "pendingShopCoins" | "dungeonProgress"> {
   const dailyTaskState = sanitizeDailyTaskState(parsed.dailyTaskState);
-  const rawClaimMs = parsed.lastRevenueClaimMs;
-  const lastRevenueClaimMs =
-    typeof rawClaimMs === "number" && Number.isFinite(rawClaimMs) && rawClaimMs > 0
-      ? Math.trunc(rawClaimMs)
-      : undefined;
-  const rawPending = parsed.pendingShopCoins;
-  const pendingShopCoins =
-    typeof rawPending === "number" && Number.isFinite(rawPending) && rawPending >= 0
-      ? Math.trunc(rawPending)
-      : undefined;
+  const lastRevenueClaimMs = sanitizePositiveIntOpt(parsed.lastRevenueClaimMs);
+  const pendingShopCoins = sanitizeNonNegIntOpt(parsed.pendingShopCoins);
+  const dungeonProgress = sanitizeDungeonProgress(parsed.dungeonProgress);
 
   return {
     ...(dailyTaskState ? { dailyTaskState } : {}),
     ...(lastRevenueClaimMs !== undefined ? { lastRevenueClaimMs } : {}),
     ...(pendingShopCoins !== undefined ? { pendingShopCoins } : {}),
+    ...(dungeonProgress ? { dungeonProgress } : {}),
   };
 }
 
