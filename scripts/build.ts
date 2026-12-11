@@ -199,6 +199,11 @@ async function main(): Promise<void> {
   copyAssetDir(srcImages, path.join(webDir, "images"), [".png", ".jpg"]);
   copyAssetDir(srcFonts, path.join(webDir, "fonts"), [".ttf", ".txt"]);
 
+  const jysjdSubApp = path.join(root, "web-subapps/jysjd");
+  if (fs.existsSync(jysjdSubApp)) {
+    fs.cpSync(jysjdSubApp, path.join(webDir, "jysjd"), { recursive: true });
+  }
+
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
   const webJsKb = (fs.statSync(webAppOut).size / 1024).toFixed(1);
   process.stdout.write(

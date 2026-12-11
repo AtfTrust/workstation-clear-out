@@ -1,0 +1,47 @@
+@font-face {
+  font-family: "JysjdRounded";
+  src: url("./assets/packed/jysjd-rounded.ttf") format("truetype");
+  font-weight: 700;
+  font-display: block;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #fff4dc;
+  font-family: "JysjdRounded", "PingFang SC", sans-serif;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.boot-loader {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffe6ec 0%, #fff4dc 100%);
+  color: #5a3a28;
+  font-size: 18px;
+  font-weight: 700;
+  z-index: 10;
+}
