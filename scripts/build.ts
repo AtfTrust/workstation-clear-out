@@ -152,6 +152,18 @@ function writeWebPreviewAssets(webDir: string, bundleHash: string): void {
   fs.writeFileSync(path.join(webDir, ".nojekyll"), "");
 }
 
+function copyWebSubApps(root: string, webDir: string): void {
+  const subAppsRoot = path.join(root, "web-subapps");
+  if (!fs.existsSync(subAppsRoot)) return;
+  for (const entry of fs.readdirSync(subAppsRoot, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      fs.cpSync(path.join(subAppsRoot, entry.name), path.join(webDir, entry.name), {
+        recursive: true,
+      });
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const root = process.cwd();
   const wxDir = path.join(root, "build/wechatgame");
@@ -199,10 +211,7 @@ async function main(): Promise<void> {
   copyAssetDir(srcImages, path.join(webDir, "images"), [".png", ".jpg"]);
   copyAssetDir(srcFonts, path.join(webDir, "fonts"), [".ttf", ".txt"]);
 
-  const jysjdSubApp = path.join(root, "web-subapps/jysjd");
-  if (fs.existsSync(jysjdSubApp)) {
-    fs.cpSync(jysjdSubApp, path.join(webDir, "jysjd"), { recursive: true });
-  }
+  copyWebSubApps(root, webDir);
 
   const wxJsKb = (fs.statSync(path.join(wxDir, "game.js")).size / 1024).toFixed(1);
   const webJsKb = (fs.statSync(webAppOut).size / 1024).toFixed(1);
