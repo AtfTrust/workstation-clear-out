@@ -19,7 +19,6 @@ import type {
   ViewportMetrics,
 } from "../contracts/types";
 import { BoutiqueStageView } from "./boutique-stage";
-import { resolvePalette } from "./core/palette";
 import { TextureBank } from "./core/textures";
 import { PuzzleStageView } from "./puzzle-stage";
 import { PatisserieParticlePool } from "./vfx/particles";
@@ -42,13 +41,12 @@ export class PatisserieStageRenderer implements IStageRenderer {
     handlers: StageInteractionHandlers,
   ): Promise<void> {
     const app = new Application();
-    const pal = resolvePalette(theme);
     await app.init({
       canvas,
       antialias: true,
       autoDensity: true,
       resolution: Math.min(2, window.devicePixelRatio || 1),
-      backgroundColor: pal.wainscot,
+      backgroundColor: 0xb9dc86,
       preference: "webgl",
       powerPreference: "high-performance",
       autoStart: false, // Driven deterministically by PatisserieApp rAF loop
@@ -81,8 +79,7 @@ export class PatisserieStageRenderer implements IStageRenderer {
   }
 
   setTheme(theme: ThemeMaterialPack): void {
-    const pal = resolvePalette(theme);
-    if (this.app) this.app.renderer.background.color = pal.wainscot;
+    if (this.app) this.app.renderer.background.color = 0xb9dc86;
     this.bank?.setTheme(theme);
     this.puzzleView?.setTheme(theme);
     this.boutiqueView?.setTheme(theme);
@@ -108,6 +105,7 @@ export class PatisserieStageRenderer implements IStageRenderer {
     }
 
     if (viewModel.mode === "SALON") {
+      this.app.renderer.background.color = 0xb9dc86;
       this.puzzleView.root.visible = false;
       this.boutiqueView.root.visible = true;
       this.boutiqueView.root.mask = null;
@@ -119,6 +117,7 @@ export class PatisserieStageRenderer implements IStageRenderer {
         false,
       );
     } else if (viewModel.puzzle) {
+      this.app.renderer.background.color = 0xe8c79e;
       this.puzzleView.root.visible = true;
       this.puzzleView.render(vp, viewModel.puzzle, dtSec, nowSec);
 

@@ -496,592 +496,345 @@
   },
   "stationAtlas": {
     "imageUrl": "./assets/generated/stations-atlas.webp",
-    "width": 1440,
-    "height": 1152,
+    "width": 1527,
+    "height": 1119,
     "frames": {
-      "station_01_r1": {
-        "x": 0,
-        "y": 0,
-        "w": 160,
-        "h": 144,
+      "sc_pond_bridge_koi": {
+        "x": 4,
+        "y": 4,
+        "w": 340,
+        "h": 278,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_01_r2": {
-        "x": 160,
-        "y": 0,
-        "w": 160,
-        "h": 144,
+      "sc_back_hutch": {
+        "x": 348,
+        "y": 4,
+        "w": 159,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_01_r3": {
-        "x": 320,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_02_r1": {
-        "x": 480,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_02_r2": {
-        "x": 640,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_02_r3": {
-        "x": 800,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_03_r1": {
-        "x": 960,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_03_r2": {
-        "x": 1120,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_03_r3": {
-        "x": 1280,
-        "y": 0,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_04_r1": {
-        "x": 0,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_04_r2": {
-        "x": 160,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_04_r3": {
-        "x": 320,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_05_r1": {
-        "x": 480,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_05_r2": {
-        "x": 640,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_05_r3": {
-        "x": 800,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_06_r1": {
-        "x": 960,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_06_r2": {
-        "x": 1120,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_06_r3": {
-        "x": 1280,
-        "y": 144,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_07_r1": {
-        "x": 0,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_07_r2": {
-        "x": 160,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_07_r3": {
-        "x": 320,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_08_r1": {
-        "x": 480,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_08_r2": {
-        "x": 640,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_08_r3": {
-        "x": 800,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_09_r1": {
-        "x": 960,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_09_r2": {
-        "x": 1120,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_09_r3": {
-        "x": 1280,
-        "y": 288,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_10_r1": {
-        "x": 0,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_10_r2": {
-        "x": 160,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_10_r3": {
-        "x": 320,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_11_r1": {
-        "x": 480,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_11_r2": {
-        "x": 640,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_11_r3": {
-        "x": 800,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_12_r1": {
-        "x": 960,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_12_r2": {
-        "x": 1120,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_12_r3": {
-        "x": 1280,
-        "y": 432,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_13_r1": {
-        "x": 0,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_13_r2": {
-        "x": 160,
-        "y": 576,
-        "w": 160,
-        "h": 144,
+      "sc_bakery_oven": {
+        "x": 511,
+        "y": 4,
+        "w": 254,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_13_r3": {
-        "x": 320,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_14_r1": {
-        "x": 480,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_14_r2": {
-        "x": 640,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_14_r3": {
-        "x": 800,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_15_r1": {
-        "x": 960,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
-      },
-      "station_15_r2": {
-        "x": 1120,
-        "y": 576,
-        "w": 160,
-        "h": 144,
-        "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_15_r3": {
-        "x": 1280,
-        "y": 576,
-        "w": 160,
-        "h": 144,
+      "sc_basket_stack": {
+        "x": 769,
+        "y": 4,
+        "w": 201,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_16_r1": {
-        "x": 0,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_book_lounge_nook": {
+        "x": 974,
+        "y": 4,
+        "w": 246,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_16_r2": {
-        "x": 160,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_chiller": {
+        "x": 1224,
+        "y": 4,
+        "w": 235,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_16_r3": {
-        "x": 320,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_gift_boxes_pastel": {
+        "x": 4,
+        "y": 286,
+        "w": 208,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_17_r1": {
-        "x": 480,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_gramophone_corner": {
+        "x": 216,
+        "y": 286,
+        "w": 155,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_17_r2": {
-        "x": 640,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_indoor_plant_tall": {
+        "x": 375,
+        "y": 286,
+        "w": 125,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_17_r3": {
-        "x": 800,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_macaron_island": {
+        "x": 504,
+        "y": 286,
+        "w": 221,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_18_r1": {
-        "x": 960,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_shelf_a": {
+        "x": 729,
+        "y": 286,
+        "w": 242,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_18_r2": {
-        "x": 1120,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_vending_pastel": {
+        "x": 975,
+        "y": 286,
+        "w": 188,
+        "h": 256,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_18_r3": {
-        "x": 1280,
-        "y": 720,
-        "w": 160,
-        "h": 144,
+      "sc_drink_bar": {
+        "x": 1167,
+        "y": 286,
+        "w": 256,
+        "h": 242,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_19_r1": {
-        "x": 0,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_tree_osmanthus": {
+        "x": 4,
+        "y": 546,
+        "w": 210,
+        "h": 230,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_19_r2": {
-        "x": 160,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_shelf_b": {
+        "x": 218,
+        "y": 546,
+        "w": 256,
+        "h": 228,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_19_r3": {
-        "x": 320,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_tart_glass_island": {
+        "x": 478,
+        "y": 546,
+        "w": 256,
+        "h": 228,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_20_r1": {
-        "x": 480,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_ul_corner_bakery_florist": {
+        "x": 738,
+        "y": 546,
+        "w": 240,
+        "h": 221,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_20_r2": {
-        "x": 640,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_ul_flower_planter": {
+        "x": 982,
+        "y": 546,
+        "w": 219,
+        "h": 220,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_20_r3": {
-        "x": 800,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_wall_menu": {
+        "x": 1205,
+        "y": 546,
+        "w": 256,
+        "h": 217,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_21_r1": {
-        "x": 960,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_lounge": {
+        "x": 4,
+        "y": 780,
+        "w": 256,
+        "h": 211,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_21_r2": {
-        "x": 1120,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_tree_twin_cloud": {
+        "x": 264,
+        "y": 780,
+        "w": 197,
+        "h": 210,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_21_r3": {
-        "x": 1280,
-        "y": 864,
-        "w": 160,
-        "h": 144,
+      "sc_cashier": {
+        "x": 465,
+        "y": 780,
+        "w": 256,
+        "h": 207,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_22_r1": {
-        "x": 0,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_bistro_set": {
+        "x": 725,
+        "y": 780,
+        "w": 256,
+        "h": 182,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_22_r2": {
-        "x": 160,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_entrance_arch": {
+        "x": 985,
+        "y": 780,
+        "w": 256,
+        "h": 178,
         "anchorX": 0.5,
-        "anchorY": 0.78
+        "anchorY": 0.72
       },
-      "station_22_r3": {
-        "x": 320,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_tree_green": {
+        "x": 1245,
+        "y": 780,
+        "w": 143,
+        "h": 150,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_23_r1": {
-        "x": 480,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_tree_autumn": {
+        "x": 1392,
+        "y": 780,
+        "w": 131,
+        "h": 150,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_23_r2": {
-        "x": 640,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_park_bench": {
+        "x": 4,
+        "y": 995,
+        "w": 120,
+        "h": 120,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_23_r3": {
-        "x": 800,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_wood_fence": {
+        "x": 128,
+        "y": 995,
+        "w": 107,
+        "h": 110,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_24_r1": {
-        "x": 960,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_bush_green": {
+        "x": 239,
+        "y": 995,
+        "w": 110,
+        "h": 84,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_24_r2": {
-        "x": 1120,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_hedge_block": {
+        "x": 353,
+        "y": 995,
+        "w": 100,
+        "h": 83,
         "anchorX": 0.5,
         "anchorY": 0.78
       },
-      "station_24_r3": {
-        "x": 1280,
-        "y": 1008,
-        "w": 160,
-        "h": 144,
+      "sc_edge_canopy_cluster": {
+        "x": 457,
+        "y": 995,
+        "w": 180,
+        "h": 67,
         "anchorX": 0.5,
         "anchorY": 0.78
       }
     }
   },
   "characterAtlas": {
-    "imageUrl": "",
-    "width": 0,
-    "height": 0,
-    "frames": {}
+    "imageUrl": "./assets/generated/characters-atlas.webp",
+    "width": 945,
+    "height": 372,
+    "frames": {
+      "sc_guest_calico": {
+        "x": 4,
+        "y": 4,
+        "w": 131,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_guest_overall_bear": {
+        "x": 139,
+        "y": 4,
+        "w": 110,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_guest_sporty_orange": {
+        "x": 253,
+        "y": 4,
+        "w": 157,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_guest_white_lady": {
+        "x": 414,
+        "y": 4,
+        "w": 118,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_park_cow_cat": {
+        "x": 536,
+        "y": 4,
+        "w": 144,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_park_stroller_lion": {
+        "x": 684,
+        "y": 4,
+        "w": 131,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_park_stroller_panda": {
+        "x": 819,
+        "y": 4,
+        "w": 122,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_staff_baker_cat": {
+        "x": 4,
+        "y": 188,
+        "w": 136,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_staff_barista_shiba": {
+        "x": 144,
+        "y": 188,
+        "w": 120,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      },
+      "sc_staff_cashier_cat": {
+        "x": 268,
+        "y": 188,
+        "w": 149,
+        "h": 180,
+        "anchorX": 0.5,
+        "anchorY": 0.88
+      }
+    }
   },
   "materialUrls": {
     "marbleCalacatta": "./assets/generated/marble-calacatta.webp",

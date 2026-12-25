@@ -69,8 +69,8 @@ async function main(): Promise<void> {
     .digest("hex")
     .slice(0, 10);
 
-  const styleCss = `/* Belle Époque Patisserie Salon 2.0 (${hash}) */
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #2E4A43; }
+  const styleCss = `/* Cozy Patisserie Salon 2.0 (${hash}) */
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #B9DC86; }
 `;
   fs.writeFileSync(path.join(OUT_DIR, "style.css"), styleCss);
 
@@ -80,7 +80,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#2E4A43" />
+  <meta name="theme-color" content="#B9DC86" />
   <title>解压时间到 · 巴黎法式甜品沙龙</title>
   <link rel="stylesheet" href="./style.css?v=${hash}" />
 </head>

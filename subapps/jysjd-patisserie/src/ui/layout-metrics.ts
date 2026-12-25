@@ -64,7 +64,7 @@ function puzzleDesktopRects(w: number, h: number, inset: SafeAreaInsets) {
   const salonY = top;
   return {
     stage: rect(left, top, right - left, bottom - top),
-    salon: rect(salonX + 12, salonY + 46, wings.left - 24, Math.min(h * 0.46, 360)),
+    salon: rect(salonX + 12, salonY + 44, wings.left - 24, Math.max(200, bottom - top - 102)),
   };
 }
 

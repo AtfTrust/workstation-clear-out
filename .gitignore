@@ -12,3 +12,5 @@ build/wechatgame/
 private.*.key
 *.pem
 .DS_Store
+
+subapps/jysjd-patisserie/raw-assets/

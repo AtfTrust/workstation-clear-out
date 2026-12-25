@@ -1,10 +1,9 @@
 /**
- * Belle Époque Marble Puzzle Stage (PixiJS v8):
- * - Veined Calacatta marble counter + burnished brass bevel + 3400K Flambé candlelight aura
- * - <100ms 4-tier Delta-Z optical stratification with alpha-exact silhouettes, cast shadows & Contact AO
- * - 10 patisserie obstacles rendered cleanly on their host tiles
- * - 3 engraved Silver Cooling Saucers + 7/8-slot Limoges Porcelain Platter + Gouache Chef Cat
- * - Analytic spring hover/landing, blocked-tap shudder + upper-blocker brass rim pulse
+ * Cozy Cream-Maple Patisserie Puzzle Stage (PixiJS v8):
+ * - Warm honey-maple vertical plank table (#F5E2C6 / #EED6B4) + stitched cream inner border + warm spotlight oval
+ * - 60 studio-illustrated French pastry tiles with <100ms 4-tier warm-cocoa Delta-Z shading
+ * - 3 ceramic/silver cooling saucers + 7/8-slot maple-cream platter + hand-drawn Baker Cat peeking
+ * - Analytic springs, 32ms hit-stop, Flambé 3400K golden glow & crumb/sugar/gold-leaf particle pool
  */
 import { Container, Graphics, Sprite, Text, TextStyle, TilingSprite } from "pixi.js";
 import {
@@ -17,8 +16,7 @@ import {
   type ThemeMaterialPack,
   type ViewportMetrics,
 } from "../contracts/types";
-import { type NumPalette, type TierTint, resolvePalette, resolveTierTints, tierOf } from "./core/palette";
-import type { CatMood } from "./core/procedural-props";
+import { tierOf } from "./core/palette";
 import { Spring, easeOutCubic, lerp, shudderOffset } from "./core/spring";
 import { TILE_FRAME_H, TILE_FRAME_W, type TextureBank } from "./core/textures";
 import type { PatisserieParticlePool } from "./vfx/particles";
@@ -36,19 +34,20 @@ interface TileView {
   readonly scaleSpring: Spring;
   pastryId: PastryId;
   lastZone: string;
-  lastPlatterSlot: number;
   shudderStartMs: number;
   rimPulseStartMs: number;
 }
 
 const TILE_W = PUZZLE_GEOMETRY_CONFIG.tileLogicalWidth;
 const TILE_H = PUZZLE_GEOMETRY_CONFIG.tileLogicalHeight;
+const COCOA_OUTLINE = 0x5a3a28;
+const COCOA_VEIL = 0x6b4a35;
 
 export class PuzzleStageView {
   readonly root = new Container();
 
   private readonly slabContainer = new Container();
-  private readonly marbleFill: TilingSprite;
+  private readonly plankFill: TilingSprite;
   private readonly slabFrame = new Graphics();
   private readonly flambeOverlay = new Graphics();
 
@@ -56,18 +55,14 @@ export class PuzzleStageView {
   private readonly saucerGfx = new Graphics();
   private readonly platterGfx = new Graphics();
   private readonly chefCatSprite: Sprite;
-  private chefCatMood: CatMood = "idle";
 
   private readonly tileLayer = new Container();
   private readonly tiles = new Map<number, TileView>();
   private readonly slotJostleSprings: Spring[] = [];
 
-  private pal: NumPalette;
-  private tierTints: TierTint[];
   private hoveredUid: number | null = null;
   private nowMs = 0;
 
-  // Computed layout transform for the active board
   private boardCenterX = 0;
   private boardCenterY = 0;
   private boardScale = 0.65;
@@ -84,19 +79,26 @@ export class PuzzleStageView {
     private readonly particles: PatisserieParticlePool,
     private readonly handlers: StageInteractionHandlers,
   ) {
-    this.pal = resolvePalette(theme);
-    this.tierTints = resolveTierTints(theme);
     this.root.label = "puzzle-stage";
 
-    this.marbleFill = new TilingSprite({
+    this.plankFill = new TilingSprite({
       texture: this.bank.material("marbleCalacatta"),
       width: 400,
       height: 500,
     });
-    this.slabContainer.addChild(this.marbleFill, this.slabFrame, this.flambeOverlay);
+    this.slabContainer.addChild(this.plankFill, this.slabFrame, this.flambeOverlay);
 
-    this.chefCatSprite = new Sprite(this.bank.character("chef_cat_idle", { fur: "#F2B872", accent: "#FAF4EA", toque: true, mood: "idle" }));
-    this.chefCatSprite.anchor.set(0.5, 0.85);
+    // Use real hand-drawn `sunny-cat` baker cat sprite if baked!
+    const catTex =
+      this.bank.frame("sc_staff_baker_cat") ??
+      this.bank.character("chef_cat_idle", {
+        fur: "#F2B872",
+        accent: "#FAF4EA",
+        toque: true,
+        mood: "idle",
+      });
+    this.chefCatSprite = new Sprite(catTex);
+    this.chefCatSprite.anchor.set(0.5, 0.88);
 
     this.tileLayer.sortableChildren = true;
 
@@ -116,9 +118,7 @@ export class PuzzleStageView {
 
   setTheme(theme: ThemeMaterialPack): void {
     this.theme = theme;
-    this.pal = resolvePalette(theme);
-    this.tierTints = resolveTierTints(theme);
-    this.marbleFill.texture = this.bank.material("marbleCalacatta");
+    this.plankFill.texture = this.bank.material("marbleCalacatta");
     for (const v of this.tiles.values()) {
       v.sprite.texture = this.bank.pastry(v.pastryId);
       v.shadow.texture = this.bank.pastryDerived(v.pastryId, "shadow");
@@ -140,12 +140,12 @@ export class PuzzleStageView {
     const shadow = new Sprite(this.bank.pastryDerived(tile.pastryId, "shadow"));
     shadow.anchor.set(0.5);
     shadow.scale.set(derivedScaleX, derivedScaleY);
-    shadow.tint = this.pal.umber;
+    shadow.tint = COCOA_OUTLINE;
 
     const ao = new Sprite(this.bank.pastryDerived(tile.pastryId, "ao"));
     ao.anchor.set(0.5);
     ao.scale.set(derivedScaleX, derivedScaleY);
-    ao.tint = this.pal.umber;
+    ao.tint = COCOA_OUTLINE;
 
     const sprite = new Sprite(this.bank.pastry(tile.pastryId));
     sprite.anchor.set(0.5);
@@ -158,7 +158,7 @@ export class PuzzleStageView {
     const rim = new Sprite(this.bank.pastryDerived(tile.pastryId, "rim"));
     rim.anchor.set(0.5);
     rim.scale.set(derivedScaleX, derivedScaleY);
-    rim.tint = this.pal.gold;
+    rim.tint = 0xffd46e;
     rim.alpha = 0;
 
     const obstacleSprite = new Sprite();
@@ -168,11 +168,11 @@ export class PuzzleStageView {
     const badgeText = new Text({
       text: "",
       style: new TextStyle({
-        fontFamily: "Georgia, serif",
+        fontFamily: '"JysjdRounded", "PingFang SC", system-ui, sans-serif',
         fontSize: 28,
-        fontWeight: "700",
-        fill: 0xfff8e6,
-        stroke: { color: 0x2b1a12, width: 5 },
+        fontWeight: "800",
+        fill: 0xfffdf8,
+        stroke: { color: COCOA_OUTLINE, width: 5 },
       }),
     });
     badgeText.anchor.set(0.5);
@@ -181,9 +181,7 @@ export class PuzzleStageView {
 
     root.addChild(shadow, ao, sprite, veil, obstacleSprite, rim, badgeText);
 
-    root.on("pointerdown", () => {
-      this.handlers.onPuzzleTilePick(tile.uid);
-    });
+    root.on("pointerdown", () => this.handlers.onPuzzleTilePick(tile.uid));
     root.on("pointerover", () => {
       this.hoveredUid = tile.uid;
       this.handlers.onPuzzleTileHover(tile.uid);
@@ -209,7 +207,6 @@ export class PuzzleStageView {
       scaleSpring: new Spring(1, this.theme.physics.platterLand),
       pastryId: tile.pastryId,
       lastZone: tile.zone,
-      lastPlatterSlot: tile.platterSlotIndex,
       shudderStartMs: -9999,
       rimPulseStartMs: -9999,
     };
@@ -230,12 +227,11 @@ export class PuzzleStageView {
     isGolden: boolean,
   ): void {
     const def = this.catalogue.pastriesById[pastryId];
-    const tint = def ? Number.parseInt(def.primaryColorHex.replace("#", ""), 16) : this.pal.brass;
+    const tint = def ? Number.parseInt(def.primaryColorHex.replace("#", ""), 16) : 0xffd46e;
     const midSlot = slotIndices[1] ?? 0;
     const cx = this.platterStartX + (midSlot + 0.5) * this.platterSlotW;
     const cy = this.platterY;
     this.particles.emitTripletBurst(cx, cy, tint, isGolden);
-    // Jostle neighboring platter slots
     for (let i = 0; i < this.slotJostleSprings.length; i += 1) {
       const dist = Math.abs(i - midSlot);
       if (dist <= 3) {
@@ -246,15 +242,14 @@ export class PuzzleStageView {
 
   private computeLayout(viewport: ViewportMetrics, puzzle: PuzzleSessionSnapshot): void {
     const r = viewport.stageSafeRect;
-    const padX = Math.max(10, Math.min(24, r.width * 0.035));
+    const padX = Math.max(12, Math.min(26, r.width * 0.04));
     const platterH = Math.max(66, Math.min(82, r.height * 0.13));
     const saucerH = Math.max(46, Math.min(58, r.height * 0.095));
-    const boardAreaTop = r.y + 10;
+    const boardAreaTop = r.y + 12;
     const boardAreaBottom = r.y + r.height - platterH - saucerH - 22;
     const boardAreaH = Math.max(180, boardAreaBottom - boardAreaTop);
     const boardAreaW = Math.max(240, r.width - padX * 2);
 
-    // Measure logical tile extent
     let minX = -220;
     let maxX = 220;
     let minY = -180;
@@ -270,57 +265,55 @@ export class PuzzleStageView {
     const spanW = Math.max(320, maxX - minX);
     const spanH = Math.max(260, maxY - minY);
     this.boardScale = Math.min(
-      0.84,
+      0.86,
       Math.max(0.38, Math.min(boardAreaW / spanW, boardAreaH / spanH)),
     );
     this.boardCenterX = r.x + r.width * 0.5 - ((minX + maxX) * 0.5) * this.boardScale;
     this.boardCenterY = boardAreaTop + boardAreaH * 0.5 - ((minY + maxY) * 0.5) * this.boardScale;
 
-    // 3 Silver Cooling Saucers between board & platter
     this.saucerY = boardAreaBottom + saucerH * 0.52 + 4;
     const saucerSpread = Math.min(138, (r.width - padX * 2) * 0.31);
     const cx = r.x + r.width * 0.5;
     this.saucerXs = [cx - saucerSpread, cx, cx + saucerSpread];
 
-    // 7/8-slot Limoges Porcelain Platter
     this.platterY = r.y + r.height - platterH * 0.54;
     const cap = puzzle.platterCapacity;
     const maxPlatterW = Math.min(r.width - padX * 2, cap === 8 ? 500 : 456);
     this.platterSlotW = maxPlatterW / cap;
     this.platterStartX = cx - maxPlatterW * 0.5;
 
-    // Update Calacatta Marble Slab background
+    // Warm Honey-Maple Cozy Tabletop + Cream Stitched Mat (matching `v2_match3@3x.png`!)
     const slabX = r.x + 4;
     const slabY = r.y + 2;
     const slabW = Math.max(120, r.width - 8);
     const slabH = Math.max(160, r.height - 4);
-    this.marbleFill.position.set(slabX, slabY);
-    this.marbleFill.width = slabW;
-    this.marbleFill.height = slabH;
+    this.plankFill.position.set(slabX, slabY);
+    this.plankFill.width = slabW;
+    this.plankFill.height = slabH;
 
     this.slabFrame.clear();
-    // Outer aged umber drop shadow
+    // Soft warm cream radial spotlight mat behind puzzle tiles
     this.slabFrame
-      .roundRect(slabX + 2, slabY + 4, slabW, slabH, 18)
-      .fill({ color: this.pal.umber, alpha: 0.24 });
-    // Brushed brass perimeter bevel
+      .ellipse(cx, boardAreaTop + boardAreaH * 0.5, boardAreaW * 0.46, boardAreaH * 0.44)
+      .fill({ color: 0xfff9ee, alpha: 0.48 });
+    // Cozy inner cream trim frame + warm cocoa outer outline
     this.slabFrame
-      .roundRect(slabX, slabY, slabW, slabH, 18)
-      .stroke({ color: this.pal.brass, width: 3.5, alpha: 0.92 });
+      .roundRect(slabX + 8, slabY + 8, slabW - 16, slabH - 16, 26)
+      .stroke({ color: 0xfff7ea, width: 2.5, alpha: 0.85 });
     this.slabFrame
-      .roundRect(slabX + 5, slabY + 5, slabW - 10, slabH - 10, 14)
-      .stroke({ color: this.pal.gold, width: 1.2, alpha: 0.55 });
+      .roundRect(slabX, slabY, slabW, slabH, 22)
+      .stroke({ color: COCOA_OUTLINE, width: 3, alpha: 0.88 });
 
-    // Flambé 3400K Candlelight warm aura
+    // Flambé 3400K Golden Hearth Glow
     this.flambeOverlay.clear();
     if (puzzle.flambe.active || puzzle.flambe.gaugePressure > 0.45) {
-      const alpha = puzzle.flambe.active ? 0.22 : (puzzle.flambe.gaugePressure - 0.45) * 0.18;
+      const alpha = puzzle.flambe.active ? 0.2 : (puzzle.flambe.gaugePressure - 0.45) * 0.16;
       this.flambeOverlay
-        .roundRect(slabX + 4, slabY + 4, slabW - 8, slabH - 8, 15)
-        .fill({ color: this.pal.candle, alpha });
+        .roundRect(slabX + 4, slabY + 4, slabW - 8, slabH - 8, 20)
+        .fill({ color: 0xffb347, alpha });
       this.flambeOverlay
-        .roundRect(slabX + 2, slabY + 2, slabW - 4, slabH - 4, 16)
-        .stroke({ color: this.pal.candle, width: 3, alpha: Math.min(0.85, alpha * 3.4) });
+        .roundRect(slabX + 2, slabY + 2, slabW - 4, slabH - 4, 21)
+        .stroke({ color: 0xffb347, width: 3.5, alpha: Math.min(0.9, alpha * 3.8) });
     }
   }
 
@@ -333,31 +326,28 @@ export class PuzzleStageView {
       const rad = (ring.radiusLogical + 46) * this.boardScale;
       this.turntableGfx
         .circle(cx, cy, rad)
-        .fill({ color: this.pal.marble, alpha: 0.55 })
-        .stroke({ color: this.pal.brass, width: 2.5, alpha: 0.85 });
-      this.turntableGfx
-        .circle(cx, cy, rad * 0.48)
-        .stroke({ color: this.pal.brass, width: 1.2, alpha: 0.45 });
+        .fill({ color: 0xfff7ea, alpha: 0.62 })
+        .stroke({ color: COCOA_OUTLINE, width: 2.2, alpha: 0.72 });
     }
 
-    // 2. Three Engraved Silver Cooling Saucers
+    // 2. Three Cozy Porcelain/Silver Cooling Saucers
     this.saucerGfx.clear();
     for (let i = 0; i < 3; i += 1) {
       const sx = this.saucerXs[i]!;
       const sy = this.saucerY;
       this.saucerGfx
-        .ellipse(sx, sy + 4, 44, 18)
-        .fill({ color: this.pal.umber, alpha: 0.22 });
+        .ellipse(sx, sy + 4, 42, 17)
+        .fill({ color: 0xc9a276, alpha: 0.45 });
       this.saucerGfx
-        .ellipse(sx, sy, 44, 18)
-        .fill({ color: 0xe9edf2, alpha: 0.94 })
-        .stroke({ color: 0x9aa4b0, width: 2 });
+        .ellipse(sx, sy, 42, 17)
+        .fill({ color: 0xfffdf8, alpha: 0.96 })
+        .stroke({ color: COCOA_OUTLINE, width: 2.2 });
       this.saucerGfx
-        .ellipse(sx, sy - 1, 32, 12)
-        .stroke({ color: 0xffffff, width: 1.2, alpha: 0.85 });
+        .ellipse(sx, sy - 1, 30, 11)
+        .stroke({ color: 0xe2c196, width: 1.4, alpha: 0.9 });
     }
 
-    // 3. Limoges Scalloped Porcelain Platter (7 or 8 slots)
+    // 3. Cozy Light-Maple 7/8-Slot Platter (matching `v2_match3@3x.png`!)
     const cap = puzzle.platterCapacity;
     const totalW = cap * this.platterSlotW;
     const px = this.platterStartX - 14;
@@ -368,55 +358,39 @@ export class PuzzleStageView {
     const dangerPulse = nearFull ? 0.55 + 0.45 * Math.sin(nowSec * 7.5) : 0;
 
     this.platterGfx.clear();
-    // Porcelain drop shadow
+    // Hard bottom maple thickness lip (cozy jelly 3D)
     this.platterGfx
-      .roundRect(px + 2, py + 6, pw, ph, 22)
-      .fill({ color: this.pal.umber, alpha: 0.28 });
-    // Porcelain rim body
+      .roundRect(px, py + 6, pw, ph, 20)
+      .fill({ color: 0xc49a6c })
+      .stroke({ color: COCOA_OUTLINE, width: 2.8 });
+    // Warm maple tray body
     this.platterGfx
-      .roundRect(px, py, pw, ph, 22)
-      .fill({ color: this.pal.plinthTop })
+      .roundRect(px, py, pw, ph, 20)
+      .fill({ color: 0xeed5b0 })
       .stroke({
-        color: nearFull ? this.pal.danger : this.pal.brass,
+        color: nearFull ? 0xd9605a : COCOA_OUTLINE,
         width: nearFull ? 3.5 : 2.8,
-        alpha: nearFull ? 0.7 + dangerPulse * 0.3 : 0.95,
+        alpha: nearFull ? 0.72 + dangerPulse * 0.28 : 1,
       });
-    // Lace doily inner groove
-    this.platterGfx
-      .roundRect(px + 6, py + 6, pw - 12, ph - 12, 16)
-      .fill({ color: this.pal.plinthBottom, alpha: 0.9 })
-      .stroke({ color: this.pal.plinthLip, width: 1.4 });
 
-    // Individual slot wells
+    // Recessed warm-oat individual slots
     for (let i = 0; i < cap; i += 1) {
       const sx = this.platterStartX + i * this.platterSlotW + 4;
       const sw = this.platterSlotW - 8;
       this.platterGfx
-        .roundRect(sx, py + 11, sw, ph - 22, 10)
-        .fill({ color: 0xf0e5d5, alpha: 0.65 })
-        .stroke({ color: this.pal.brass, width: 1, alpha: 0.38 });
+        .roundRect(sx, py + 11, sw, ph - 22, 11)
+        .fill({ color: 0xd9b890, alpha: 0.85 })
+        .stroke({ color: 0xfff7ea, width: 1.3, alpha: 0.7 });
     }
 
-    // 4. Gouache Chef Cat peeking behind the porcelain platter
-    const nextMood: CatMood = puzzle.flambe.active
-      ? "flambe"
-      : nearFull
-        ? "alert"
-        : puzzle.activeClearing
-          ? "cheer"
-          : "idle";
-    if (nextMood !== this.chefCatMood) {
-      this.chefCatMood = nextMood;
-      this.chefCatSprite.texture = this.bank.character(`chef_cat_${nextMood}`, {
-        fur: "#F2B872",
-        accent: "#FAF4EA",
-        toque: true,
-        mood: nextMood,
-      });
+    // 4. Hand-drawn Baker Cat peeking cheerfully over the right rim of the tray!
+    const bakerTex = this.bank.frame("sc_staff_baker_cat");
+    if (bakerTex && this.chefCatSprite.texture !== bakerTex) {
+      this.chefCatSprite.texture = bakerTex;
     }
-    const catBob = Math.sin(nowSec * (nextMood === "flambe" ? 9 : 3.2)) * 2.5;
-    this.chefCatSprite.position.set(this.platterStartX + totalW - 22, py + 6 + catBob);
-    this.chefCatSprite.scale.set(0.36);
+    const catBob = Math.sin(nowSec * (puzzle.flambe.active ? 9 : 3.2)) * 2.5;
+    this.chefCatSprite.position.set(this.platterStartX + totalW - 22, py + 12 + catBob);
+    this.chefCatSprite.scale.set(bakerTex ? 0.4 : 0.36);
   }
 
   private resolveObstacleKey(t: PuzzleTileState): { key: string | null; badge: string } {
@@ -490,15 +464,12 @@ export class PuzzleStageView {
         view.rim.texture = this.bank.pastryDerived(t.pastryId, "rim");
       }
 
-      // Trigger porcelain landing squash when arriving in platter
       if (t.zone === "platter" && view.lastZone !== "platter") {
         view.scaleSpring.snap(1.22);
         view.scaleSpring.impulse(-2.8);
       }
       view.lastZone = t.zone;
-      view.lastPlatterSlot = t.platterSlotIndex;
 
-      // Determine target position & scale
       let tx = this.boardCenterX + t.boardX * this.boardScale;
       let ty = this.boardCenterY + t.boardY * this.boardScale - t.layer * 4.5 * this.boardScale;
       let sc = tileSpriteBaseScale;
@@ -529,7 +500,6 @@ export class PuzzleStageView {
           sc = platterTileScale;
           zIndex = 3000 + slot;
         }
-        // Triplet magnetic pull toward middle tile during clearing animation
         if (t.zone === "clearing" && puzzle.activeClearing) {
           const p = puzzle.activeClearing.progress;
           const midSlot = puzzle.activeClearing.slotIndices[1] ?? slot;
@@ -545,23 +515,20 @@ export class PuzzleStageView {
         view.root.alpha = 1;
       }
 
-      // Hover lift & spring scale
       const isHovered = this.hoveredUid === t.uid && t.isClickable && t.zone === "board";
       view.liftSpring.target = isHovered ? 6 : 0;
       view.scaleSpring.target = isHovered ? 1.06 : 1.0;
       const lift = view.liftSpring.step(dtSec);
       const sMult = view.scaleSpring.step(dtSec);
 
-      // Blocked shudder
       const shudderX = shudderOffset(
         this.nowMs - view.shudderStartMs,
         this.theme.physics.blockedShudderDurationMs,
         6,
       );
 
-      // <100ms 4-tier Delta-Z optical stratification
+      // Warm-Cocoa 4-tier Delta-Z stratification (zero pure black, <100ms instant readability!)
       const dzTier = t.zone === "board" || t.zone === "coffret_inner" ? tierOf(t.deltaZ) : 0;
-      const tierSpec = this.tierTints[dzTier]!;
       const zLiftPx = dzTier === 0 && t.zone === "board" ? -3.5 : 0;
 
       view.root.position.set(tx + shudderX, ty + zLiftPx - lift);
@@ -569,48 +536,41 @@ export class PuzzleStageView {
       view.root.zIndex = zIndex;
       view.root.cursor = t.isClickable ? "pointer" : "default";
 
-      // Shadow + Contact AO for top/exposed tiles
       const showCast = dzTier === 0 && t.zone !== "clearing";
       view.shadow.visible = showCast;
       view.ao.visible = showCast;
       if (showCast) {
         const flightLift = t.flightProgress < 1 ? Math.sin(t.flightProgress * Math.PI) * 18 : 0;
-        view.shadow.position.set(
-          this.theme.shaders.castShadowOffsetX * 1.9,
-          (this.theme.shaders.castShadowOffsetY + lift * 0.7 + flightLift) * 1.9,
-        );
-        view.shadow.alpha = this.theme.shaders.castShadowAlpha;
-        view.ao.alpha = this.theme.shaders.contactAoAlpha * 0.45;
+        view.shadow.position.set(4.5, (6 + lift * 0.7 + flightLift) * 1.8);
+        view.shadow.alpha = 0.24;
+        view.ao.alpha = 0.22;
       }
 
-      // Silhouette-matched Delta-Z veil (zero muddiness / zero white leak)
       if (dzTier > 0) {
         view.veil.visible = true;
-        view.veil.tint = tierSpec.veilColor;
-        view.veil.alpha = tierSpec.veilAlpha;
-        view.sprite.tint = dzTier === 1 ? 0xd9d2cc : dzTier === 2 ? 0xaba29c : 0x7c736e;
+        view.veil.tint = COCOA_VEIL;
+        view.veil.alpha = dzTier === 1 ? 0.26 : dzTier === 2 ? 0.44 : 0.6;
+        view.sprite.tint = dzTier === 1 ? 0xe6ddd2 : dzTier === 2 ? 0xc2b5a6 : 0x998b7c;
       } else {
         view.veil.visible = false;
         view.sprite.tint = t.isGoldenReserve ? 0xfff2c2 : 0xffffff;
       }
 
-      // Brass rim pulse (upper blocker feedback OR 6/7 pair glint hint OR golden reserve)
       const rimElapsed = this.nowMs - view.rimPulseStartMs;
       const pulseDur = this.theme.physics.blockerRimPulseDurationMs;
       if (rimElapsed >= 0 && rimElapsed < pulseDur) {
         view.rim.alpha = Math.sin((rimElapsed / pulseDur) * Math.PI) * 0.95;
-        view.rim.tint = this.pal.gold;
+        view.rim.tint = 0xffd46e;
       } else if (hintSet.has(t.uid)) {
-        view.rim.alpha = 0.42 + 0.48 * Math.sin(nowSec * 6.5);
-        view.rim.tint = this.pal.candle;
+        view.rim.alpha = 0.45 + 0.45 * Math.sin(nowSec * 6.5);
+        view.rim.tint = 0xffb347;
       } else if (t.isGoldenReserve && dzTier === 0) {
         view.rim.alpha = 0.55;
-        view.rim.tint = this.pal.gold;
+        view.rim.tint = 0xffd46e;
       } else {
         view.rim.alpha = 0;
       }
 
-      // Obstacles
       const obs = this.resolveObstacleKey(t);
       if (obs.key) {
         const tex = this.bank.obstacle(obs.key);
@@ -631,7 +591,6 @@ export class PuzzleStageView {
       }
     }
 
-    // Prune cleared tiles
     for (const [uid, view] of this.tiles) {
       if (!activeUids.has(uid)) {
         view.root.destroy({ children: true });
